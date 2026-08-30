@@ -1,18 +1,22 @@
-HEMOS COMIDO — VALIDACIÓN LOCAL DE INFRAESTRUCTURA
-===================================================
+HEMOS COMIDO v0.1 — BLOCK 02 — BUILD 01
+VALIDACIÓN PREVIA EN ENTORNO DE DESARROLLO
+===========================================
 
-Validado en el entorno de desarrollo:
-- La lógica de app/ es idéntica a la fuente BLOCK 01 BUILD 01 ya probada.
-- tests/test_block01.py permanece idéntico.
-- 5/5 pruebas automáticas de BLOCK 01 superadas.
-- Sintaxis Python compilada correctamente.
-- Workflow YAML parseado correctamente.
-- El runner configurado es Windows 2025 x64.
-- La build Windows se ejecutará en GitHub Actions; no se declara validado el .exe hasta prueba manual en Windows.
+- BLOCK 01: 5/5 pruebas originales conservadas y superadas.
+- BLOCK 02 dominio/persistencia/scoring: 32 pruebas adicionales no gráficas superadas.
+- Total probado localmente sin Qt: 37/37.
+- Se añaden 6 pruebas Qt offscreen para GitHub Actions con PySide6 6.9.2.
+- Batería esperada en GitHub Actions: 43 tests.
+- Python compileall: correcto.
+- Biblioteca real: 11 COMIDAS + 10 CENAS.
+- Fixture real: clasificación agregada comprobada, incluida CARNE_PROCESADA.
+- Generador real: 2.000 candidatos, 7 COMIDAS únicas + 7 CENAS únicas.
+- Persistencia: mismo plan/seed tras reload.
+- Migración schema v1 -> v2 probada sin pérdida de recetas/ingredientes.
+- Rollback atómico del plan activo probado mediante fallo simulado.
+- Parser/importador/XLSX/modelos y tests originales de BLOCK 01 permanecen byte a byte idénticos.
+- Workflow GitHub Actions existente permanece sin cambios.
 
-Pruebas automáticas actuales:
-1. Excel real: 11 COMIDA, 10 CENA, 21 recetas, 91 ingredientes y parser tolerante.
-2. Primera importación y reimportación exacta: 21/0/0 y luego 0/21/0.
-3. Mismo nombre en COMIDA/CENA tratado de forma independiente.
-4. Cambio controlado detectado como actualización: 0/20/1.
-5. Análisis/cancelación sin apply no modifica SQLite.
+Las 6 pruebas Qt no pueden ejecutarse en este entorno Linux porque PySide6 no está
+instalado y no existe acceso de red; el runner Windows instalará exactamente
+PySide6 6.9.2 antes de empaquetar. Si cualquiera falla, no se publica el ZIP.
