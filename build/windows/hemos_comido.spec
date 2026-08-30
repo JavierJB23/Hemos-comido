@@ -5,6 +5,7 @@ from pathlib import Path
 # No incluye bases de datos, Excel de pruebas ni logs dentro de la distribución.
 project_root = Path(SPECPATH).resolve().parents[1]
 entry_point = project_root / "hemos_comido.py"
+cover_asset = project_root / "assets" / "Portada.png"
 
 block_cipher = None
 
@@ -12,7 +13,7 @@ a = Analysis(
     [str(entry_point)],
     pathex=[str(project_root)],
     binaries=[],
-    datas=[],
+    datas=[(str(cover_asset), "assets")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
