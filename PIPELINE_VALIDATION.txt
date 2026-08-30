@@ -1,0 +1,18 @@
+HEMOS COMIDO — VALIDACIÓN LOCAL DE INFRAESTRUCTURA
+===================================================
+
+Validado en el entorno de desarrollo:
+- La lógica de app/ es idéntica a la fuente BLOCK 01 BUILD 01 ya probada.
+- tests/test_block01.py permanece idéntico.
+- 5/5 pruebas automáticas de BLOCK 01 superadas.
+- Sintaxis Python compilada correctamente.
+- Workflow YAML parseado correctamente.
+- El runner configurado es Windows 2025 x64.
+- La build Windows se ejecutará en GitHub Actions; no se declara validado el .exe hasta prueba manual en Windows.
+
+Pruebas automáticas actuales:
+1. Excel real: 11 COMIDA, 10 CENA, 21 recetas, 91 ingredientes y parser tolerante.
+2. Primera importación y reimportación exacta: 21/0/0 y luego 0/21/0.
+3. Mismo nombre en COMIDA/CENA tratado de forma independiente.
+4. Cambio controlado detectado como actualización: 0/20/1.
+5. Análisis/cancelación sin apply no modifica SQLite.
