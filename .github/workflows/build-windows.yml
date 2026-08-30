@@ -1,0 +1,91 @@
+name: Build Windows portable
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK01_BUILD01)"
+        required: true
+        default: "HEMOS_COMIDO_BLOCK01_BUILD01"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Test + package Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v7.0.1
+
+      - name: Preparar Python 3.12.10 x64
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.12.10"
+          architecture: "x64"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+
+      - name: Fijar pip
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check pip==26.2.1
+
+      - name: Instalar dependencias fijadas
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-build.txt
+          python -m pip check
+
+      - name: Mostrar versiones de build
+        shell: pwsh
+        run: |
+          python --version
+          python -m pip --version
+          python -c "import PySide6; print('PySide6', PySide6.__version__)"
+          python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
+
+      - name: Ejecutar pruebas automáticas de BLOCK 01
+        shell: pwsh
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Comprobar importación de la interfaz
+        shell: pwsh
+        run: python -c "from app.main import run; print('Import GUI OK')"
+
+      - name: Generar carpeta portable y ZIP
+        shell: pwsh
+        run: ./scripts/build_windows.ps1 -BuildName "${{ inputs.build_name }}"
+
+      - name: Verificar contenido final
+        shell: pwsh
+        run: |
+          $dir = Join-Path "release" "${{ inputs.build_name }}"
+          $exe = Join-Path $dir "Hemos Comido.exe"
+          $zip = Join-Path "release" "${{ inputs.build_name }}.zip"
+          if (-not (Test-Path $exe)) { throw "Falta Hemos Comido.exe" }
+          if (-not (Test-Path $zip)) { throw "Falta el ZIP final" }
+          Write-Host "Ejecutable OK: $exe"
+          Write-Host "ZIP OK: $zip"
+          Get-Item $exe, $zip | Format-Table Name, Length
+
+      - name: Subir ZIP Windows como artifact directo
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          path: release/${{ inputs.build_name }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Subir SHA-256 como artifact directo
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          path: release/${{ inputs.build_name }}.zip.sha256.txt
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
