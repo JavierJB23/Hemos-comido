@@ -1,5 +1,5 @@
-HEMOS COMIDO v0.1 — BLOCK 01 — BUILD 01
-Estado: código del núcleo probado; build Windows pendiente de validación manual del usuario.
+HEMOS COMIDO v0.1 — BLOCK 01 — FIX01
+Estado: corrección exclusiva del fallo de arranque QHeaderView/ResizeMode; pendiente de validación manual del usuario en Windows.
 Tecnología: Python + PySide6 + SQLite.
 Pipeline Windows: GitHub Actions / windows-2025 x64 / PyInstaller onedir.
 Python fijado: 3.12.10
@@ -9,4 +9,4 @@ pyinstaller-hooks-contrib fijado: 2026.7
 Datos persistentes Windows: %LOCALAPPDATA%\HemosComido
 DB: hemos_comido.sqlite3
 Log: block01_latest.log
-Build por defecto: HEMOS_COMIDO_BLOCK01_BUILD01.zip
+Build de testing: HEMOS_COMIDO_BLOCK01_FIX01.zip
