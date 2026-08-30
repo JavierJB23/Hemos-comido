@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 import unittest
@@ -51,7 +52,7 @@ class PersistenceTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_a_schema_v2_exists_without_touching_recipe_counts(self):
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn:
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
             recipes = conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -72,7 +73,7 @@ class PersistenceTests(unittest.TestCase):
     def test_c_only_one_active_plan_and_fourteen_slots(self):
         self.repo.replace_active(make_plan(self.comida_ids, self.cena_ids, seed=1))
         self.repo.replace_active(make_plan(list(reversed(self.comida_ids)), list(reversed(self.cena_ids)), date(2026, 9, 3), 2))
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM active_weekly_plan").fetchone()[0], 1)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM active_weekly_plan_slots").fetchone()[0], 14)
 
@@ -83,7 +84,7 @@ class PersistenceTests(unittest.TestCase):
         plan = make_plan(self.comida_ids, self.cena_ids)
         self.repo.replace_active(plan)
         target_id = self.comida_ids[0]
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn:
             conn.execute("UPDATE recipes SET name='Nombre actualizado' WHERE id=?", (target_id,))
             conn.commit()
         loaded = self.repo.load_active()
@@ -117,7 +118,7 @@ class PersistenceTests(unittest.TestCase):
     def test_h_migration_from_v1_preserves_block01_data(self):
         # Convertimos una copia de la DB actual en un estado equivalente a schema v1
         # y comprobamos que RecipeRepository aplica únicamente la migración v2.
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn:
             conn.execute("PRAGMA foreign_keys=OFF")
             conn.execute("DROP TABLE active_weekly_plan_slots")
             conn.execute("DROP TABLE active_weekly_plan")
@@ -126,12 +127,32 @@ class PersistenceTests(unittest.TestCase):
             before_ing = conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0]
             conn.commit()
         RecipeRepository(self.db, self.log)
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn:
             after = conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
             after_ing = conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0]
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
         self.assertEqual((before, before_ing), (after, after_ing))
         self.assertEqual(version, 2)
+
+    def test_i_sqlite_file_can_be_deleted_immediately_after_repository_operations(self):
+        # Regresión Windows: todos los repositorios deben liberar sus handles SQLite
+        # al terminar cada operación. En Windows, unlink() falla inmediatamente si
+        # queda una conexión abierta; en Linux también comprobamos el contrato.
+        db = Path(self.tmp.name) / "lifecycle.sqlite3"
+        recipe_repo = RecipeRepository(db, self.log)
+        imp = ImportService(recipe_repo, self.log)
+        imp.apply(imp.analyze(str(FIXTURE)))
+        comida_ids = [r["id"] for r in recipe_repo.list_recipes(MealType.COMIDA)][:7]
+        cena_ids = [r["id"] for r in recipe_repo.list_recipes(MealType.CENA)][:7]
+        plan_repo = SQLiteActiveWeeklyPlanRepository(db, self.log)
+        plan_repo.replace_active(make_plan(comida_ids, cena_ids, seed=999))
+        loaded = plan_repo.load_active()
+        self.assertIsNotNone(loaded)
+
+        # No debe ser necesario llamar close() a los repositorios: son stateless y
+        # cada operación cierra su propia conexión antes de retornar.
+        db.unlink()
+        self.assertFalse(db.exists())
 
 
 if __name__ == "__main__":
