@@ -9,7 +9,7 @@ from pathlib import Path
 from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class RecipeRepository:
@@ -32,6 +32,8 @@ class RecipeRepository:
         try:
             conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
             current = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()[0]
+            if current > SCHEMA_VERSION:
+                raise RuntimeError(f"La base de datos usa un esquema más nuevo ({current})")
             if current < 1:
                 conn.executescript(
                     """
@@ -64,8 +66,34 @@ class RecipeRepository:
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                     (1, datetime.now(timezone.utc).isoformat()),
                 )
-            if current > SCHEMA_VERSION:
-                raise RuntimeError(f"La base de datos usa un esquema más nuevo ({current})")
+                current = 1
+            if current < 2:
+                conn.executescript(
+                    """
+                    CREATE TABLE active_weekly_plan (
+                        id INTEGER PRIMARY KEY CHECK(id = 1),
+                        start_date TEXT NOT NULL,
+                        generation_seed INTEGER NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE active_weekly_plan_slots (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        plan_id INTEGER NOT NULL REFERENCES active_weekly_plan(id) ON DELETE CASCADE,
+                        day_index INTEGER NOT NULL CHECK(day_index BETWEEN 0 AND 6),
+                        slot_date TEXT NOT NULL,
+                        meal_type TEXT NOT NULL CHECK(meal_type IN ('COMIDA','CENA')),
+                        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE RESTRICT,
+                        UNIQUE(plan_id, slot_date, meal_type),
+                        UNIQUE(plan_id, day_index, meal_type)
+                    );
+                    """
+                )
+                conn.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                    (2, datetime.now(timezone.utc).isoformat()),
+                )
+                current = 2
             conn.commit()
         finally:
             conn.close()

@@ -5,16 +5,21 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from .classification import RecipeClassifier
 from .config import db_path, log_path
 from .import_service import ImportService
 from .logging_setup import configure_logging
+from .planning_repository import SQLiteActiveWeeklyPlanRepository, SQLiteRecipeCatalogRepository
+from .planning_service import WeeklyPlanningService
 from .repository import RecipeRepository
+from .scoring import WeekScorer
 from .ui import MainWindow
+from .weekly_generator import WeeklyPlanGenerator
 
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 01 FIX01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 02 BUILD 01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -27,10 +32,25 @@ def run() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Hemos Comido")
     try:
-        repository = RecipeRepository(db_path(), logger)
-        service = ImportService(repository, logger)
-        window = MainWindow(repository, service, logger)
+        path = db_path()
+        repository = RecipeRepository(path, logger)
+        import_service = ImportService(repository, logger)
+
+        recipe_catalog = SQLiteRecipeCatalogRepository(path)
+        active_plan_repository = SQLiteActiveWeeklyPlanRepository(path, logger)
+        classifier = RecipeClassifier()
+        generator = WeeklyPlanGenerator(WeekScorer())
+        planning_service = WeeklyPlanningService(
+            recipe_catalog,
+            active_plan_repository,
+            classifier,
+            generator,
+            logger,
+        )
+
+        window = MainWindow(repository, import_service, planning_service, logger)
         window.show()
+        window.start_fade_in()
         return app.exec()
     except Exception as exc:
         logger.exception("No se pudo iniciar la aplicación: %s", exc)
