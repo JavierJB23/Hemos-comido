@@ -14,7 +14,7 @@ from .ui import MainWindow
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 01 BUILD 01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 01 FIX01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))

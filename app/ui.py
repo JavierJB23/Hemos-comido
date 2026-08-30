@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -93,9 +94,9 @@ class RecipeTable(QTableWidget):
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.verticalHeader().setVisible(False)
         self.horizontalHeader().setStretchLastSection(False)
-        self.horizontalHeader().setSectionResizeMode(0, self.horizontalHeader().Stretch)
-        self.horizontalHeader().setSectionResizeMode(1, self.horizontalHeader().ResizeToContents)
-        self.horizontalHeader().setSectionResizeMode(2, self.horizontalHeader().ResizeToContents)
+        self.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
 
     def populate(self, rows: list[dict]):
         self.setRowCount(len(rows))
@@ -121,7 +122,7 @@ class MainWindow(QMainWindow):
         self.repository = repository
         self.service = service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 01 BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 01 FIX01")
         self.resize(1100, 700)
 
         root = QWidget()
@@ -167,9 +168,9 @@ class MainWindow(QMainWindow):
         self.ingredient_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.ingredient_table.verticalHeader().setVisible(False)
         self.ingredient_table.horizontalHeader().setStretchLastSection(True)
-        self.ingredient_table.horizontalHeader().setSectionResizeMode(0, self.ingredient_table.horizontalHeader().Stretch)
-        self.ingredient_table.horizontalHeader().setSectionResizeMode(1, self.ingredient_table.horizontalHeader().ResizeToContents)
-        self.ingredient_table.horizontalHeader().setSectionResizeMode(2, self.ingredient_table.horizontalHeader().ResizeToContents)
+        self.ingredient_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.ingredient_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.ingredient_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         detail_layout.addWidget(self.ingredient_table)
         splitter.addWidget(detail)
         splitter.setSizes([520, 580])
