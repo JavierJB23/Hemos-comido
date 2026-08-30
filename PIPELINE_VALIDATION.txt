@@ -3,10 +3,10 @@ VALIDACIÓN PREVIA EN ENTORNO DE DESARROLLO
 ===========================================
 
 - BLOCK 01: 5/5 pruebas originales conservadas y superadas.
-- BLOCK 02 dominio/persistencia/scoring: 32 pruebas adicionales no gráficas superadas.
-- Total probado localmente sin Qt: 37/37.
+- BLOCK 02 dominio/persistencia/scoring: 33 pruebas adicionales no gráficas superadas.
+- Total probado localmente sin Qt: 38/38.
 - Se añaden 6 pruebas Qt offscreen para GitHub Actions con PySide6 6.9.2.
-- Batería esperada en GitHub Actions: 43 tests.
+- Batería esperada en GitHub Actions: 44 tests.
 - Python compileall: correcto.
 - Biblioteca real: 11 COMIDAS + 10 CENAS.
 - Fixture real: clasificación agregada comprobada, incluida CARNE_PROCESADA.
@@ -14,6 +14,7 @@ VALIDACIÓN PREVIA EN ENTORNO DE DESARROLLO
 - Persistencia: mismo plan/seed tras reload.
 - Migración schema v1 -> v2 probada sin pérdida de recetas/ingredientes.
 - Rollback atómico del plan activo probado mediante fallo simulado.
+- Regresión de lifecycle SQLite: el archivo puede eliminarse inmediatamente tras operaciones de repositorio; las conexiones auxiliares de tests se cierran explícitamente con contextlib.closing.
 - Parser/importador/XLSX/modelos y tests originales de BLOCK 01 permanecen byte a byte idénticos.
 - Workflow GitHub Actions existente permanece sin cambios.
 
