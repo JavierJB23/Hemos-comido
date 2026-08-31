@@ -5,6 +5,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from .branding import apply_application_branding, configure_windows_app_id
 from .classification import RecipeClassifier
 from .config import db_path, log_path
 from .import_service import ImportService
@@ -19,7 +20,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 02 BUILD 01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 02 FIX02")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -29,8 +30,11 @@ def run() -> int:
             pass
 
     sys.excepthook = excepthook
+    configure_windows_app_id(logger)
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Hemos Comido")
+    app.setApplicationDisplayName("Hemos Comido")
+    apply_application_branding(app, logger)
     try:
         path = db_path()
         repository = RecipeRepository(path, logger)

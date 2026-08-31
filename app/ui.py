@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QDateEdit,
 )
 
+from .branding import application_icon
 from .config import db_path, log_path
 from .import_service import ImportService
 from .models import ImportAnalysis, MealType
@@ -590,7 +591,7 @@ class HomePage(QWidget):
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setAccessibleName(text)
         size = 17 if compact else 20
-        # Portada.png still contains the old decorative icons. FIX01 keeps the
+        # Portada.png still contains the old decorative icons. FIX02 keeps the
         # approved asset untouched and covers those areas with opaque real Qt
         # buttons so there is no visual competition under the labels.
         button.setStyleSheet(
@@ -1188,7 +1189,10 @@ class MainWindow(QMainWindow):
         self.service = service
         self.planning_service = planning_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 02 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 02 FIX02")
+        icon = application_icon()
+        if not icon.isNull():
+            self.setWindowIcon(icon)
         self.resize(1440, 850)
         self.setMinimumSize(1050, 680)
 
