@@ -50,6 +50,20 @@ jobs:
           python -c "import PySide6; print('PySide6', PySide6.__version__)"
           python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
 
+      - name: Descargar Nunito Sans OFL fijada para la build
+        shell: pwsh
+        run: |
+          $fontDir = Join-Path "assets" "fonts"
+          New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
+          $commit = "058bd7a2f33d6ad5ef1df985b3db403622016a8c"
+          $fontUrl = "https://raw.githubusercontent.com/googlefonts/NunitoSans/$commit/fonts/variable/NunitoSans%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf"
+          $fontFile = Join-Path $fontDir "NunitoSans-Variable.ttf"
+          Invoke-WebRequest -Uri $fontUrl -OutFile $fontFile
+          if (-not (Test-Path $fontFile)) { throw "No se descargó Nunito Sans" }
+          if ((Get-Item $fontFile).Length -lt 500000) { throw "Nunito Sans descargada parece incompleta" }
+          if (-not (Test-Path (Join-Path $fontDir "OFL-NunitoSans.txt"))) { throw "Falta OFL-NunitoSans.txt" }
+          Write-Host "Nunito Sans preparada: $((Get-Item $fontFile).Length) bytes"
+
       - name: Ejecutar pruebas automáticas de BLOCK 01
         shell: pwsh
         run: python -m unittest discover -s tests -p "test_*.py" -v
