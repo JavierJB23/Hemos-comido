@@ -6,6 +6,7 @@ from pathlib import Path
 project_root = Path(SPECPATH).resolve().parents[1]
 entry_point = project_root / "hemos_comido.py"
 cover_asset = project_root / "assets" / "Portada.png"
+interior_asset = project_root / "assets" / "FondoInterior.png"
 
 block_cipher = None
 
@@ -13,7 +14,7 @@ a = Analysis(
     [str(entry_point)],
     pathex=[str(project_root)],
     binaries=[],
-    datas=[(str(cover_asset), "assets")],
+    datas=[(str(cover_asset), "assets"), (str(interior_asset), "assets")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
