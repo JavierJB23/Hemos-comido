@@ -1,19 +1,14 @@
-HEMOS COMIDO v0.1 — BLOCK 02 — BUILD 01
+HEMOS COMIDO v0.1 — BLOCK 02 — FIX01
 
-Checkpoint base:
-HEMOS COMIDO v0.1 — BLOCK 01 — STABLE (FIX01)
+Objetivo exclusivo de FIX01:
+- correcciones UI/UX detectadas en la primera prueba Windows de BLOCK 02 BUILD 01;
+- portada con botones Qt reales, limpios, redondeados y escalado suave/HiDPI;
+- FondoInterior.png como identidad visual común de SEMANAL y HEMOS PENSADO;
+- HEMOS PENSADO organizado en dos paneles editoriales suaves, sin tocar su lógica;
+- calendario español legible, no recortado e integrado visualmente;
+- DayCard con presentación post-it cálida y discreta;
+- composición semanal 4+3 simétrica;
+- hueco de layout reservado para futuro HEMOS COMPRADO, sin implementarlo.
 
-Alcance BUILD 01:
-- HomePage funcional inspirada en Portada.png
-- SEMANAL funcional; BISEMANAL/MENSUAL visibles y deshabilitados
-- HEMOS PENSADO conservado
-- HEMOS ACABADO cierra la aplicación
-- Generador semanal global con clasificación, restricciones y scoring
-- generation_seed reproducible
-- 7 DayCard (4+3)
-- PLAN SEMANAL ACTIVO persistente
-- migración SQLite schema v2 sin modificar tablas de BLOCK 01
-- logging ampliado
-- pruebas automáticas BLOCK 01 + BLOCK 02
-
-NO declarar STABLE hasta validación manual real en Windows.
+No modifica generador, scoring, clasificación, persistencia, SQLite, importación, parser ni pipeline.
+BLOCK 02 NO es STABLE hasta validación manual Windows.

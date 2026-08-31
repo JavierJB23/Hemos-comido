@@ -1,23 +1,25 @@
-HEMOS COMIDO v0.1 — BLOCK 02 — BUILD 01
-VALIDACIÓN PREVIA EN ENTORNO DE DESARROLLO
-===========================================
+HEMOS COMIDO v0.1 — BLOCK 02 — FIX01
 
-- BLOCK 01: 5/5 pruebas originales conservadas y superadas.
-- BLOCK 02 dominio/persistencia/scoring: 33 pruebas adicionales no gráficas superadas.
-- Total probado localmente sin Qt: 38/38.
-- Se añaden 6 pruebas Qt offscreen para GitHub Actions con PySide6 6.9.2.
-- Batería esperada en GitHub Actions: 44 tests.
-- Python compileall: correcto.
-- Biblioteca real: 11 COMIDAS + 10 CENAS.
-- Fixture real: clasificación agregada comprobada, incluida CARNE_PROCESADA.
-- Generador real: 2.000 candidatos, 7 COMIDAS únicas + 7 CENAS únicas.
-- Persistencia: mismo plan/seed tras reload.
-- Migración schema v1 -> v2 probada sin pérdida de recetas/ingredientes.
-- Rollback atómico del plan activo probado mediante fallo simulado.
-- Regresión de lifecycle SQLite: el archivo puede eliminarse inmediatamente tras operaciones de repositorio; las conexiones auxiliares de tests se cierran explícitamente con contextlib.closing.
-- Parser/importador/XLSX/modelos y tests originales de BLOCK 01 permanecen byte a byte idénticos.
-- Workflow GitHub Actions existente permanece sin cambios.
+VALIDACIÓN ANTES DE EMPAQUETAR
+=============================
 
-Las 6 pruebas Qt no pueden ejecutarse en este entorno Linux porque PySide6 no está
-instalado y no existe acceso de red; el runner Windows instalará exactamente
-PySide6 6.9.2 antes de empaquetar. Si cualquiera falla, no se publica el ZIP.
+El workflow Windows existente debe ejecutar la batería completa antes de PyInstaller.
+
+Batería prevista para FIX01: 49 tests en total:
+- 38 tests no gráficos (BLOCK 01 + clasificación + generación/scoring + persistencia);
+- 11 tests Qt/UI offscreen.
+
+Se mantienen las 49 pruebas previstas en la iteración FIX01 anterior. Las pruebas UI cubren, sin validación pixel-perfect:
+- construcción de MainWindow, HOME, SEMANAL y HEMOS PENSADO;
+- nombres definitivos y botones Qt reales;
+- navegación intacta;
+- recurso assets/FondoInterior.png disponible y cargado en SEMANAL y HEMOS PENSADO;
+- calendario español con encabezado visible, lunes primero y popup dimensionado;
+- días de meses adyacentes visualmente atenuados;
+- render del plan activo sin regeneración y selector no destructivo;
+- composición 4+3 simétrica;
+- DayCard post-it manteniendo contrato de contenido;
+- franja reservada para futuro HEMOS COMPRADO sin crear ese botón;
+- regresión completa de BLOCK 01.
+
+Si cualquier test falla, no debe considerarse válida la build Windows.
