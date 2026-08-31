@@ -96,6 +96,7 @@ class Block02UiTests(unittest.TestCase):
             self.assertFalse(window.library_page._background.isNull())
             self.assertEqual(window.library_page.left_panel.objectName(), "InteriorPanel")
             self.assertEqual(window.library_page.right_panel.objectName(), "InteriorPanel")
+            self.assertFalse(window.library_page.status.isVisible())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -124,9 +125,10 @@ class Block02UiTests(unittest.TestCase):
         try:
             page = window.weekly_page
             self.assertEqual(page.date_edit.displayFormat(), "dd/MM/yyyy")
-            self.assertTrue(page.date_edit.calendarPopup())
             self.assertEqual(page.decide_button.text(), "HEMOS DECIDIDO")
-            self.assertIs(page.date_edit.calendarWidget(), page.calendar_widget)
+            self.assertEqual(page.calendar_button.text(), "▾")
+            self.assertEqual(page.future_actions_slot.objectName(), "FutureWeeklyActionsSlot")
+            self.assertFalse(page.plan_status.isVisible())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -194,8 +196,10 @@ class Block02UiTests(unittest.TestCase):
                 calendar.verticalHeaderFormat(),
                 QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader,
             )
-            self.assertGreaterEqual(calendar.minimumWidth(), calendar.sizeHint().width())
-            self.assertGreaterEqual(calendar.minimumHeight(), calendar.sizeHint().height())
+            page._show_calendar_popup()
+            self.assertTrue(page.calendar_popup.isVisible())
+            self.assertGreaterEqual(calendar.sizeHint().width(), 250)
+            self.assertGreaterEqual(calendar.sizeHint().height(), 220)
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -213,19 +217,19 @@ class Block02UiTests(unittest.TestCase):
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
-    def test_i_day_cards_use_symmetric_four_plus_three_grid(self):
+    def test_i_day_cards_use_symmetric_four_plus_three_layout(self):
         tmp, window = self.build_window()
         try:
             page = window.weekly_page
-            expected = (
-                (0, 0, 1, 2), (0, 2, 1, 2), (0, 4, 1, 2), (0, 6, 1, 2),
-                (1, 1, 1, 2), (1, 3, 1, 2), (1, 5, 1, 2),
-            )
-            actual = []
-            for card in page.day_cards:
-                index = page.cards_grid.indexOf(card)
-                actual.append(page.cards_grid.getItemPosition(index))
-            self.assertEqual(tuple(actual), expected)
+            self.assertEqual(page.top_row.count(), 4)
+            self.assertEqual(page.bottom_row.count(), 5)
+            self.assertEqual(len(page.day_cards[:4]), 4)
+            self.assertEqual(len(page.day_cards[4:]), 3)
+            page.resize(1440, 850)
+            page._update_day_card_sizes()
+            widths = {card.width() for card in page.day_cards}
+            self.assertEqual(len(widths), 1)
+            self.assertGreaterEqual(next(iter(widths)), 220)
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
