@@ -13,8 +13,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import QDate
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QDate, QLocale, Qt
+from PySide6.QtWidgets import QApplication, QCalendarWidget
 
 from app.classification import RecipeClassifier
 from app.import_service import ImportService
@@ -86,10 +86,16 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 02 BUILD 01")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 02 FIX01")
             self.assertEqual(window.stack.count(), 3)
             self.assertEqual(len(window.tables), 2)  # regresión BLOCK 01
             self.assertEqual(len(window.weekly_page.day_cards), 7)
+            self.assertEqual(window.weekly_page.background_asset_path, "assets/FondoInterior.png")
+            self.assertEqual(window.library_page.background_asset_path, "assets/FondoInterior.png")
+            self.assertFalse(window.weekly_page._background.isNull())
+            self.assertFalse(window.library_page._background.isNull())
+            self.assertEqual(window.library_page.left_panel.objectName(), "InteriorPanel")
+            self.assertEqual(window.library_page.right_panel.objectName(), "InteriorPanel")
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -105,6 +111,11 @@ class Block02UiTests(unittest.TestCase):
             self.assertTrue(home.weekly_button.isEnabled())
             self.assertFalse(home.biweekly_button.isEnabled())
             self.assertFalse(home.monthly_button.isEnabled())
+            for button in (
+                home.weekly_button, home.biweekly_button, home.monthly_button,
+                home.library_button, home.exit_button,
+            ):
+                self.assertTrue(button.icon().isNull())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -115,6 +126,7 @@ class Block02UiTests(unittest.TestCase):
             self.assertEqual(page.date_edit.displayFormat(), "dd/MM/yyyy")
             self.assertTrue(page.date_edit.calendarPopup())
             self.assertEqual(page.decide_button.text(), "HEMOS DECIDIDO")
+            self.assertIs(page.date_edit.calendarWidget(), page.calendar_widget)
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -160,6 +172,85 @@ class Block02UiTests(unittest.TestCase):
             self.assertIs(window.stack.currentWidget(), window.library_page)
             window.show_home()
             self.assertIs(window.stack.currentWidget(), window.home_page)
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_g_calendar_is_spanish_legible_and_monday_first(self):
+        tmp, window = self.build_window()
+        try:
+            page = window.weekly_page
+            calendar = page.calendar_widget
+            self.assertEqual(calendar.locale().language(), QLocale.Language.Spanish)
+            self.assertEqual(calendar.firstDayOfWeek(), Qt.DayOfWeek.Monday)
+            self.assertEqual(
+                calendar.horizontalHeaderFormat(),
+                QCalendarWidget.HorizontalHeaderFormat.SingleLetterDayNames,
+            )
+            self.assertNotEqual(
+                calendar.horizontalHeaderFormat(),
+                QCalendarWidget.HorizontalHeaderFormat.NoHorizontalHeader,
+            )
+            self.assertEqual(
+                calendar.verticalHeaderFormat(),
+                QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader,
+            )
+            self.assertGreaterEqual(calendar.minimumWidth(), calendar.sizeHint().width())
+            self.assertGreaterEqual(calendar.minimumHeight(), calendar.sizeHint().height())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_h_calendar_adjacent_month_dates_are_visually_muted(self):
+        tmp, window = self.build_window()
+        try:
+            page = window.weekly_page
+            calendar = page.calendar_widget
+            calendar.setCurrentPage(2026, 8)
+            page._refresh_calendar_formats(2026, 8)
+            adjacent = calendar.dateTextFormat(QDate(2026, 9, 1))
+            active = calendar.dateTextFormat(QDate(2026, 8, 31))
+            self.assertEqual(adjacent.foreground().color().name().lower(), "#aaa393")
+            self.assertEqual(active.foreground().style(), Qt.BrushStyle.NoBrush)
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_i_day_cards_use_symmetric_four_plus_three_grid(self):
+        tmp, window = self.build_window()
+        try:
+            page = window.weekly_page
+            expected = (
+                (0, 0, 1, 2), (0, 2, 1, 2), (0, 4, 1, 2), (0, 6, 1, 2),
+                (1, 1, 1, 2), (1, 3, 1, 2), (1, 5, 1, 2),
+            )
+            actual = []
+            for card in page.day_cards:
+                index = page.cards_grid.indexOf(card)
+                actual.append(page.cards_grid.getItemPosition(index))
+            self.assertEqual(tuple(actual), expected)
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_j_day_card_has_postit_presentation_without_changing_content_contract(self):
+        from app.ui import DayCard
+        card = DayCard()
+        try:
+            card.set_day_plan(date(2026, 8, 31), "Comida prueba", "Cena prueba")
+            self.assertEqual(card.objectName(), "DayCard")
+            self.assertEqual(card.tape.objectName(), "Tape")
+            self.assertEqual(card.day_label.text(), "LUNES")
+            self.assertEqual(card.date_label.text(), "31/08/2026")
+            self.assertEqual(card.comida_label.text(), "Comida prueba")
+            self.assertEqual(card.cena_label.text(), "Cena prueba")
+        finally:
+            card.close(); card.deleteLater(); self.app.processEvents()
+
+    def test_k_weekly_layout_reserves_future_actions_band_without_button(self):
+        tmp, window = self.build_window()
+        try:
+            page = window.weekly_page
+            self.assertEqual(page.future_actions_slot.objectName(), "FutureWeeklyActionsSlot")
+            self.assertGreater(page.future_actions_slot.minimumHeight(), 0)
+            all_buttons = page.findChildren(type(page.decide_button))
+            self.assertFalse(any(button.text() == "HEMOS COMPRADO" for button in all_buttons))
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
