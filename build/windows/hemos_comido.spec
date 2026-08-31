@@ -7,6 +7,11 @@ project_root = Path(SPECPATH).resolve().parents[1]
 entry_point = project_root / "hemos_comido.py"
 cover_asset = project_root / "assets" / "Portada.png"
 interior_asset = project_root / "assets" / "FondoInterior.png"
+app_icon_png = project_root / "assets" / "AppIcon.png"
+app_icon_ico = project_root / "assets" / "AppIcon.ico"
+font_asset = project_root / "assets" / "fonts" / "NunitoSans-Variable.ttf"
+font_license = project_root / "assets" / "fonts" / "OFL-NunitoSans.txt"
+font_readme = project_root / "assets" / "fonts" / "README.txt"
 
 block_cipher = None
 
@@ -14,7 +19,15 @@ a = Analysis(
     [str(entry_point)],
     pathex=[str(project_root)],
     binaries=[],
-    datas=[(str(cover_asset), "assets"), (str(interior_asset), "assets")],
+    datas=[
+        (str(cover_asset), "assets"),
+        (str(interior_asset), "assets"),
+        (str(app_icon_png), "assets"),
+        (str(app_icon_ico), "assets"),
+        (str(font_asset), "assets/fonts"),
+        (str(font_license), "assets/fonts"),
+        (str(font_readme), "assets/fonts"),
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -41,6 +54,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=str(app_icon_ico),
 )
 
 coll = COLLECT(
