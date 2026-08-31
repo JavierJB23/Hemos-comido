@@ -1,25 +1,30 @@
-HEMOS COMIDO v0.1 — BLOCK 02 — FIX01
+HEMOS COMIDO v0.1 — BLOCK 02 — FIX02
 
 VALIDACIÓN ANTES DE EMPAQUETAR
 =============================
 
-El workflow Windows existente debe ejecutar la batería completa antes de PyInstaller.
+El workflow Windows existente sigue siendo el mecanismo oficial. FIX02 añade únicamente
+un paso reproducible que descarga Nunito Sans desde el repositorio oficial de la familia,
+fijado al commit 058bd7a2f33d6ad5ef1df985b3db403622016a8c, antes de ejecutar tests.
 
-Batería prevista para FIX01: 49 tests en total:
-- 38 tests no gráficos (BLOCK 01 + clasificación + generación/scoring + persistencia);
-- 11 tests Qt/UI offscreen.
+Batería prevista para FIX02: 54 tests en total:
+- 38 tests no gráficos de BLOCK 01/BLOCK 02;
+- 11 tests Qt/UI offscreen ya existentes;
+- 5 tests nuevos de branding/icono/tipografía.
 
-Se mantienen las 49 pruebas previstas en la iteración FIX01 anterior. Las pruebas UI cubren, sin validación pixel-perfect:
-- construcción de MainWindow, HOME, SEMANAL y HEMOS PENSADO;
-- nombres definitivos y botones Qt reales;
-- navegación intacta;
-- recurso assets/FondoInterior.png disponible y cargado en SEMANAL y HEMOS PENSADO;
-- calendario español con encabezado visible, lunes primero y popup dimensionado;
-- días de meses adyacentes visualmente atenuados;
-- render del plan activo sin regeneración y selector no destructivo;
-- composición 4+3 simétrica;
-- DayCard post-it manteniendo contrato de contenido;
-- franja reservada para futuro HEMOS COMPRADO sin crear ese botón;
-- regresión completa de BLOCK 01.
+FIX02 debe comprobar, sin tests pixel-perfect:
+- regresión completa de BLOCK 01 y BLOCK 02 FIX01 STABLE;
+- MainWindow con título FIX02 e icono HC válido;
+- AppIcon.png y AppIcon.ico resolubles;
+- AppIcon.ico real y multiresolución: 16/24/32/48/64/128/256;
+- Nunito Sans descargada y cargable con QFontDatabase desde resources;
+- fallback tipográfico seguro si falta el recurso;
+- licencia OFL incluida;
+- HOME, HEMOS PENSADO y SEMANAL construibles;
+- calendario y plan activo intactos.
+
+PyInstaller debe:
+- empaquetar AppIcon.png, AppIcon.ico, Nunito Sans y su licencia;
+- incrustar AppIcon.ico en Hemos Comido.exe.
 
 Si cualquier test falla, no debe considerarse válida la build Windows.
