@@ -1,14 +1,15 @@
 HEMOS COMIDO v0.1 — BLOCK 02 — FIX01
 
-Objetivo exclusivo de FIX01:
-- correcciones UI/UX detectadas en la primera prueba Windows de BLOCK 02 BUILD 01;
-- portada con botones Qt reales, limpios, redondeados y escalado suave/HiDPI;
-- FondoInterior.png como identidad visual común de SEMANAL y HEMOS PENSADO;
-- HEMOS PENSADO organizado en dos paneles editoriales suaves, sin tocar su lógica;
-- calendario español legible, no recortado e integrado visualmente;
-- DayCard con presentación post-it cálida y discreta;
-- composición semanal 4+3 simétrica;
-- hueco de layout reservado para futuro HEMOS COMPRADO, sin implementarlo.
+Objetivo exclusivo de esta iteración de FIX01:
+- pulido visual de la UI ya válida de BLOCK 02, sin avanzar funcionalmente de bloque;
+- centrado matemático de los botones reales de HOME dentro de su composición;
+- mantenimiento de Portada.png y FondoInterior.png aprobados;
+- HEMOS PENSADO con el mismo lenguaje visual suave, pero sin mostrar rutas técnicas de base de datos/log en la interfaz normal;
+- recuperación de un calendario desplegable real y visible en SEMANAL, con lunes como primer día, cabecera legible y días de otros meses atenuados;
+- eliminación del texto visible de seed/score en pantalla semanal;
+- franja de layout reservada para el futuro HEMOS COMPRADO, sin implementarlo;
+- post-it semanales más convincentes, ordenados y completos, sin cortes ni solapes;
+- contenedor con scroll vertical suave para proteger la visualización en resoluciones más justas.
 
-No modifica generador, scoring, clasificación, persistencia, SQLite, importación, parser ni pipeline.
+No modifica generador, scoring, clasificación, persistencia, SQLite, importación, parser, requirements ni pipeline.
 BLOCK 02 NO es STABLE hasta validación manual Windows.
