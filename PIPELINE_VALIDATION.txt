@@ -1,30 +1,30 @@
-HEMOS COMIDO v0.1 — BLOCK 02 — FIX02
+HEMOS COMIDO v0.1 — BLOCK 03 — BUILD 01
 
 VALIDACIÓN ANTES DE EMPAQUETAR
 =============================
 
-El workflow Windows existente sigue siendo el mecanismo oficial. FIX02 añade únicamente
-un paso reproducible que descarga Nunito Sans desde el repositorio oficial de la familia,
-fijado al commit 058bd7a2f33d6ad5ef1df985b3db403622016a8c, antes de ejecutar tests.
+El workflow Windows existente sigue siendo el mecanismo oficial y mantiene la descarga
+de Nunito Sans fijada usada por BLOCK 02 FIX02 STABLE.
 
-Batería prevista para FIX02: 54 tests en total:
-- 38 tests no gráficos de BLOCK 01/BLOCK 02;
-- 11 tests Qt/UI offscreen ya existentes;
-- 5 tests nuevos de branding/icono/tipografía.
+Batería prevista: 81 tests en total:
+- 64 tests no Qt ejecutables también en el entorno de desarrollo:
+  BLOCK 01, clasificación, generación/scoring, persistencia BLOCK 02 y 26 tests de BLOCK 03;
+- 12 tests Qt/UI offscreen;
+- 5 tests de branding/icono/tipografía FIX02.
 
-FIX02 debe comprobar, sin tests pixel-perfect:
-- regresión completa de BLOCK 01 y BLOCK 02 FIX01 STABLE;
-- MainWindow con título FIX02 e icono HC válido;
-- AppIcon.png y AppIcon.ico resolubles;
-- AppIcon.ico real y multiresolución: 16/24/32/48/64/128/256;
-- Nunito Sans descargada y cargable con QFontDatabase desde resources;
-- fallback tipográfico seguro si falta el recurso;
-- licencia OFL incluida;
-- HOME, HEMOS PENSADO y SEMANAL construibles;
-- calendario y plan activo intactos.
+BLOCK 03 verifica específicamente:
+- schema v3 y migración desde una DB equivalente a BLOCK 02 schema v2;
+- preservación de 21 recetas, ingredientes y PLAN SEMANAL ACTIVO;
+- masa g/kg, volumen ml/l, conteo unidad/unidades y unidades no estándar idénticas;
+- Decimal exacto y rechazo de cantidades negativas/incorrectas;
+- pantry ACEITE/SAL/AGUA/AZÚCAR/CURRY/COMINO;
+- Tomate != Tomate cherry y unidades incompatibles no convertidas;
+- fallback de ingredientes no cuantificados;
+- REQUIRED - AVAILABLE con clamp a cero;
+- HEMOS ALMACENADO persistente para el plan activo;
+- nuevo HEMOS DECIDIDO limpia almacenado anterior mediante FK/cascade de forma atómica;
+- HEMOS COMPRADO derivado, no persistido como copia;
+- UI nueva y navegación sin regresión de HOME/HEMOS PENSADO/SEMANAL;
+- branding HC, Nunito Sans, calendario y post-it de FIX02 intactos.
 
-PyInstaller debe:
-- empaquetar AppIcon.png, AppIcon.ico, Nunito Sans y su licencia;
-- incrustar AppIcon.ico en Hemos Comido.exe.
-
-Si cualquier test falla, no debe considerarse válida la build Windows.
+Si cualquier test falla, PyInstaller no debe generar la build Windows.

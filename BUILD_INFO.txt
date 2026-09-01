@@ -1,18 +1,23 @@
-HEMOS COMIDO v0.1 — BLOCK 02 — FIX02
+HEMOS COMIDO v0.1 — BLOCK 03 — BUILD 01
 
 Checkpoint estable de partida:
-HEMOS COMIDO v0.1 — BLOCK 02 — FIX01 — STABLE
+HEMOS COMIDO v0.1 — BLOCK 02 — FIX02 — STABLE
 
-Objetivo exclusivo de FIX02:
-- incorporar el icono oficial HC sin modificar su diseño;
-- usar el icono HC en QApplication/MainWindow, barra de título y taskbar Windows;
-- incrustar un .ico Windows multiresolución en Hemos Comido.exe mediante PyInstaller;
-- introducir una identidad tipográfica global basada en Nunito Sans;
-- cargar la tipografía desde resources mediante QFontDatabase, con fallback seguro;
-- conservar la licencia SIL Open Font License 1.1 de Nunito Sans;
-- mantener exactamente el comportamiento funcional validado de BLOCK 02 FIX01 STABLE.
+BLOCK 03 — DESPENSA Y COMPRA
+- BLOCK 03A: HEMOS ALMACENADO
+- BLOCK 03B: HEMOS COMPRADO
 
-No modifica generador, scoring, clasificación, persistencia, SQLite, importación,
-parser, esquema, migraciones, comportamiento del plan activo ni lógica de navegación.
+BUILD 01 incorpora:
+- necesidades agregadas desde el PLAN SEMANAL ACTIVO y los ingredientes actuales de SQLite;
+- Decimal y normalización conservadora de masa/volumen/conteo/unidades idénticas;
+- PantryCatalog extensible para ACEITE, SAL, AGUA, AZÚCAR, CURRY y COMINO;
+- HEMOS ALMACENADO persistente y ligado exclusivamente al plan activo;
+- HEMOS COMPRADO derivado dinámicamente como REQUIRED - AVAILABLE;
+- migración schema v3 con active_plan_pantry;
+- botones HEMOS ALMACENADO / HEMOS COMPRADO únicamente con plan activo;
+- pantallas interiores coherentes con FIX02 STABLE.
 
-BLOCK 02 FIX02 NO es STABLE hasta validación manual Windows.
+No modifica WeeklyPlanGenerator, scoring, clasificación nutricional, importación Excel,
+parser, comportamiento HEMOS DECIDIDO, branding, assets, requirements ni workflow.
+
+BLOCK 03 BUILD 01 NO es STABLE hasta validación manual Windows.
