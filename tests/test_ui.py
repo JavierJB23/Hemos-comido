@@ -23,6 +23,9 @@ from app.planning_models import PlanSlot, WeeklyPlan
 from app.planning_repository import SQLiteActiveWeeklyPlanRepository, SQLiteRecipeCatalogRepository
 from app.planning_service import WeeklyPlanningService
 from app.repository import RecipeRepository
+from app.pantry_catalog import PantryCatalog
+from app.shopping_repository import SQLiteActivePlanPantryRepository, SQLiteShoppingIngredientRepository
+from app.shopping_service import PantryService, ShoppingApplicationService, ShoppingListService, ShoppingRequirementService
 from app.scoring import WeekScorer
 from app.ui import MainWindow
 from app.weekly_generator import GeneratorConfig, WeeklyPlanGenerator
@@ -80,14 +83,22 @@ class Block02UiTests(unittest.TestCase):
             WeeklyPlanGenerator(WeekScorer(), GeneratorConfig(candidate_count=30, elite_fraction=0.1)),
             log,
         )
-        window = MainWindow(repo, import_service, planning, log)
+        active_plan_repo = SQLiteActiveWeeklyPlanRepository(db, log)
+        shopping = ShoppingApplicationService(
+            active_plan_repo,
+            ShoppingRequirementService(SQLiteShoppingIngredientRepository(db), PantryCatalog(), log),
+            PantryService(SQLiteActivePlanPantryRepository(db, log), log),
+            ShoppingListService(),
+            log,
+        )
+        window = MainWindow(repo, import_service, planning, shopping, log)
         return tmp, window
 
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 02 FIX02")
-            self.assertEqual(window.stack.count(), 3)
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 03 BUILD 01")
+            self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 2)  # regresión BLOCK 01
             self.assertEqual(len(window.weekly_page.day_cards), 7)
@@ -175,6 +186,8 @@ class Block02UiTests(unittest.TestCase):
             self.assertIs(window.stack.currentWidget(), window.library_page)
             window.show_home()
             self.assertIs(window.stack.currentWidget(), window.home_page)
+            self.assertEqual(window.pantry_page.objectName(), "PantryPage")
+            self.assertEqual(window.shopping_page.objectName(), "ShoppingListPage")
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
@@ -248,14 +261,48 @@ class Block02UiTests(unittest.TestCase):
         finally:
             card.close(); card.deleteLater(); self.app.processEvents()
 
-    def test_k_weekly_layout_reserves_future_actions_band_without_button(self):
+    def test_k_block03_actions_exist_and_are_only_visible_with_active_plan(self):
         tmp, window = self.build_window()
         try:
             page = window.weekly_page
-            self.assertEqual(page.future_actions_slot.objectName(), "FutureWeeklyActionsSlot")
-            self.assertGreater(page.future_actions_slot.minimumHeight(), 0)
-            all_buttons = page.findChildren(type(page.decide_button))
-            self.assertFalse(any(button.text() == "HEMOS COMPRADO" for button in all_buttons))
+            self.assertEqual(page.pantry_button.text(), "HEMOS ALMACENADO")
+            self.assertEqual(page.shopping_button.text(), "HEMOS COMPRADO")
+            page.enter()
+            self.assertTrue(page.future_actions_slot.isHidden())
+            fake = FakePlanningService(simple_plan())
+            from app.ui import WeeklyPage
+            active_page = WeeklyPage(fake, silent_logger())
+            try:
+                active_page.enter()
+                self.assertFalse(active_page.future_actions_slot.isHidden())
+            finally:
+                active_page.close(); active_page.deleteLater(); self.app.processEvents()
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_l_pantry_and_shopping_pages_render_from_real_active_plan(self):
+        tmp, window = self.build_window()
+        try:
+            analysis = window.service.analyze(str(FIXTURE))
+            window.service.apply(analysis)
+            comida = [r["id"] for r in window.repository.list_recipes(MealType.COMIDA)][:7]
+            cena = [r["id"] for r in window.repository.list_recipes(MealType.CENA)][:7]
+            slots = []
+            for day in range(7):
+                d = date(2026, 8, 31) + timedelta(days=day)
+                slots.append(PlanSlot(day, d, MealType.COMIDA, comida[day], f"C{day}"))
+                slots.append(PlanSlot(day, d, MealType.CENA, cena[day], f"D{day}"))
+            plan = WeeklyPlan(date(2026, 8, 31), 987, tuple(slots))
+            SQLiteActiveWeeklyPlanRepository(window.repository.path, silent_logger()).replace_active(plan)
+
+            window.show_weekly()
+            self.assertFalse(window.weekly_page.future_actions_slot.isHidden())
+            window.show_pantry()
+            self.assertIs(window.stack.currentWidget(), window.pantry_page)
+            self.assertGreater(len(window.pantry_page.requirements), 0)
+            window.show_shopping()
+            self.assertIs(window.stack.currentWidget(), window.shopping_page)
+            self.assertIn("31/08/2026", window.shopping_page.subtitle.text())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
