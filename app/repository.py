@@ -9,7 +9,7 @@ from pathlib import Path
 from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class RecipeRepository:
@@ -94,6 +94,26 @@ class RecipeRepository:
                     (2, datetime.now(timezone.utc).isoformat()),
                 )
                 current = 2
+            if current < 3:
+                conn.executescript(
+                    """
+                    CREATE TABLE active_plan_pantry (
+                        plan_id INTEGER NOT NULL REFERENCES active_weekly_plan(id) ON DELETE CASCADE,
+                        item_key TEXT NOT NULL,
+                        entry_kind TEXT NOT NULL CHECK(entry_kind IN ('QUANTIFIED','PANTRY')),
+                        available_quantity TEXT NULL,
+                        boolean_have INTEGER NOT NULL DEFAULT 0 CHECK(boolean_have IN (0,1)),
+                        unit TEXT NULL,
+                        PRIMARY KEY(plan_id, item_key)
+                    );
+                    CREATE INDEX idx_active_plan_pantry_plan ON active_plan_pantry(plan_id);
+                    """
+                )
+                conn.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                    (3, datetime.now(timezone.utc).isoformat()),
+                )
+                current = 3
             conn.commit()
         finally:
             conn.close()

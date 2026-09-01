@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from PySide6.QtCore import (
@@ -11,13 +11,14 @@ from PySide6.QtCore import (
     QLocale,
     QPoint,
     QPropertyAnimation,
+    QRegularExpression,
     QRect,
     QRectF,
     QSize,
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter, QPixmap, QTextCharFormat
+from PySide6.QtGui import QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
@@ -25,12 +26,14 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QCalendarWidget,
+    QComboBox,
     QFrame,
     QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -52,6 +55,8 @@ from .import_service import ImportService
 from .models import ImportAnalysis, MealType
 from .planning_models import WeeklyPlan
 from .planning_service import WeeklyPlanningService
+from .shopping_models import PantryEntry, RequirementKind, ShoppingRequirement
+from .shopping_service import ShoppingApplicationService, decimal_from_user, decimal_text_es, display_quantity
 from .repository import RecipeRepository
 from .resources import resource_path
 from .weekly_generator import GenerationError
@@ -778,6 +783,8 @@ class DayCard(QFrame):
 
 class WeeklyPage(BackgroundImagePage):
     back_requested = Signal()
+    pantry_requested = Signal()
+    shopping_requested = Signal()
 
     def __init__(self, planning_service: WeeklyPlanningService, logger: logging.Logger, parent=None):
         super().__init__("assets/FondoInterior.png", parent)
@@ -905,14 +912,32 @@ class WeeklyPage(BackgroundImagePage):
 
         root.addWidget(self.header_panel, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        # Franja reservada para el futuro botón HEMOS COMPRADO.
+        # Acciones de BLOCK 03: solo visibles cuando existe PLAN SEMANAL ACTIVO.
         self.future_actions_slot = QFrame()
         self.future_actions_slot.setObjectName("FutureWeeklyActionsSlot")
-        self.future_actions_slot.setMinimumHeight(44)
-        self.future_actions_slot.setMaximumHeight(52)
+        self.future_actions_slot.setMinimumHeight(54)
+        self.future_actions_slot.setMaximumHeight(62)
         self.future_actions_slot.setStyleSheet(
             "QFrame#FutureWeeklyActionsSlot { background: transparent; border: none; }"
         )
+        actions_layout = QHBoxLayout(self.future_actions_slot)
+        actions_layout.setContentsMargins(0, 2, 0, 2)
+        actions_layout.setSpacing(18)
+        actions_layout.addStretch()
+        self.pantry_button = QPushButton("HEMOS ALMACENADO")
+        self.pantry_button.setAccessibleName("HEMOS ALMACENADO")
+        self.pantry_button.setMinimumSize(230, 48)
+        self.pantry_button.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
+        self.pantry_button.clicked.connect(lambda: self.pantry_requested.emit())
+        actions_layout.addWidget(self.pantry_button)
+        self.shopping_button = QPushButton("HEMOS COMPRADO")
+        self.shopping_button.setAccessibleName("HEMOS COMPRADO")
+        self.shopping_button.setMinimumSize(230, 48)
+        self.shopping_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
+        self.shopping_button.clicked.connect(lambda: self.shopping_requested.emit())
+        actions_layout.addWidget(self.shopping_button)
+        actions_layout.addStretch()
+        self.future_actions_slot.hide()
         root.addWidget(self.future_actions_slot)
 
         self.cards_scroll = QScrollArea()
@@ -1124,6 +1149,7 @@ class WeeklyPage(BackgroundImagePage):
         self.current_plan = plan
         if plan is None:
             self.helper_message.setText("Todavía no hay un plan semanal activo.")
+            self.future_actions_slot.hide()
             for card in self.day_cards:
                 card.hide()
             return
@@ -1170,10 +1196,321 @@ class WeeklyPage(BackgroundImagePage):
                 raise RuntimeError(f"Plan incompleto en day_index={day_index}")
             card.set_day_plan(comida.slot_date, comida.recipe_name, cena.recipe_name)
         self.helper_message.setText("")
+        self.future_actions_slot.show()
         score_text = "" if plan.score is None else f" · score {plan.score:.2f}"
         self.plan_status.setText(
             f"Plan semanal activo · seed {plan.generation_seed}{score_text}"
         )
+
+
+class PantryPage(BackgroundImagePage):
+    back_requested = Signal()
+
+    def __init__(self, shopping_service: ShoppingApplicationService, logger: logging.Logger, parent=None):
+        super().__init__("assets/FondoInterior.png", parent)
+        self.shopping_service = shopping_service
+        self.logger = logger
+        self.setObjectName("PantryPage")
+        self.requirements: tuple[ShoppingRequirement, ...] = ()
+        self.quantity_inputs: dict[str, QLineEdit] = {}
+        self.pantry_inputs: dict[str, QComboBox] = {}
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(30, 22, 30, 24)
+        root.setSpacing(14)
+
+        top = QHBoxLayout()
+        back = QPushButton("← SEMANAL")
+        back.setAccessibleName("VOLVER A SEMANAL")
+        back.setMinimumHeight(44)
+        back.setStyleSheet(SOFT_BUTTON_STYLE)
+        back.clicked.connect(lambda: self.back_requested.emit())
+        top.addWidget(back)
+        top.addStretch()
+        root.addLayout(top)
+
+        panel = QFrame()
+        panel.setObjectName("ShoppingInteriorPanel")
+        panel.setStyleSheet(
+            "QFrame#ShoppingInteriorPanel { background: rgba(255,250,242,235); "
+            "border: 1px solid rgba(222,210,194,185); border-radius: 22px; }"
+        )
+        _apply_soft_shadow(panel, blur=17, y_offset=3, alpha=28)
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(24, 20, 24, 20)
+        panel_layout.setSpacing(12)
+
+        title = QLabel("HEMOS ALMACENADO")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setStyleSheet(f"font-size: 28px; font-weight: 850; color: {OLIVE}; background: transparent;")
+        panel_layout.addWidget(title)
+        self.subtitle = QLabel("")
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle.setStyleSheet(f"font-size: 13px; color: {MUTED}; background: transparent;")
+        panel_layout.addWidget(self.subtitle)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: transparent; width: 11px; margin: 3px 2px; }"
+            "QScrollBar::handle:vertical { background: rgba(129,133,111,125); min-height: 28px; border-radius: 5px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        self.rows_widget = QWidget()
+        self.rows_widget.setStyleSheet("background: transparent;")
+        self.rows_layout = QVBoxLayout(self.rows_widget)
+        self.rows_layout.setContentsMargins(4, 4, 4, 4)
+        self.rows_layout.setSpacing(8)
+        self.scroll.setWidget(self.rows_widget)
+        panel_layout.addWidget(self.scroll, 1)
+
+        save_row = QHBoxLayout()
+        save_row.addStretch()
+        self.save_button = QPushButton("GUARDAR")
+        self.save_button.setAccessibleName("GUARDAR HEMOS ALMACENADO")
+        self.save_button.setMinimumSize(220, 48)
+        self.save_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
+        self.save_button.clicked.connect(self.save)
+        save_row.addWidget(self.save_button)
+        save_row.addStretch()
+        panel_layout.addLayout(save_row)
+        root.addWidget(panel, 1)
+
+    def _clear_rows(self):
+        self.quantity_inputs.clear()
+        self.pantry_inputs.clear()
+        while self.rows_layout.count():
+            item = self.rows_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+    def enter(self):
+        self._clear_rows()
+        try:
+            plan, requirements, stored = self.shopping_service.load_active_context()
+        except Exception as exc:
+            self.logger.exception("No se pudo abrir HEMOS ALMACENADO: %s", exc)
+            QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo cargar el almacenado del plan.\n\n{exc}")
+            return
+        self.requirements = requirements
+        end = plan.start_date + timedelta(days=6)
+        self.subtitle.setText(
+            f"Lo que ya tenemos para el menú del {plan.start_date.strftime('%d/%m/%Y')} al {end.strftime('%d/%m/%Y')}"
+        )
+        number_validator = QRegularExpressionValidator(QRegularExpression(r"^\d*(?:[\.,]\d{0,4})?$"), self)
+
+        for requirement in requirements:
+            row = QFrame()
+            row.setObjectName("PantryRequirementRow")
+            row.setStyleSheet(
+                "QFrame#PantryRequirementRow { background: rgba(255,253,248,220); "
+                "border: 1px solid rgba(224,214,199,155); border-radius: 13px; }"
+            )
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(14, 10, 14, 10)
+            layout.setSpacing(12)
+
+            name = QLabel(requirement.display_name)
+            name.setWordWrap(True)
+            name.setMinimumWidth(220)
+            name.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {TEXT}; background: transparent;")
+            layout.addWidget(name, 2)
+
+            if requirement.kind == RequirementKind.PANTRY:
+                prompt = QLabel("¿HEMOS TENIDO?")
+                prompt.setStyleSheet(f"font-size: 12px; font-weight: 750; color: {TERRACOTTA}; background: transparent;")
+                layout.addWidget(prompt)
+                combo = QComboBox()
+                combo.addItems(["No", "Sí"])
+                combo.setMinimumWidth(110)
+                combo.setMinimumHeight(38)
+                combo.setStyleSheet(
+                    f"QComboBox {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
+                    "border-radius: 11px; padding: 6px 10px; }}"
+                    f"QComboBox:hover {{ border-color: {TERRACOTTA_SOFT}; }}"
+                )
+                combo.setCurrentIndex(1 if stored.get(requirement.key, PantryEntry(requirement.key, RequirementKind.PANTRY)).have else 0)
+                self.pantry_inputs[requirement.key] = combo
+                layout.addWidget(combo)
+            elif requirement.kind == RequirementKind.QUANTIFIED:
+                required_text = decimal_text_es(requirement.required_quantity or Decimal("0"))
+                need = QLabel(f"Necesitamos: {required_text} {requirement.unit or ''}".strip())
+                need.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
+                layout.addWidget(need, 1)
+                have_label = QLabel("Tenemos:")
+                have_label.setStyleSheet(f"font-size: 12px; font-weight: 700; color: {TEXT}; background: transparent;")
+                layout.addWidget(have_label)
+                edit = QLineEdit()
+                edit.setValidator(number_validator)
+                edit.setPlaceholderText("0")
+                edit.setMinimumWidth(100)
+                edit.setMaximumWidth(140)
+                edit.setMinimumHeight(38)
+                edit.setStyleSheet(
+                    f"QLineEdit {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
+                    "border-radius: 11px; padding: 6px 10px; }}"
+                    f"QLineEdit:focus {{ border-color: {OLIVE}; }}"
+                )
+                existing = stored.get(requirement.key)
+                if existing is not None and existing.available_quantity not in (None, Decimal("0")):
+                    edit.setText(decimal_text_es(existing.available_quantity))
+                self.quantity_inputs[requirement.key] = edit
+                layout.addWidget(edit)
+                unit = QLabel(requirement.unit or "")
+                unit.setMinimumWidth(70)
+                unit.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
+                layout.addWidget(unit)
+            else:
+                raw = requirement.raw_texts[0] if requirement.raw_texts else requirement.display_name
+                fallback = QLabel(f"No cuantificable · {raw}")
+                fallback.setWordWrap(True)
+                fallback.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
+                layout.addWidget(fallback, 2)
+
+            self.rows_layout.addWidget(row)
+        self.rows_layout.addStretch(1)
+
+    def save(self):
+        entries: list[PantryEntry] = []
+        try:
+            for requirement in self.requirements:
+                if requirement.kind == RequirementKind.PANTRY:
+                    combo = self.pantry_inputs.get(requirement.key)
+                    entries.append(
+                        PantryEntry(requirement.key, requirement.kind, have=bool(combo and combo.currentText() == "Sí"))
+                    )
+                elif requirement.kind == RequirementKind.QUANTIFIED:
+                    edit = self.quantity_inputs.get(requirement.key)
+                    quantity = decimal_from_user(edit.text() if edit is not None else "")
+                    entries.append(
+                        PantryEntry(
+                            requirement.key,
+                            requirement.kind,
+                            available_quantity=quantity,
+                            unit=requirement.unit,
+                        )
+                    )
+            self.shopping_service.save_pantry(entries)
+            QMessageBox.information(self, "HEMOS ALMACENADO", "Lo que tenemos en casa se ha guardado para este plan.")
+        except ValueError as exc:
+            QMessageBox.warning(self, "HEMOS ALMACENADO", str(exc))
+        except Exception as exc:
+            self.logger.exception("Error al guardar HEMOS ALMACENADO: %s", exc)
+            QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo guardar.\n\n{exc}")
+
+
+class ShoppingListPage(BackgroundImagePage):
+    back_requested = Signal()
+
+    def __init__(self, shopping_service: ShoppingApplicationService, logger: logging.Logger, parent=None):
+        super().__init__("assets/FondoInterior.png", parent)
+        self.shopping_service = shopping_service
+        self.logger = logger
+        self.setObjectName("ShoppingListPage")
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(30, 22, 30, 24)
+        root.setSpacing(14)
+
+        top = QHBoxLayout()
+        back = QPushButton("← SEMANAL")
+        back.setAccessibleName("VOLVER A SEMANAL")
+        back.setMinimumHeight(44)
+        back.setStyleSheet(SOFT_BUTTON_STYLE)
+        back.clicked.connect(lambda: self.back_requested.emit())
+        top.addWidget(back)
+        top.addStretch()
+        root.addLayout(top)
+
+        panel = QFrame()
+        panel.setObjectName("ShoppingInteriorPanel")
+        panel.setStyleSheet(
+            "QFrame#ShoppingInteriorPanel { background: rgba(255,250,242,235); "
+            "border: 1px solid rgba(222,210,194,185); border-radius: 22px; }"
+        )
+        _apply_soft_shadow(panel, blur=17, y_offset=3, alpha=28)
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(24, 20, 24, 20)
+        panel_layout.setSpacing(12)
+
+        title = QLabel("HEMOS COMPRADO")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setStyleSheet(f"font-size: 28px; font-weight: 850; color: {OLIVE}; background: transparent;")
+        panel_layout.addWidget(title)
+        self.subtitle = QLabel("")
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle.setStyleSheet(f"font-size: 13px; color: {MUTED}; background: transparent;")
+        panel_layout.addWidget(self.subtitle)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: transparent; width: 11px; margin: 3px 2px; }"
+            "QScrollBar::handle:vertical { background: rgba(129,133,111,125); min-height: 28px; border-radius: 5px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        self.rows_widget = QWidget()
+        self.rows_widget.setStyleSheet("background: transparent;")
+        self.rows_layout = QVBoxLayout(self.rows_widget)
+        self.rows_layout.setContentsMargins(6, 6, 6, 6)
+        self.rows_layout.setSpacing(7)
+        self.scroll.setWidget(self.rows_widget)
+        panel_layout.addWidget(self.scroll, 1)
+        root.addWidget(panel, 1)
+
+    def _clear_rows(self):
+        while self.rows_layout.count():
+            item = self.rows_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+    def enter(self):
+        self._clear_rows()
+        try:
+            plan, shopping_list = self.shopping_service.build_active_shopping_list()
+        except Exception as exc:
+            self.logger.exception("No se pudo abrir HEMOS COMPRADO: %s", exc)
+            QMessageBox.critical(self, "HEMOS COMPRADO", f"No se pudo calcular la lista de la compra.\n\n{exc}")
+            return
+        end = plan.start_date + timedelta(days=6)
+        self.subtitle.setText(
+            f"Lista de la compra · {plan.start_date.strftime('%d/%m/%Y')} — {end.strftime('%d/%m/%Y')}"
+        )
+        if not shopping_list.items:
+            empty = QLabel("No falta ningún ingrediente cuantificable o de despensa para este plan.")
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty.setStyleSheet(f"font-size: 14px; color: {MUTED}; padding: 24px; background: transparent;")
+            self.rows_layout.addWidget(empty)
+        for item in shopping_list.items:
+            row = QFrame()
+            row.setObjectName("ShoppingListRow")
+            row.setStyleSheet(
+                "QFrame#ShoppingListRow { background: rgba(255,253,248,220); "
+                "border: 1px solid rgba(224,214,199,145); border-radius: 12px; }"
+            )
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(15, 10, 15, 10)
+            label = QLabel(item.display_name)
+            label.setStyleSheet(f"font-size: 14px; font-weight: 680; color: {TEXT}; background: transparent;")
+            layout.addWidget(label, 1)
+            if item.kind == RequirementKind.QUANTIFIED and item.quantity is not None:
+                qty, unit = display_quantity(item.quantity, item.unit)
+                value = QLabel(f"{qty} {unit}".strip())
+                value.setStyleSheet(f"font-size: 14px; font-weight: 720; color: {OLIVE}; background: transparent;")
+                layout.addWidget(value)
+            elif item.kind == RequirementKind.UNQUANTIFIED and item.raw_texts:
+                raw = QLabel(item.raw_texts[0])
+                raw.setWordWrap(True)
+                raw.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
+                layout.addWidget(raw, 1)
+            self.rows_layout.addWidget(row)
+        self.rows_layout.addStretch(1)
 
 
 class MainWindow(QMainWindow):
@@ -1182,14 +1519,16 @@ class MainWindow(QMainWindow):
         repository: RecipeRepository,
         service: ImportService,
         planning_service: WeeklyPlanningService,
+        shopping_service: ShoppingApplicationService,
         logger: logging.Logger,
     ):
         super().__init__()
         self.repository = repository
         self.service = service
         self.planning_service = planning_service
+        self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 02 FIX02")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 03 BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -1202,16 +1541,24 @@ class MainWindow(QMainWindow):
         self.home_page = HomePage()
         self.weekly_page = WeeklyPage(planning_service, logger)
         self.library_page = RecipeLibraryPage(repository, service, logger)
+        self.pantry_page = PantryPage(shopping_service, logger)
+        self.shopping_page = ShoppingListPage(shopping_service, logger)
 
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.weekly_page)
         self.stack.addWidget(self.library_page)
+        self.stack.addWidget(self.pantry_page)
+        self.stack.addWidget(self.shopping_page)
 
         self.home_page.weekly_requested.connect(self.show_weekly)
         self.home_page.library_requested.connect(self.show_library)
         self.home_page.exit_requested.connect(self.close)
         self.weekly_page.back_requested.connect(self.show_home)
+        self.weekly_page.pantry_requested.connect(self.show_pantry)
+        self.weekly_page.shopping_requested.connect(self.show_shopping)
         self.library_page.back_requested.connect(self.show_home)
+        self.pantry_page.back_requested.connect(self.show_weekly)
+        self.shopping_page.back_requested.connect(self.show_weekly)
 
         # Compatibilidad de diagnóstico/regresión con BLOCK 01.
         self.tables = self.library_page.tables
@@ -1232,6 +1579,14 @@ class MainWindow(QMainWindow):
     def show_library(self):
         self.library_page.refresh_library()
         self.stack.setCurrentWidget(self.library_page)
+
+    def show_pantry(self):
+        self.pantry_page.enter()
+        self.stack.setCurrentWidget(self.pantry_page)
+
+    def show_shopping(self):
+        self.shopping_page.enter()
+        self.stack.setCurrentWidget(self.shopping_page)
 
     def refresh_library(self):
         self.library_page.refresh_library()

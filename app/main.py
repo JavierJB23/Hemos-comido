@@ -14,13 +14,16 @@ from .planning_repository import SQLiteActiveWeeklyPlanRepository, SQLiteRecipeC
 from .planning_service import WeeklyPlanningService
 from .repository import RecipeRepository
 from .scoring import WeekScorer
+from .pantry_catalog import PantryCatalog
+from .shopping_repository import SQLiteActivePlanPantryRepository, SQLiteShoppingIngredientRepository
+from .shopping_service import PantryService, ShoppingApplicationService, ShoppingListService, ShoppingRequirementService
 from .ui import MainWindow
 from .weekly_generator import WeeklyPlanGenerator
 
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 02 FIX02")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 03 BUILD 01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -52,7 +55,21 @@ def run() -> int:
             logger,
         )
 
-        window = MainWindow(repository, import_service, planning_service, logger)
+        shopping_requirement_service = ShoppingRequirementService(
+            SQLiteShoppingIngredientRepository(path),
+            PantryCatalog(),
+            logger,
+        )
+        pantry_service = PantryService(SQLiteActivePlanPantryRepository(path, logger), logger)
+        shopping_service = ShoppingApplicationService(
+            active_plan_repository,
+            shopping_requirement_service,
+            pantry_service,
+            ShoppingListService(),
+            logger,
+        )
+
+        window = MainWindow(repository, import_service, planning_service, shopping_service, logger)
         window.show()
         window.start_fade_in()
         return app.exec()
