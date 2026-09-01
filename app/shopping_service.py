@@ -253,6 +253,11 @@ class PantryService:
         if self.logger is not None:
             self.logger.info("PantryService guardó %d entradas para el plan activo", len(validated))
 
+    def reset(self, plan_id: int = 1) -> None:
+        self.repository.clear_for_plan(plan_id)
+        if self.logger is not None:
+            self.logger.info("PantryService reseteó el almacenado del plan activo")
+
 
 class ShoppingListService:
     def build(
@@ -339,6 +344,13 @@ class ShoppingApplicationService:
         if plan is None:
             raise RuntimeError("No existe un PLAN SEMANAL ACTIVO")
         self.pantry_service.save(entries)
+
+    def reset_active_pantry(self) -> None:
+        plan = self.active_plan_repository.load_active()
+        if plan is None:
+            raise RuntimeError("No existe un PLAN SEMANAL ACTIVO")
+        self.pantry_service.reset()
+        self.logger.info("HEMOS RECULADO aplicado al PLAN SEMANAL ACTIVO")
 
     def build_active_shopping_list(self) -> tuple[WeeklyPlan, ShoppingList]:
         plan, requirements, stored = self.load_active_context()

@@ -16,3 +16,6 @@ class ActivePlanPantryRepository(Protocol):
 
     def replace_for_plan(self, entries: Sequence[PantryEntry], plan_id: int = 1) -> None:
         ...
+
+    def clear_for_plan(self, plan_id: int = 1) -> None:
+        ...

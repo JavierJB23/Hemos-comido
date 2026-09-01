@@ -1231,13 +1231,16 @@ class PantryPage(BackgroundImagePage):
 
         panel = QFrame()
         panel.setObjectName("ShoppingInteriorPanel")
+        panel.setMinimumWidth(820)
+        panel.setMaximumWidth(1120)
+        panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         panel.setStyleSheet(
             "QFrame#ShoppingInteriorPanel { background: rgba(255,250,242,235); "
             "border: 1px solid rgba(222,210,194,185); border-radius: 22px; }"
         )
         _apply_soft_shadow(panel, blur=17, y_offset=3, alpha=28)
         panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(24, 20, 24, 20)
+        panel_layout.setContentsMargins(26, 20, 26, 20)
         panel_layout.setSpacing(12)
 
         title = QLabel("HEMOS ALMACENADO")
@@ -1262,21 +1265,28 @@ class PantryPage(BackgroundImagePage):
         self.rows_widget.setStyleSheet("background: transparent;")
         self.rows_layout = QVBoxLayout(self.rows_widget)
         self.rows_layout.setContentsMargins(4, 4, 4, 4)
-        self.rows_layout.setSpacing(8)
+        self.rows_layout.setSpacing(7)
         self.scroll.setWidget(self.rows_widget)
         panel_layout.addWidget(self.scroll, 1)
 
-        save_row = QHBoxLayout()
-        save_row.addStretch()
-        self.save_button = QPushButton("GUARDAR")
-        self.save_button.setAccessibleName("GUARDAR HEMOS ALMACENADO")
+        actions = QHBoxLayout()
+        actions.setSpacing(14)
+        actions.addStretch()
+        self.reset_button = QPushButton("HEMOS RECULADO")
+        self.reset_button.setAccessibleName("HEMOS RECULADO")
+        self.reset_button.setMinimumSize(210, 48)
+        self.reset_button.setStyleSheet(SOFT_BUTTON_STYLE + f"QPushButton {{ font-size: 15px; color: {TERRACOTTA}; }}")
+        self.reset_button.clicked.connect(self.reset_all)
+        actions.addWidget(self.reset_button)
+        self.save_button = QPushButton("HEMOS GUARDADO")
+        self.save_button.setAccessibleName("HEMOS GUARDADO")
         self.save_button.setMinimumSize(220, 48)
         self.save_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
         self.save_button.clicked.connect(self.save)
-        save_row.addWidget(self.save_button)
-        save_row.addStretch()
-        panel_layout.addLayout(save_row)
-        root.addWidget(panel, 1)
+        actions.addWidget(self.save_button)
+        actions.addStretch()
+        panel_layout.addLayout(actions)
+        root.addWidget(panel, 1, Qt.AlignmentFlag.AlignHCenter)
 
     def _clear_rows(self):
         self.quantity_inputs.clear()
@@ -1305,72 +1315,83 @@ class PantryPage(BackgroundImagePage):
         for requirement in requirements:
             row = QFrame()
             row.setObjectName("PantryRequirementRow")
+            row.setMinimumWidth(720)
+            row.setMaximumWidth(1010)
             row.setStyleSheet(
-                "QFrame#PantryRequirementRow { background: rgba(255,253,248,220); "
+                "QFrame#PantryRequirementRow { background: rgba(255,253,248,224); "
                 "border: 1px solid rgba(224,214,199,155); border-radius: 13px; }"
             )
-            layout = QHBoxLayout(row)
-            layout.setContentsMargins(14, 10, 14, 10)
-            layout.setSpacing(12)
+            layout = QGridLayout(row)
+            layout.setContentsMargins(16, 9, 16, 9)
+            layout.setHorizontalSpacing(12)
+            layout.setVerticalSpacing(4)
+            layout.setColumnStretch(0, 4)
+            layout.setColumnStretch(1, 3)
+            layout.setColumnStretch(2, 0)
+            layout.setColumnStretch(3, 0)
+            layout.setColumnStretch(4, 0)
 
             name = QLabel(requirement.display_name)
             name.setWordWrap(True)
-            name.setMinimumWidth(220)
+            name.setMinimumWidth(190)
             name.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {TEXT}; background: transparent;")
-            layout.addWidget(name, 2)
+            layout.addWidget(name, 0, 0)
 
             if requirement.kind == RequirementKind.PANTRY:
                 prompt = QLabel("¿HEMOS TENIDO?")
+                prompt.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 prompt.setStyleSheet(f"font-size: 12px; font-weight: 750; color: {TERRACOTTA}; background: transparent;")
-                layout.addWidget(prompt)
+                layout.addWidget(prompt, 0, 2)
                 combo = QComboBox()
                 combo.addItems(["No", "Sí"])
-                combo.setMinimumWidth(110)
-                combo.setMinimumHeight(38)
+                combo.setMinimumWidth(105)
+                combo.setMaximumWidth(125)
+                combo.setMinimumHeight(36)
                 combo.setStyleSheet(
                     f"QComboBox {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
-                    "border-radius: 11px; padding: 6px 10px; }}"
+                    "border-radius: 11px; padding: 5px 9px; }}"
                     f"QComboBox:hover {{ border-color: {TERRACOTTA_SOFT}; }}"
                 )
                 combo.setCurrentIndex(1 if stored.get(requirement.key, PantryEntry(requirement.key, RequirementKind.PANTRY)).have else 0)
                 self.pantry_inputs[requirement.key] = combo
-                layout.addWidget(combo)
+                layout.addWidget(combo, 0, 3, 1, 2)
             elif requirement.kind == RequirementKind.QUANTIFIED:
                 required_text = decimal_text_es(requirement.required_quantity or Decimal("0"))
                 need = QLabel(f"Necesitamos: {required_text} {requirement.unit or ''}".strip())
                 need.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
-                layout.addWidget(need, 1)
+                layout.addWidget(need, 0, 1)
                 have_label = QLabel("Tenemos:")
+                have_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 have_label.setStyleSheet(f"font-size: 12px; font-weight: 700; color: {TEXT}; background: transparent;")
-                layout.addWidget(have_label)
+                layout.addWidget(have_label, 0, 2)
                 edit = QLineEdit()
                 edit.setValidator(number_validator)
                 edit.setPlaceholderText("0")
-                edit.setMinimumWidth(100)
-                edit.setMaximumWidth(140)
-                edit.setMinimumHeight(38)
+                edit.setMinimumWidth(90)
+                edit.setMaximumWidth(125)
+                edit.setMinimumHeight(36)
                 edit.setStyleSheet(
                     f"QLineEdit {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
-                    "border-radius: 11px; padding: 6px 10px; }}"
+                    "border-radius: 11px; padding: 5px 9px; }}"
                     f"QLineEdit:focus {{ border-color: {OLIVE}; }}"
                 )
                 existing = stored.get(requirement.key)
                 if existing is not None and existing.available_quantity not in (None, Decimal("0")):
                     edit.setText(decimal_text_es(existing.available_quantity))
                 self.quantity_inputs[requirement.key] = edit
-                layout.addWidget(edit)
+                layout.addWidget(edit, 0, 3)
                 unit = QLabel(requirement.unit or "")
-                unit.setMinimumWidth(70)
+                unit.setMinimumWidth(62)
                 unit.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
-                layout.addWidget(unit)
+                layout.addWidget(unit, 0, 4)
             else:
                 raw = requirement.raw_texts[0] if requirement.raw_texts else requirement.display_name
                 fallback = QLabel(f"No cuantificable · {raw}")
                 fallback.setWordWrap(True)
                 fallback.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
-                layout.addWidget(fallback, 2)
+                layout.addWidget(fallback, 0, 1, 1, 4)
 
-            self.rows_layout.addWidget(row)
+            self.rows_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
         self.rows_layout.addStretch(1)
 
     def save(self):
@@ -1401,6 +1422,38 @@ class PantryPage(BackgroundImagePage):
             self.logger.exception("Error al guardar HEMOS ALMACENADO: %s", exc)
             QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo guardar.\n\n{exc}")
 
+    def reset_all(self):
+        confirm = QMessageBox(self)
+        confirm.setWindowTitle("HEMOS RECULADO")
+        confirm.setText("¿Borramos todo lo almacenado para este menú?")
+        confirm.setIcon(QMessageBox.Icon.NoIcon)
+        confirm.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        yes_button = confirm.button(QMessageBox.StandardButton.Yes)
+        no_button = confirm.button(QMessageBox.StandardButton.No)
+        yes_button.setText("Sí")
+        no_button.setText("No")
+        confirm.setDefaultButton(QMessageBox.StandardButton.No)
+        confirm.setStyleSheet(
+            f"QMessageBox {{ background: {CREAM}; color: {TEXT}; }} "
+            f"QMessageBox QLabel {{ color: {TEXT}; font-size: 14px; min-width: 330px; }} "
+            + SOFT_BUTTON_STYLE
+        )
+        confirm.exec()
+        if confirm.clickedButton() is not yes_button:
+            return
+        self.reset_button.setEnabled(False)
+        self.save_button.setEnabled(False)
+        try:
+            self.shopping_service.reset_active_pantry()
+            self.enter()
+            QMessageBox.information(self, "HEMOS RECULADO", "Hemos dejado limpio lo almacenado para este menú.")
+        except Exception as exc:
+            self.logger.exception("Error al ejecutar HEMOS RECULADO: %s", exc)
+            QMessageBox.critical(self, "HEMOS RECULADO", f"No se pudo borrar lo almacenado.\n\n{exc}")
+        finally:
+            self.reset_button.setEnabled(True)
+            self.save_button.setEnabled(True)
+
 
 class ShoppingListPage(BackgroundImagePage):
     back_requested = Signal()
@@ -1427,13 +1480,16 @@ class ShoppingListPage(BackgroundImagePage):
 
         panel = QFrame()
         panel.setObjectName("ShoppingInteriorPanel")
+        panel.setMinimumWidth(720)
+        panel.setMaximumWidth(980)
+        panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         panel.setStyleSheet(
             "QFrame#ShoppingInteriorPanel { background: rgba(255,250,242,235); "
             "border: 1px solid rgba(222,210,194,185); border-radius: 22px; }"
         )
         _apply_soft_shadow(panel, blur=17, y_offset=3, alpha=28)
         panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(24, 20, 24, 20)
+        panel_layout.setContentsMargins(26, 20, 26, 20)
         panel_layout.setSpacing(12)
 
         title = QLabel("HEMOS COMPRADO")
@@ -1461,7 +1517,7 @@ class ShoppingListPage(BackgroundImagePage):
         self.rows_layout.setSpacing(7)
         self.scroll.setWidget(self.rows_widget)
         panel_layout.addWidget(self.scroll, 1)
-        root.addWidget(panel, 1)
+        root.addWidget(panel, 1, Qt.AlignmentFlag.AlignHCenter)
 
     def _clear_rows(self):
         while self.rows_layout.count():
@@ -1469,6 +1525,12 @@ class ShoppingListPage(BackgroundImagePage):
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
+            layout = item.layout()
+            if layout is not None:
+                while layout.count():
+                    child = layout.takeAt(0)
+                    if child.widget() is not None:
+                        child.widget().deleteLater()
 
     def enter(self):
         self._clear_rows()
@@ -1490,26 +1552,33 @@ class ShoppingListPage(BackgroundImagePage):
         for item in shopping_list.items:
             row = QFrame()
             row.setObjectName("ShoppingListRow")
+            row.setMinimumWidth(600)
+            row.setMaximumWidth(850)
             row.setStyleSheet(
-                "QFrame#ShoppingListRow { background: rgba(255,253,248,220); "
+                "QFrame#ShoppingListRow { background: rgba(255,253,248,224); "
                 "border: 1px solid rgba(224,214,199,145); border-radius: 12px; }"
             )
             layout = QHBoxLayout(row)
-            layout.setContentsMargins(15, 10, 15, 10)
+            layout.setContentsMargins(16, 9, 16, 9)
+            layout.setSpacing(18)
             label = QLabel(item.display_name)
+            label.setWordWrap(True)
             label.setStyleSheet(f"font-size: 14px; font-weight: 680; color: {TEXT}; background: transparent;")
-            layout.addWidget(label, 1)
+            layout.addWidget(label, 4)
             if item.kind == RequirementKind.QUANTIFIED and item.quantity is not None:
                 qty, unit = display_quantity(item.quantity, item.unit)
                 value = QLabel(f"{qty} {unit}".strip())
+                value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                value.setMinimumWidth(130)
                 value.setStyleSheet(f"font-size: 14px; font-weight: 720; color: {OLIVE}; background: transparent;")
-                layout.addWidget(value)
+                layout.addWidget(value, 1)
             elif item.kind == RequirementKind.UNQUANTIFIED and item.raw_texts:
                 raw = QLabel(item.raw_texts[0])
                 raw.setWordWrap(True)
+                raw.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 raw.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
-                layout.addWidget(raw, 1)
-            self.rows_layout.addWidget(row)
+                layout.addWidget(raw, 2)
+            self.rows_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
         self.rows_layout.addStretch(1)
 
 
@@ -1528,7 +1597,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 03 BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 03 FIX01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)

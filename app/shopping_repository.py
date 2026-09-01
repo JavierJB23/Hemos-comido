@@ -124,3 +124,20 @@ class SQLiteActivePlanPantryRepository:
             raise
         finally:
             conn.close()
+
+    def clear_for_plan(self, plan_id: int = 1) -> None:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute("SELECT 1 FROM active_weekly_plan WHERE id=?", (plan_id,)).fetchone()
+            if exists is None:
+                raise RuntimeError("No existe PLAN SEMANAL ACTIVO para borrar HEMOS ALMACENADO")
+            conn.execute("DELETE FROM active_plan_pantry WHERE plan_id=?", (plan_id,))
+            conn.commit()
+            self.logger.info("HEMOS RECULADO: COMMIT | plan=%s | almacenado limpio", plan_id)
+        except Exception as exc:
+            conn.rollback()
+            self.logger.error("HEMOS RECULADO fallido: ROLLBACK | %s", exc)
+            raise
+        finally:
+            conn.close()
