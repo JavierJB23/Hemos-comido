@@ -23,6 +23,7 @@ from app.shopping_models import PantryEntry, RequirementKind, SourceIngredient
 from app.shopping_repository import SQLiteActivePlanPantryRepository, SQLiteShoppingIngredientRepository
 from app.shopping_service import (
     PantryService,
+    ShoppingApplicationService,
     ShoppingListService,
     ShoppingRequirementService,
     decimal_from_user,
@@ -312,6 +313,95 @@ class ShoppingPersistenceTests(unittest.TestCase):
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertNotIn("shopping_list", tables)
         self.assertNotIn("shopping_list_items", tables)
+
+    def test_27_hemos_reculado_clears_all_pantry_for_active_plan(self):
+        self.pantry_repo.replace_for_plan((
+            PantryEntry("ingredient:huevos:count", RequirementKind.QUANTIFIED, Decimal("16"), unit="unidades"),
+            PantryEntry("ingredient:pollo:mass", RequirementKind.QUANTIFIED, Decimal("250"), unit="g"),
+            PantryEntry("pantry:ACEITE", RequirementKind.PANTRY, have=True),
+            PantryEntry("pantry:SAL", RequirementKind.PANTRY, have=True),
+        ))
+        self.pantry_repo.clear_for_plan()
+        self.assertEqual(self.pantry_repo.load_for_plan(), {})
+
+    def test_28_reset_persists_across_repository_reopen(self):
+        self.pantry_repo.replace_for_plan((PantryEntry("pantry:ACEITE", RequirementKind.PANTRY, have=True),))
+        self.pantry_repo.clear_for_plan()
+        reopened = SQLiteActivePlanPantryRepository(self.db, self.log).load_for_plan()
+        self.assertEqual(reopened, {})
+
+    def test_29_reset_does_not_delete_plan_slots_recipes_or_ingredients(self):
+        self.pantry_repo.replace_for_plan((PantryEntry("pantry:SAL", RequirementKind.PANTRY, have=True),))
+        with closing(sqlite3.connect(self.db)) as conn:
+            before = (
+                conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM active_weekly_plan").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM active_weekly_plan_slots").fetchone()[0],
+            )
+        self.pantry_repo.clear_for_plan()
+        with closing(sqlite3.connect(self.db)) as conn:
+            after = (
+                conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM active_weekly_plan").fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM active_weekly_plan_slots").fetchone()[0],
+            )
+        self.assertEqual(before, after)
+        self.assertEqual(after[2:], (1, 14))
+
+    def test_30_failed_reset_rolls_back_and_preserves_pantry_and_plan(self):
+        self.pantry_repo.replace_for_plan((PantryEntry("pantry:ACEITE", RequirementKind.PANTRY, have=True),))
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("""
+                CREATE TRIGGER fail_pantry_delete BEFORE DELETE ON active_plan_pantry
+                BEGIN SELECT RAISE(ABORT, 'fallo reset simulado'); END;
+            """)
+            conn.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.pantry_repo.clear_for_plan()
+        self.assertTrue(self.pantry_repo.load_for_plan()["pantry:ACEITE"].have)
+        self.assertEqual(self.plan_repo.load_active().generation_seed, self.plan.generation_seed)
+
+    def test_31_application_reset_makes_shopping_list_use_full_requirement_again(self):
+        ingredient_repo = SQLiteShoppingIngredientRepository(self.db)
+        requirement_service = ShoppingRequirementService(ingredient_repo, PantryCatalog(), self.log)
+        pantry_service = PantryService(self.pantry_repo, self.log)
+        app = ShoppingApplicationService(
+            self.plan_repo, requirement_service, pantry_service, ShoppingListService(), self.log
+        )
+        plan, requirements, _ = app.load_active_context()
+        quantified = next(r for r in requirements if r.kind == RequirementKind.QUANTIFIED and (r.required_quantity or 0) > 0)
+        full_required = quantified.required_quantity
+        app.save_pantry((PantryEntry(
+            quantified.key, quantified.kind,
+            available_quantity=full_required,
+            unit=quantified.unit,
+        ),))
+        _, discounted = app.build_active_shopping_list()
+        self.assertNotIn(quantified.key, {item.key for item in discounted.items})
+        app.reset_active_pantry()
+        _, reset_list = app.build_active_shopping_list()
+        reset_item = next(item for item in reset_list.items if item.key == quantified.key)
+        self.assertEqual(reset_item.quantity, full_required)
+        self.assertEqual(reset_item.unit, quantified.unit)
+
+    def test_32_reset_preserves_pantry_catalog_semantics(self):
+        ingredient_repo = SQLiteShoppingIngredientRepository(self.db)
+        requirement_service = ShoppingRequirementService(ingredient_repo, PantryCatalog(), self.log)
+        pantry_service = PantryService(self.pantry_repo, self.log)
+        app = ShoppingApplicationService(
+            self.plan_repo, requirement_service, pantry_service, ShoppingListService(), self.log
+        )
+        _, requirements, _ = app.load_active_context()
+        pantry_req = next((r for r in requirements if r.kind == RequirementKind.PANTRY), None)
+        if pantry_req is None:
+            self.skipTest("El plan de fixture no contiene pantry")
+        app.save_pantry((PantryEntry(pantry_req.key, RequirementKind.PANTRY, have=True),))
+        app.reset_active_pantry()
+        _, shopping = app.build_active_shopping_list()
+        item = next(item for item in shopping.items if item.key == pantry_req.key)
+        self.assertIsNone(item.quantity)
 
 
 if __name__ == "__main__":

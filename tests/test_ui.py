@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 03 BUILD 01")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 03 FIX01")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 2)  # regresión BLOCK 01
@@ -303,6 +303,28 @@ class Block02UiTests(unittest.TestCase):
             window.show_shopping()
             self.assertIs(window.stack.currentWidget(), window.shopping_page)
             self.assertIn("31/08/2026", window.shopping_page.subtitle.text())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+
+    def test_m_block03_fix01_uses_final_save_and_reset_button_names(self):
+        tmp, window = self.build_window()
+        try:
+            page = window.pantry_page
+            self.assertEqual(page.save_button.text(), "HEMOS GUARDADO")
+            self.assertEqual(page.save_button.accessibleName(), "HEMOS GUARDADO")
+            self.assertEqual(page.reset_button.text(), "HEMOS RECULADO")
+            self.assertEqual(page.reset_button.accessibleName(), "HEMOS RECULADO")
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_n_block03_fix01_pantry_and_shopping_panels_remain_responsive(self):
+        tmp, window = self.build_window()
+        try:
+            self.assertTrue(window.pantry_page.scroll.widgetResizable())
+            self.assertTrue(window.shopping_page.scroll.widgetResizable())
+            self.assertEqual(window.pantry_page.background_asset_path, "assets/FondoInterior.png")
+            self.assertEqual(window.shopping_page.background_asset_path, "assets/FondoInterior.png")
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
