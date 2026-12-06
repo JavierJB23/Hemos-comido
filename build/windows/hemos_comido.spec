@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 # Este spec se ejecuta exclusivamente en Windows mediante GitHub Actions.
 # No incluye bases de datos, Excel de pruebas ni logs dentro de la distribución.
@@ -13,12 +14,18 @@ font_asset = project_root / "assets" / "fonts" / "NunitoSans-Variable.ttf"
 font_license = project_root / "assets" / "fonts" / "OFL-NunitoSans.txt"
 font_readme = project_root / "assets" / "fonts" / "README.txt"
 
+# Bundle PDFium native library and notices, and the standalone OCR runtime.
+pdf_datas, pdf_bins, pdf_hidden = collect_all('pypdfium2')
+raw_datas, raw_bins, raw_hidden = collect_all('pypdfium2_raw')
+ocr_dir = project_root / 'ocr'
+if not (ocr_dir / 'tesseract.exe').is_file():
+    raise RuntimeError('Falta el OCR portable preparado por GitHub Actions')
 block_cipher = None
 
 a = Analysis(
     [str(entry_point)],
     pathex=[str(project_root)],
-    binaries=[],
+    binaries=pdf_bins + raw_bins,
     datas=[
         (str(cover_asset), "assets"),
         (str(interior_asset), "assets"),
@@ -27,8 +34,9 @@ a = Analysis(
         (str(font_asset), "assets/fonts"),
         (str(font_license), "assets/fonts"),
         (str(font_readme), "assets/fonts"),
-    ],
-    hiddenimports=[],
+        (str(ocr_dir), "ocr"),
+    ] + pdf_datas + raw_datas,
+    hiddenimports=pdf_hidden + raw_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
