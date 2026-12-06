@@ -1,20 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 03 — FIX01
-
-Checkpoint de partida:
-HEMOS COMIDO v0.1 — BLOCK 03 — BUILD 01
-
-Objetivo exclusivo de FIX01:
-- refinar visualmente HEMOS ALMACENADO con filas más compactas y equilibradas;
-- refinar visualmente HEMOS COMPRADO con filas más compactas;
-- renombrar GUARDAR a HEMOS GUARDADO;
-- añadir HEMOS RECULADO con confirmación para limpiar de forma persistente todo el almacenado del PLAN ACTIVO;
-- mantener intactos cálculo de compra, PantryCatalog, normalización de unidades y lógica de BLOCK 01/02/03 ya validada.
-
-HEMOS RECULADO sigue la arquitectura:
-UI -> ShoppingApplicationService -> PantryService -> ActivePlanPantryRepository -> SQLite.
-No borra el plan activo, slots, recetas ni ingredientes.
-
-No modifica WeeklyPlanGenerator, scoring, clasificación nutricional, importación Excel,
-parser, branding, assets, requirements, workflow ni PyInstaller spec.
-
-BLOCK 03 FIX01 NO es STABLE hasta validación manual Windows.
+HEMOS COMIDO v0.1 — BLOCK 04A — BUILD 01 PC
+Base: BLOCK 03 — FIX01 (fuente completa del checkpoint validado).
+Primer checkpoint parcial de BLOCK 04. Importación múltiple desde PC, extracción local, revisión obligatoria de documentos e imágenes, confirmación y escritura mediante los repositorios existentes.
+Formatos: XLSX, TXT, DOCX (texto), PDF (texto y OCR de páginas escaneadas sin capa de texto útil), JPG/JPEG, PNG, WEBP.
+Pendientes: XLS, DOC, HEIC; documentos con varias recetas independientes; QR móvil (resto 04A), notas (04B), compactación semanal y desplegables (04C), compra móvil/offline (04D).
+No modifica esquema v3 ni operaciones anteriores de planificación, compra o almacenado. No declarar BLOCK 04 ni 04A completo/STABLE.
