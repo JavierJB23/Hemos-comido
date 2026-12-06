@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A FIX01 PC")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A BUILD 01 MÓVIL")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 3)  # regresión BLOCK 01
@@ -342,6 +342,93 @@ class Block02UiTests(unittest.TestCase):
             from PySide6.QtWidgets import QMessageBox
             with patch.object(QMessageBox,'exec',return_value=QMessageBox.StandardButton.No): page.delete_selected()
             self.assertIsNotNone(window.repository.get_recipe(rid)); page.tabs.setCurrentIndex(0); self.assertFalse(page.edit_button.isEnabled()); self.assertFalse(page.delete_button.isEnabled())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+
+    def _detail_fixture(self, window):
+        from app.recipe_extraction import identify_recipe, reviewed_recipe, analyze_recipes
+        recipes=[]
+        for name,n,notes in [('A corta',4,'Mi paso a paso completo.'),('B larga',32,'Preparación larga persistida.'),('C sin notas',2,'')]:
+            text=name+'\nIngredientes\n'+'\n'.join(f'Ingrediente {i}: 10 g' for i in range(n))+'\nPreparación\n'+notes
+            draft=identify_recipe(text,'prueba',MealType.DULCES)
+            draft.preparation=notes
+            recipes.append(reviewed_recipe(draft))
+        window.service.apply(analyze_recipes(window.service,recipes))
+        window.resize(1440,850); window.show(); window.show_library()
+        page=window.library_page; page.tabs.setCurrentIndex(2)
+        self.app.processEvents()
+        return page
+
+    def _select_detail(self,page,row):
+        page.tables[MealType.DULCES].selectRow(row)
+        self.app.processEvents(); page._update_detail_layout(); self.app.processEvents()
+
+    def test_p_short_recipe_table_fits_content_and_notes_expand(self):
+        tmp,window=self.build_window()
+        try:
+            page=self._detail_fixture(window); self._select_detail(page,0)
+            table=page.ingredient_table
+            self.assertEqual(table.rowCount(),4)
+            self.assertFalse(page.notes_preview.isHidden()); self.assertTrue(page.steps_button.isHidden())
+            content=table.horizontalHeader().height()+sum(table.rowHeight(r) for r in range(4))
+            self.assertLessEqual(table.maximumHeight(),content+50)
+            self.assertGreater(page.notes_preview.height(), page.notes_preview.fontMetrics().lineSpacing()*4)
+            self.assertEqual(page.notes_preview.toPlainText(),'Mi paso a paso completo.')
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_q_many_rows_fallback_then_short_recovers_integrated_notes(self):
+        tmp,window=self.build_window()
+        try:
+            page=self._detail_fixture(window); self._select_detail(page,1)
+            self.assertEqual(page.ingredient_table.rowCount(),32)
+            self.assertFalse(page.steps_button.isHidden()); self.assertTrue(page.notes_preview.isHidden())
+            self.assertEqual(page.steps_button.text(),'HEMOS VISTO EL PASO A PASO')
+            self._select_detail(page,0)
+            self.assertTrue(page.steps_button.isHidden()); self.assertFalse(page.notes_preview.isHidden())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_r_steps_viewer_reads_selected_recipe_without_mutation(self):
+        from PySide6.QtWidgets import QPlainTextEdit
+        tmp,window=self.build_window()
+        try:
+            page=self._detail_fixture(window); self._select_detail(page,1)
+            rid=page.selected_recipe_id(); before=window.repository.preparation_for(rid)
+            dlg=page.build_steps_dialog(); self.assertIsNotNone(dlg)
+            try:
+                content=dlg.findChild(QPlainTextEdit,'StepsContent')
+                self.assertTrue(content.isReadOnly()); self.assertEqual(content.toPlainText(),before)
+                self.assertEqual(before,'Preparación larga persistida.')
+                self.assertFalse(dlg.windowIcon().isNull())
+            finally:
+                dlg.close(); dlg.deleteLater()
+            self.assertEqual(window.repository.preparation_for(rid),before)
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_s_resize_detail_uses_available_space_not_row_cutoff(self):
+        tmp,window=self.build_window()
+        try:
+            page=self._detail_fixture(window); self._select_detail(page,1)
+            small=page.ingredient_table.maximumHeight()
+            window.resize(1440,1250); self.app.processEvents(); page._update_detail_layout(); self.app.processEvents()
+            self.assertGreaterEqual(page.ingredient_table.maximumHeight(),small)
+            window.resize(1050,680); self.app.processEvents(); page._update_detail_layout(); self.app.processEvents()
+            self.assertFalse(page.steps_button.isHidden())
+            self.assertLessEqual(page.ingredient_table.height(),page.right_panel.height())
+            self._select_detail(page,0)
+            self.assertFalse(page.notes_preview.isHidden()); self.assertTrue(page.steps_button.isHidden())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+
+    def test_t_empty_notes_coherent(self):
+        tmp,window=self.build_window()
+        try:
+            page=self._detail_fixture(window); self._select_detail(page,2)
+            self.assertEqual(page.notes_preview.toPlainText(),''); self.assertIn('Sin anotaciones',page.notes_preview.placeholderText())
+            self.assertTrue(page.steps_button.isHidden())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
