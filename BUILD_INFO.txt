@@ -1,5 +1,5 @@
-HEMOS COMIDO v0.1 — BLOCK 04A — FIX01 PC
-Base: BLOCK 04A — BUILD 01 PC validada en Windows.
-Alcance: selector de carga en dos tarjetas con SVG; kcal opcionales NULL; DULCES (no planificables); extracción revisada de títulos/kcal y preparación; anotaciones de texto persistentes; edición/eliminación de recetas con protección del plan; modernización de QComboBox y contraste de almacenado.
-Migración v3 -> v4 con copia SQLite previa, comprobación FK, transacción y rollback. Conserva IDs y datos existentes. Sin cambios en generador, scoring, compra, pantry, plan o pipeline; únicamente compatibilidad de catálogo con kcal opcionales y validación de tipos.
-Pendientes: QR móvil real (04A), editor enriquecido (04B), compactación semanal y estilo del calendario (04C), compra móvil offline (04D). XLS/DOC/HEIC y varias recetas por documento no soportados aún. No declarar STABLE hasta validación Windows.
+HEMOS COMIDO v0.1 — BLOCK 04A — BUILD 01 MÓVIL
+Base: BLOCK 04A — FIX01 PC, checkpoint validado en Windows (20/20).
+Alcance exclusivo: carga real desde móvil por QR en red privada, reutilizable durante 15 minutos, recepción de archivos con límites, revisión e importación mediante el flujo PC existente; ajuste adaptable del detalle de recetas y visor HEMOS VISTO EL PASO A PASO.
+SQLite permanece v4; sin migraciones ni cambios a repositorios, recetas, generador, scoring, compra, almacenado o branding. Sin cambios en workflow o spec. Dependencias adicionales: qrcode==8.2, colorama==0.4.6 en Windows (dependencia de qrcode); Pillow existente.
+Pendientes: validación Windows+iPhone; editor enriquecido 04B, compactación semanal 04C, compra móvil offline 04D. XLS/DOC/HEIC y varias recetas por documento no soportados aún. No declarar BLOCK 04A STABLE antes de la validación real.
