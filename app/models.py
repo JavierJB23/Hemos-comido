@@ -8,6 +8,7 @@ from enum import Enum
 class MealType(str, Enum):
     COMIDA = "COMIDA"
     CENA = "CENA"
+    DULCES = "DULCES"
 
 
 @dataclass(frozen=True)
@@ -26,9 +27,11 @@ class Recipe:
     meal_type: MealType
     name: str
     name_key: str
-    kcal: Decimal
+    kcal: Decimal | None
     ingredients: tuple[Ingredient, ...]
     fingerprint: str
+    preparation: str | None = None
+    replace_preparation: bool = False
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ class ImportAnalysis:
     source_path: str
     recipes: list[Recipe] = field(default_factory=list)
     issues: list[ImportIssue] = field(default_factory=list)
-    detected_counts: dict[MealType, int] = field(default_factory=lambda: {MealType.COMIDA: 0, MealType.CENA: 0})
+    detected_counts: dict[MealType, int] = field(default_factory=lambda: {kind: 0 for kind in MealType})
     new_recipes: list[Recipe] = field(default_factory=list)
     unchanged_recipes: list[Recipe] = field(default_factory=list)
     updated_recipes: list[Recipe] = field(default_factory=list)

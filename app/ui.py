@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat
+from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -50,6 +51,9 @@ from PySide6.QtWidgets import (
 )
 
 from .branding import application_icon
+from .recipe_library_service import RecipeLibraryService
+from .modern_controls import ModernComboBox
+from dataclasses import replace
 from .config import db_path, log_path
 from .import_service import ImportService
 from .models import ImportAnalysis, MealType
@@ -221,6 +225,8 @@ class ReadableCalendarWidget(QCalendarWidget):
 
 
 def _display_number(value) -> str:
+    if value is None:
+        return "-"
     d = Decimal(str(value))
     return format(d.normalize(), "f") if d else "0"
 
@@ -385,6 +391,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         super().__init__("assets/FondoInterior.png", parent)
         self.repository = repository
         self.service = service
+        self.library_service = RecipeLibraryService(repository)
         self.logger = logger
         self.setObjectName("RecipeLibraryPage")
         self.setMinimumSize(900, 560)
@@ -440,6 +447,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.tables = {
             MealType.COMIDA: RecipeTable(MealType.COMIDA),
             MealType.CENA: RecipeTable(MealType.CENA),
+            MealType.DULCES: RecipeTable(MealType.DULCES),
         }
         for meal_type, table in self.tables.items():
             table.itemSelectionChanged.connect(self.show_selected_recipe)
@@ -459,9 +467,19 @@ class RecipeLibraryPage(BackgroundImagePage):
         detail_layout.setSpacing(10)
         detail_heading = QLabel("Detalle de la receta")
         detail_heading.setStyleSheet(f"font-size: 17px; font-weight: 780; color: {OLIVE}; background: transparent;")
-        detail_layout.addWidget(detail_heading)
+        detail_header = QHBoxLayout()
+        detail_header.addWidget(detail_heading,1)
+        self.edit_button = QPushButton("HEMOS EDITADO")
+        self.delete_button = QPushButton("HEMOS ELIMINADO")
+        for control in (self.edit_button,self.delete_button):
+            control.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton {padding:8px 10px;font-size:12px;} QPushButton:disabled {color:#a7a399;}" ); control.setEnabled(False); detail_header.addWidget(control)
+        self.delete_button.setStyleSheet(self.delete_button.styleSheet()+"QPushButton:enabled {color:#a55b39;}")
+        self.edit_button.clicked.connect(self.edit_selected)
+        self.delete_button.clicked.connect(self.delete_selected)
+        detail_layout.addLayout(detail_header)
         self.detail_title = QLabel("Selecciona una receta para ver sus ingredientes")
         self.detail_title.setWordWrap(True)
+        self.detail_title.setTextFormat(Qt.TextFormat.PlainText)
         self.detail_title.setStyleSheet(f"font-size: 16px; font-weight: 680; color: {TEXT}; background: transparent;")
         detail_layout.addWidget(self.detail_title)
         self.detail_meta = QLabel("")
@@ -478,7 +496,15 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.ingredient_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        detail_layout.addWidget(self.ingredient_table, 1)
+        detail_layout.addWidget(self.ingredient_table, 2)
+        notes_heading=QLabel("PREPARACIÓN Y ANOTACIONES")
+        notes_heading.setStyleSheet(f"font-weight:700;color:{OLIVE};background:transparent;")
+        detail_layout.addWidget(notes_heading)
+        self.notes_preview=QPlainTextEdit(); self.notes_preview.setReadOnly(True)
+        self.notes_preview.setPlaceholderText("Sin anotaciones. Puedes añadirlas mediante HEMOS EDITADO.")
+        self.notes_preview.setStyleSheet(f"QPlainTextEdit {{background:#fffaf2;color:{TEXT};border:1px solid {BORDER};border-radius:10px;padding:8px;}}")
+        detail_layout.addWidget(self.notes_preview,1)
+        self.tabs.currentChanged.connect(self.show_selected_recipe)
         splitter.addWidget(self.right_panel)
         splitter.setSizes([520, 620])
         splitter.setStretchFactor(0, 1)
@@ -496,13 +522,15 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.refresh_library()
 
     def refresh_library(self):
-        for idx, meal_type in enumerate((MealType.COMIDA, MealType.CENA)):
+        for idx, meal_type in enumerate(MealType):
             rows = self.repository.list_recipes(meal_type)
             self.tables[meal_type].populate(rows)
             self.tabs.setTabText(idx, f"{meal_type.value} ({len(rows)})")
         self.detail_title.setText("Selecciona una receta para ver sus ingredientes")
         self.detail_meta.setText("")
         self.ingredient_table.setRowCount(0)
+        self.notes_preview.clear()
+        self.edit_button.setEnabled(False); self.delete_button.setEnabled(False)
 
     def choose_excel(self):
         from .import_review_ui import SourceChoiceDialog, MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
@@ -544,6 +572,12 @@ class RecipeLibraryPage(BackgroundImagePage):
             if not excel_recipes and not approved:
                 QMessageBox.information(self, "HEMOS PENSADO", "No hay recetas aprobadas para importar.")
                 return
+            # A different imported note never replaces a saved note without explicit consent.
+            for i, recipe in enumerate(approved):
+                prior = self.library_service.existing_preparation(recipe)
+                if prior is not None and recipe.preparation is not None and prior != recipe.preparation:
+                    answer = QMessageBox.question(self, "Preparación y anotaciones", f"«{recipe.name}» ya tiene anotaciones. ¿Sustituirlas por el nuevo texto?\nElige No para conservar el texto existente.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                    approved[i] = replace(recipe, replace_preparation=(answer == QMessageBox.StandardButton.Yes))
             analysis = analyze_recipes(self.service, excel_recipes + approved)
             preview = ImportPreviewDialog(analysis, self)
             if preview.exec() != QDialog.DialogCode.Accepted or analysis.has_errors:
@@ -556,25 +590,70 @@ class RecipeLibraryPage(BackgroundImagePage):
             self.logger.exception("Error durante HEMOS PENSADO: %s", exc)
             QMessageBox.critical(self, "HEMOS PENSADO", f"No se pudo completar la importación.\n\n{exc}")
 
-    def show_selected_recipe(self):
-        sender = self.sender()
-        if not isinstance(sender, RecipeTable):
+    def selected_recipe_id(self):
+        table = self.tabs.currentWidget()
+        return table.selected_recipe_id() if isinstance(table, RecipeTable) else None
+
+    def show_selected_recipe(self, *_):
+        if not hasattr(self, 'notes_preview'):
             return
-        rid = sender.selected_recipe_id()
-        if rid is None:
-            return
-        data = self.repository.get_recipe(rid)
+        rid = self.selected_recipe_id()
+        data = self.repository.get_recipe(rid) if rid is not None else None
+        self.edit_button.setEnabled(data is not None); self.delete_button.setEnabled(data is not None)
         if data is None:
+            self.detail_title.setText("Selecciona una receta para ver sus ingredientes")
+            self.detail_meta.clear(); self.ingredient_table.setRowCount(0); self.notes_preview.clear()
             return
         recipe, ingredients = data
         self.detail_title.setText(recipe["name"])
-        self.detail_meta.setText(f"{recipe['meal_type']} · {_display_number(recipe['kcal'])} kcal")
+        kcal = "Kcal no disponibles" if recipe['kcal'] is None else f"{_display_number(recipe['kcal'])} kcal"
+        self.detail_meta.setText(f"{recipe['meal_type']} · {kcal}")
+        self.notes_preview.setPlainText(self.repository.preparation_for(rid) or '')
         self.ingredient_table.setRowCount(len(ingredients))
         for r, ing in enumerate(ingredients):
             self.ingredient_table.setItem(r, 0, QTableWidgetItem(ing["name"]))
             self.ingredient_table.setItem(r, 1, QTableWidgetItem(ing["quantity_value"] or "—"))
             self.ingredient_table.setItem(r, 2, QTableWidgetItem(ing["unit_normalized"] or "—"))
             self.ingredient_table.setItem(r, 3, QTableWidgetItem(ing["raw_text"]))
+
+    def edit_selected(self):
+        from .import_review_ui import RecipeReviewDialog
+        rid = self.selected_recipe_id()
+        if rid is None: return
+        try:
+            draft = self.library_service.draft_for(rid)
+            dialog = RecipeReviewDialog([draft], self, edit_mode=True)
+            if dialog.exec() != QDialog.DialogCode.Accepted: return
+            if self.library_service.active(rid):
+                QMessageBox.information(self,"HEMOS EDITADO","Esta receta pertenece al menú activo. Se conservará su posición. Revisa HEMOS ALMACENADO si cambias ingredientes o unidades.")
+            edited=dialog.approved_recipes[0]
+            self.library_service.edit(rid, edited)
+            self.refresh_library()
+            self.tabs.setCurrentIndex(list(MealType).index(edited.meal_type))
+            table=self.tables[edited.meal_type]
+            for row in range(table.rowCount()):
+                if table.item(row,0).data(Qt.ItemDataRole.UserRole)==rid:
+                    table.selectRow(row); break
+        except Exception as exc:
+            self.logger.exception("Edición de receta fallida")
+            QMessageBox.warning(self,"HEMOS EDITADO",str(exc))
+
+    def delete_selected(self):
+        rid=self.selected_recipe_id()
+        if rid is None: return
+        try:
+            if self.library_service.active(rid):
+                QMessageBox.warning(self,"HEMOS ELIMINADO","Esta receta forma parte del menú activo. Para eliminarla, primero debe dejar de formar parte del menú."); return
+            recipe,_=self.repository.get_recipe(rid)
+            dialog=QMessageBox(QMessageBox.Icon.Question,"HEMOS ELIMINADO",f"¿Eliminamos «{recipe['name']}» de nuestra biblioteca?",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,self)
+            dialog.setStyleSheet(f"QMessageBox {{background:{CREAM};color:{TEXT};}}"+SOFT_BUTTON_STYLE)
+            dialog.button(QMessageBox.StandardButton.Yes).setText("Sí"); dialog.button(QMessageBox.StandardButton.No).setText("No")
+            dialog.setDefaultButton(QMessageBox.StandardButton.No)
+            if dialog.exec()!=QMessageBox.StandardButton.Yes: return
+            self.library_service.delete(rid); self.refresh_library()
+        except Exception as exc:
+            self.logger.exception("Eliminación de receta fallida")
+            QMessageBox.warning(self,"HEMOS ELIMINADO",str(exc))
 
 
 class HomePage(QWidget):
@@ -1365,16 +1444,11 @@ class PantryPage(BackgroundImagePage):
                 prompt.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 prompt.setStyleSheet(f"font-size: 12px; font-weight: 750; color: {TERRACOTTA}; background: transparent;")
                 layout.addWidget(prompt, 0, 2)
-                combo = QComboBox()
+                combo = ModernComboBox()
                 combo.addItems(["No", "Sí"])
                 combo.setMinimumWidth(105)
                 combo.setMaximumWidth(125)
                 combo.setMinimumHeight(36)
-                combo.setStyleSheet(
-                    f"QComboBox {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
-                    "border-radius: 11px; padding: 5px 9px; }}"
-                    f"QComboBox:hover {{ border-color: {TERRACOTTA_SOFT}; }}"
-                )
                 combo.setCurrentIndex(1 if stored.get(requirement.key, PantryEntry(requirement.key, RequirementKind.PANTRY)).have else 0)
                 self.pantry_inputs[requirement.key] = combo
                 layout.addWidget(combo, 0, 3, 1, 2)
@@ -1395,9 +1469,12 @@ class PantryPage(BackgroundImagePage):
                 edit.setMinimumHeight(36)
                 edit.setStyleSheet(
                     f"QLineEdit {{ background: #fffaf1; color: {TEXT}; border: 1px solid {BORDER}; "
-                    "border-radius: 11px; padding: 5px 9px; }}"
+                    "border-radius: 11px; padding: 5px 9px; placeholder-text-color: #595e4d; }}"
                     f"QLineEdit:focus {{ border-color: {OLIVE}; }}"
                 )
+                palette = edit.palette()
+                palette.setColor(QPalette.ColorRole.PlaceholderText, QColor("#595e4d"))
+                edit.setPalette(palette)
                 existing = stored.get(requirement.key)
                 if existing is not None and existing.available_quantity not in (None, Decimal("0")):
                     edit.setText(decimal_text_es(existing.available_quantity))
@@ -1620,7 +1697,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A BUILD 01 PC")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX01 PC")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)

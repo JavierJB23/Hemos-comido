@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class RecipeRepository:
@@ -18,7 +18,7 @@ class RecipeRepository:
         self.logger = logger
         existed = path.exists()
         self.logger.info("Base de datos: %s", path)
-        self._migrate()
+        self._migrate(existed)
         self.logger.info("SQLite %s correctamente", "abierta" if existed else "creada")
 
     def _connect(self) -> sqlite3.Connection:
@@ -27,7 +27,7 @@ class RecipeRepository:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-    def _migrate(self) -> None:
+    def _migrate(self, existed: bool = True) -> None:
         conn = self._connect()
         try:
             conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
@@ -115,8 +115,47 @@ class RecipeRepository:
                 )
                 current = 3
             conn.commit()
+            if current < 4:
+                self._migrate_v4(conn, existed)
         finally:
             conn.close()
+
+    def _migrate_v4(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = self.path.with_name(self.path.name + ".pre-v4-" + stamp + ".bak")
+            with closing(sqlite3.connect(backup)) as target:
+                conn.backup(target)
+            self.logger.info("Copia SQLite antes de v4: %s", backup)
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            sequence = conn.execute("SELECT seq FROM sqlite_sequence WHERE name='recipes'").fetchone()
+            conn.execute("""CREATE TABLE recipes_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_type TEXT NOT NULL CHECK(meal_type IN ('COMIDA','CENA','DULCES')),
+                name TEXT NOT NULL, name_key TEXT NOT NULL, kcal REAL NULL,
+                fingerprint TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                UNIQUE(meal_type,name_key))""")
+            conn.execute("INSERT INTO recipes_v4 SELECT id,meal_type,name,name_key,kcal,fingerprint,created_at,updated_at FROM recipes")
+            conn.execute("DROP TABLE recipes")
+            conn.execute("ALTER TABLE recipes_v4 RENAME TO recipes")
+            if sequence is not None:
+                conn.execute("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='recipes'", (sequence[0],))
+                conn.execute("INSERT INTO sqlite_sequence(name,seq) SELECT 'recipes',? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='recipes')", (sequence[0],))
+            conn.execute("""CREATE TABLE IF NOT EXISTS recipe_notes (
+                recipe_id INTEGER PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+                content TEXT NOT NULL, content_format TEXT NOT NULL DEFAULT 'plain', updated_at TEXT NOT NULL)""")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v4: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (4, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+            self.logger.info("Migración v4 completada")
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
 
     def fingerprint_for(self, meal_type: MealType, name_key: str) -> str | None:
         conn = self._connect()
@@ -150,23 +189,26 @@ class RecipeRepository:
                 for recipe in new:
                     cur = conn.execute(
                         "INSERT INTO recipes(meal_type,name,name_key,kcal,fingerprint,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
-                        (recipe.meal_type.value, recipe.name, recipe.name_key, float(recipe.kcal), recipe.fingerprint, now, now),
+                        (recipe.meal_type.value, recipe.name, recipe.name_key, None if recipe.kcal is None else float(recipe.kcal), recipe.fingerprint, now, now),
                     )
                     self._insert_ingredients(conn, int(cur.lastrowid), recipe)
+                    self._save_preparation(conn, int(cur.lastrowid), recipe, now)
                 for recipe in updated:
                     row = conn.execute(
-                        "SELECT id FROM recipes WHERE meal_type=? AND name_key=?",
+                        "SELECT id, fingerprint FROM recipes WHERE meal_type=? AND name_key=?",
                         (recipe.meal_type.value, recipe.name_key),
                     ).fetchone()
                     if row is None:
                         raise RuntimeError(f"No se encontró la receta a actualizar: {recipe.name}")
                     rid = int(row["id"])
-                    conn.execute(
-                        "UPDATE recipes SET name=?, kcal=?, fingerprint=?, updated_at=? WHERE id=?",
-                        (recipe.name, float(recipe.kcal), recipe.fingerprint, now, rid),
-                    )
-                    conn.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
-                    self._insert_ingredients(conn, rid, recipe)
+                    if row["fingerprint"] != recipe.fingerprint:
+                        conn.execute(
+                            "UPDATE recipes SET name=?, kcal=?, fingerprint=?, updated_at=? WHERE id=?",
+                            (recipe.name, None if recipe.kcal is None else float(recipe.kcal), recipe.fingerprint, now, rid),
+                        )
+                        conn.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
+                        self._insert_ingredients(conn, rid, recipe)
+                    self._save_preparation(conn, rid, recipe, now)
             self.logger.info("Transacción completada: COMMIT. Nuevas=%d Actualizadas=%d", len(new), len(updated))
         except Exception as exc:
             self.logger.error("Transacción fallida: ROLLBACK. %s", exc)
@@ -224,3 +266,46 @@ class RecipeRepository:
             return dict(r), [dict(i) for i in ingredients]
         finally:
             conn.close()
+
+    @staticmethod
+    def _save_preparation(conn, rid, recipe, now):
+        if recipe.preparation is None:
+            return
+        sql = "INSERT INTO recipe_notes(recipe_id,content,content_format,updated_at) VALUES (?,?,'plain',?)"
+        sql += (" ON CONFLICT(recipe_id) DO UPDATE SET content=excluded.content,content_format='plain',updated_at=excluded.updated_at" if recipe.replace_preparation else " ON CONFLICT(recipe_id) DO NOTHING")
+        conn.execute(sql, (rid, recipe.preparation, now))
+
+    def preparation_for(self, rid):
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT content FROM recipe_notes WHERE recipe_id=?", (rid,)).fetchone()
+            return None if row is None else row[0]
+
+    def find_recipe_id(self, meal_type, name_key):
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT id FROM recipes WHERE meal_type=? AND name_key=?", (meal_type.value,name_key)).fetchone()
+            return None if row is None else int(row[0])
+
+    def is_active(self, rid):
+        with closing(self._connect()) as conn:
+            return conn.execute("SELECT 1 FROM active_weekly_plan_slots WHERE recipe_id=?", (rid,)).fetchone() is not None
+
+    def edit_recipe(self, rid, recipe):
+        now = datetime.now(timezone.utc).isoformat()
+        with self.transaction() as conn:
+            old = conn.execute("SELECT meal_type FROM recipes WHERE id=?", (rid,)).fetchone()
+            if old is None:
+                raise ValueError("La receta ya no existe.")
+            if conn.execute("SELECT 1 FROM active_weekly_plan_slots WHERE recipe_id=? AND meal_type<>?", (rid,recipe.meal_type.value)).fetchone():
+                raise ValueError("Esta receta pertenece al menú activo; no se puede cambiar su categoría.")
+            if conn.execute("SELECT 1 FROM recipes WHERE meal_type=? AND name_key=? AND id<>?", (recipe.meal_type.value,recipe.name_key,rid)).fetchone():
+                raise ValueError("Ya existe otra receta con ese nombre y categoría.")
+            conn.execute("UPDATE recipes SET meal_type=?,name=?,name_key=?,kcal=?,fingerprint=?,updated_at=? WHERE id=?", (recipe.meal_type.value,recipe.name,recipe.name_key,None if recipe.kcal is None else float(recipe.kcal),recipe.fingerprint,now,rid))
+            conn.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
+            self._insert_ingredients(conn,rid,recipe)
+            self._save_preparation(conn,rid,recipe,now)
+
+    def delete_recipe(self, rid):
+        with self.transaction() as conn:
+            if conn.execute("SELECT 1 FROM active_weekly_plan_slots WHERE recipe_id=?", (rid,)).fetchone():
+                raise ValueError("Esta receta forma parte del menú activo. Para eliminarla, primero debe dejar de formar parte del menú.")
+            conn.execute("DELETE FROM recipes WHERE id=?", (rid,))

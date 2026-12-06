@@ -71,6 +71,9 @@ class RecipeDraft:
     source_text: str = ''
     warnings: list[str] = field(default_factory=list)
     approved: bool = False
+    preparation: str = ""
+    replace_preparation: bool = False
+    allow_unitless: bool = False
 
 
 def _ingredient(line):
@@ -85,7 +88,7 @@ def _ingredient(line):
         return IngredientDraft(clean,'','',line)
     name = clean[:first.start()].strip(' :–—-')
     if not name:
-        name = clean[first.end():].split('(')[0].strip(' :–—-')
+        name = re.sub(r'^de\s+', '', clean[first.end():].split('(')[0].strip(' :–—-'), flags=re.I)
     # Explicit parenthetic alternatives only; never sum representations.
     selected = first
     if len(matches) > 1:
@@ -102,17 +105,36 @@ def _ingredient(line):
     return IngredientDraft(name,q,unit(selected.group('u')) or '',line)
 
 
+INGREDIENT_HEADING = re.compile(r'^ingredientes(?:\s+(?:para|de)\b.*)?\s*:?$', re.I)
+PREPARATION_HEADING = re.compile(r'^(?:c[oó]mo\s+(?:hacer|preparar)\b|preparaci[oó]n\b|elaboraci[oó]n\b|instrucciones\b)', re.I)
+TITLE_FROM_HEADING = re.compile(r'^(?:ingredientes\s+para\s+(?:hacer|preparar)|c[oó]mo\s+(?:hacer|preparar)|preparaci[oó]n\s+de)\s+(.+?)\s*:?$', re.I)
+
+
 def identify_recipe(text, source, meal_type=None):
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     draft = RecipeDraft(source, meal_type=meal_type, source_text=text)
-    title = next((re.sub(r'^receta\s*:\s*','',x,flags=re.I) for x in lines if not META.search(x) and not JOINT.search(x) and not STOP.search(x) and not PAIR.search(x) and not re.fullmatch(r'ingredientes\s*:?|comida|cena|receta\s*:?',' '.join(x.casefold().split()))), '')
-    draft.name = title
-    kcals = set(re.findall(r'(\d+(?:[.,]\d+)?)\s*kcal\b',text,re.I) + re.findall(r'\bkcal\s*:\s*(\d+(?:[.,]\d+)?)',text,re.I))
-    if len(kcals)==1: draft.kcal=next(iter(kcals))
-    else: draft.warnings.append('Kcal ausentes o ambiguas: revisar.')
+    # Prefer actual headings before ingredients; never use numbered cooking steps.
+    candidates = []
+    inferred = {canonical_text(m.group(1).strip()): m.group(1).strip() for line in lines if (m := TITLE_FROM_HEADING.match(line))}
+    for line in lines:
+        if INGREDIENT_HEADING.match(line) or PREPARATION_HEADING.match(line) or JOINT.search(line) or PAIR.search(line):
+            break
+        if not META.search(line) and not STOP.search(line) and not re.fullmatch(r'comida|cena|dulces|receta\s*:?',' '.join(line.casefold().split())):
+            candidates.append(re.sub(r'^receta\s*:\s*','',line,flags=re.I))
+    title = candidates[0] if candidates else (next(iter(inferred.values())) if len(inferred)==1 else '')
+    draft.name = title[:1].upper()+title[1:] if title else ''
+    prep_index = next((i for i,x in enumerate(lines) if PREPARATION_HEADING.match(x)), None)
+    draft.preparation = '\n\n'.join(lines[prep_index+1:]) if prep_index is not None else text
+    kcal_tokens = re.findall(r'(?<![\w.,])([+−-]?\d+(?:[.,]\d+)?)\s*kcal\b',text,re.I) + re.findall(r'\bkcal\s*:\s*([+−-]?\d+(?:[.,]\d+)?)',text,re.I)
+    try:
+        kcal_values = {quantity(token) for token in kcal_tokens}
+    except (ValueError, ArithmeticError):
+        kcal_values = set()
+    if len(kcal_values)==1: draft.kcal=decimal_text(next(iter(kcal_values)))
+    else: draft.warnings.append('Kcal ausentes o ambiguas: revisar (opcional).')
     joints = [i for i,x in enumerate(lines) if JOINT.search(x)]
     explicit = [i for i in joints if JOINT_EXPLICIT.search(lines[i])]
-    sections = (explicit or joints) if joints else [i for i,x in enumerate(lines) if re.fullmatch(r'ingredientes\s*:?|ingredientes\s+para\s+\w+\s*:?',' '.join(x.casefold().split()))]
+    sections = (explicit or joints) if joints else [i for i,x in enumerate(lines) if INGREDIENT_HEADING.fullmatch(x)]
     if sections:
         start = sections[0]+1
         if len(sections)>1: draft.warnings.append('Varias secciones conjuntas: revisar la primera; importa una receta por documento en este checkpoint.')
@@ -121,12 +143,12 @@ def identify_recipe(text, source, meal_type=None):
             if JOINT.search(line) or re.fullmatch(r'ingredientes\s*:?|comida|cena',line.casefold()):
                 if rows: break
                 continue
-            if STOP.search(line): break
+            if STOP.search(line) or PREPARATION_HEADING.match(line): break
             if not META.search(line): rows.append(line)
         draft.ingredients = [_ingredient(x) for x in rows]
     else:
         # Unstructured documents: avoid claiming that arbitrary prose is ingredients.
-        draft.ingredients = [_ingredient(x) for x in lines if PAIR.search(x) and not META.search(x) and not STOP.search(x)]
+        draft.ingredients = [_ingredient(x) for x in lines if PAIR.search(x) and not META.search(x) and not STOP.search(x) and not PREPARATION_HEADING.match(x)]
         draft.warnings.append('Sin sección de ingredientes inequívoca: revisar todo el contenido.')
     if not draft.ingredients: draft.warnings.append('No se detectaron ingredientes; añádelos manualmente.')
     if any(not x.quantity and x.unit!='al gusto' for x in draft.ingredients): draft.warnings.append('Hay cantidades sin interpretar.')
@@ -136,8 +158,8 @@ def identify_recipe(text, source, meal_type=None):
 
 def reviewed_recipe(draft):
     name = ' '.join(draft.name.split())
-    if not name or not isinstance(draft.meal_type,MealType): raise ValueError('Faltan nombre o tipo COMIDA/CENA.')
-    kcal=quantity(draft.kcal)
+    if not name or not isinstance(draft.meal_type,MealType): raise ValueError('Faltan nombre o categoría COMIDA/CENA/DULCES.')
+    kcal=None if draft.kcal.strip() in ("", "-") else quantity(draft.kcal)
     ingredients=[]
     for i, row in enumerate(draft.ingredients,1):
         n=' '.join(row.name.split())
@@ -145,14 +167,14 @@ def reviewed_recipe(draft):
         if not n: raise ValueError(f'Ingrediente {i}: falta nombre.')
         if row.quantity.strip():
             q=quantity(row.quantity)
-            if not u: raise ValueError(f'Ingrediente {i}: falta unidad.')
+            if not u and not draft.allow_unitless: raise ValueError(f'Ingrediente {i}: falta unidad.')
         elif u=='al gusto': q=None
         else: raise ValueError(f'Ingrediente {i}: revisa cantidad o usa al gusto si corresponde a la fuente.')
         raw=row.raw or f'{n}: {row.quantity} {row.unit}'.strip()
         ingredients.append(Ingredient(i,raw,n,q,row.unit.strip() or None,u))
     if not ingredients: raise ValueError('La receta no tiene ingredientes.')
     key=canonical_text(name)
-    return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients))
+    return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients),draft.preparation,draft.replace_preparation)
 
 
 def analyze_recipes(service, recipes):
@@ -161,14 +183,21 @@ def analyze_recipes(service, recipes):
     for recipe in recipes:
         k=(recipe.meal_type, recipe.name_key)
         if k in seen:
-            if seen[k].fingerprint!=recipe.fingerprint:
+            prior=seen[k]
+            if prior.fingerprint!=recipe.fingerprint or (prior.preparation is not None and recipe.preparation is not None and prior.preparation != recipe.preparation):
                 analysis.issues.append(ImportIssue('ERROR',recipe.meal_type,None,recipe.name,'Dos versiones distintas de la misma receta en esta selección. Descarta una.'))
+            elif prior.preparation is None and recipe.preparation is not None:
+                seen[k]=recipe
             continue
         seen[k]=recipe
+    for k,recipe in seen.items():
         analysis.recipes.append(recipe)
         analysis.detected_counts[recipe.meal_type]+=1
         old=service.repository.fingerprint_for(*k)
-        target=analysis.new_recipes if old is None else analysis.unchanged_recipes if old==recipe.fingerprint else analysis.updated_recipes
+        rid=service.repository.find_recipe_id(*k) if old is not None else None
+        existing_note=service.repository.preparation_for(rid) if rid is not None else None
+        note_change=recipe.preparation is not None and recipe.preparation != existing_note and (existing_note is None or recipe.replace_preparation)
+        target=analysis.new_recipes if old is None else analysis.unchanged_recipes if old==recipe.fingerprint and not note_change else analysis.updated_recipes
         target.append(recipe)
     return analysis
 

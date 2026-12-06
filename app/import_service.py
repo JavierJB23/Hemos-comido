@@ -32,7 +32,7 @@ class ImportService:
             return analysis
 
         blocks = self._locate_blocks(sheets, analysis)
-        for meal_type in (MealType.COMIDA, MealType.CENA):
+        for meal_type in MealType:
             block = blocks.get(meal_type)
             if block is None:
                 continue
@@ -65,7 +65,7 @@ class ImportService:
 
     def _locate_blocks(self, sheets: list[SheetData], analysis: ImportAnalysis):
         found: dict[MealType, tuple[SheetData, int, dict[str, int]]] = {}
-        for meal_type in (MealType.COMIDA, MealType.CENA):
+        for meal_type in MealType:
             anchors: list[tuple[SheetData, int, int]] = []
             for sheet in sheets:
                 for (row, col), value in sheet.cells.items():
@@ -76,6 +76,8 @@ class ImportService:
                 block = self._headers_below(sheet, row, col)
                 if block:
                     candidates.append((sheet, *block))
+            if meal_type == MealType.DULCES and not candidates and not anchors:
+                continue
             if len(candidates) != 1:
                 msg = f"Se esperaba un bloque {meal_type.value} y se encontraron {len(candidates)}"
                 analysis.issues.append(ImportIssue("ERROR", meal_type, None, None, msg))
@@ -102,6 +104,8 @@ class ImportService:
             name_raw = str(sheet.cells.get((row, cols["receta"]), "")).strip()
             ingredients_raw = str(sheet.cells.get((row, cols["ingredientes"]), "")).strip()
             kcal_raw = str(sheet.cells.get((row, cols["kcal"]), "")).strip()
+            if name_raw.casefold() in {kind.value.casefold() for kind in MealType} and not ingredients_raw and not kcal_raw:
+                break
             if not (name_raw or ingredients_raw or kcal_raw):
                 continue
             if name_raw:
@@ -118,12 +122,9 @@ class ImportService:
             if not ingredients_raw:
                 self._issue(analysis, meal_type, row, name, "La receta no contiene ingredientes")
                 continue
-            if not kcal_raw:
-                self._issue(analysis, meal_type, row, name, "La receta no contiene Kcal")
-                continue
             try:
-                kcal = Decimal(kcal_raw.replace(",", "."))
-                if kcal < 0:
+                kcal = None if kcal_raw in ("", "-") else Decimal(kcal_raw.replace(",", "."))
+                if kcal is not None and (not kcal.is_finite() or kcal < 0 or kcal > Decimal("10000000")):
                     raise InvalidOperation
             except (InvalidOperation, ValueError):
                 self._issue(analysis, meal_type, row, name, f"Kcal no válida: {kcal_raw}")

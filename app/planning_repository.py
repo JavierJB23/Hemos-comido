@@ -37,7 +37,7 @@ class SQLiteRecipeCatalogRepository:
                         recipe_id=int(row["id"]),
                         meal_type=MealType(row["meal_type"]),
                         name=row["name"],
-                        kcal=float(row["kcal"]),
+                        kcal=None if row["kcal"] is None else float(row["kcal"]),
                         ingredients=tuple(CatalogIngredient(i["name"], i["raw_text"]) for i in ingredients),
                     )
                 )
@@ -154,6 +154,8 @@ class SQLiteActiveWeeklyPlanRepository:
             if key in seen:
                 raise ValueError("Slot duplicado por fecha/tipo")
             seen.add(key)
+            if slot.meal_type not in counts:
+                raise ValueError("El plan solo admite COMIDA y CENA")
             counts[slot.meal_type] += 1
         if counts[MealType.COMIDA] != 7 or counts[MealType.CENA] != 7:
             raise ValueError("El plan debe contener 7 COMIDAS y 7 CENAS")

@@ -33,7 +33,7 @@ class CatalogRecipe:
     recipe_id: int
     meal_type: MealType
     name: str
-    kcal: float
+    kcal: float | None
     ingredients: tuple[CatalogIngredient, ...]
 
 
