@@ -1,5 +1,5 @@
-HEMOS COMIDO v0.1 — BLOCK 04A — BUILD 01 MÓVIL
-Base: BLOCK 04A — FIX01 PC, checkpoint validado en Windows (20/20).
-Alcance exclusivo: carga real desde móvil por QR en red privada, reutilizable durante 15 minutos, recepción de archivos con límites, revisión e importación mediante el flujo PC existente; ajuste adaptable del detalle de recetas y visor HEMOS VISTO EL PASO A PASO.
-SQLite permanece v4; sin migraciones ni cambios a repositorios, recetas, generador, scoring, compra, almacenado o branding. Sin cambios en workflow o spec. Dependencias adicionales: qrcode==8.2, colorama==0.4.6 en Windows (dependencia de qrcode); Pillow existente.
-Pendientes: validación Windows+iPhone; editor enriquecido 04B, compactación semanal 04C, compra móvil offline 04D. XLS/DOC/HEIC y varias recetas por documento no soportados aún. No declarar BLOCK 04A STABLE antes de la validación real.
+HEMOS COMIDO v0.1 — BLOCK 04A — FIX01 MÓVIL
+Base: BLOCK 04A — BUILD 01 MÓVIL, probado por el usuario en Windows/iPhone (QR, transferencia, importación y detalle adaptable).
+Alcance: indicador y cronómetro de escritorio independientes del diálogo QR; HEMOS DESCONECTADO; estado móvil sincronizado con SessionManager; selector único; revisión automática por lote terminado; conservación de sesión y archivos completos; estados terminales diferenciados; limpieza conservadora de viñetas en nuevas extracciones compartidas PC/móvil.
+SQLite v4, workflow, PyInstaller, requirements y motor Tesseract sin cambios. No se modifican recetas existentes ni generador, scoring, compra, almacenado o branding.
+Pendiente: validación manual Windows/iPhone de FIX01 MÓVIL. No declarar BLOCK 04A STABLE. No implementar 04B/04C/04D ni otros bloques.
