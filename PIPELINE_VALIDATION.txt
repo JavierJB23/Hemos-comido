@@ -1,8 +1,4 @@
-BLOCK 04A — BUILD 01 PC
-Batería prevista: 114 pruebas = 93 no Qt + 21 Qt/branding.
-70 pruebas no Qt originales conservadas; 23 nuevas de importación.
-19 pruebas Qt/branding originales (solo actualización del título esperado); 2 nuevas de revisión.
-Python Windows: 3.12.10; PySide6: 6.9.2; PyInstaller: 6.22.2 (sin cambios).
-Nuevas dependencias fijadas: Pillow 12.3.0, pypdfium2 5.8.0, defusedxml 0.7.1.
-El workflow prepara Tesseract 5.5.0.20241111, modelos spa/eng de tessdata_fast 4.1.0, licencias, Nunito Sans existente; ejecuta los tests antes de empaquetar. Comprueba OCR en la distribución. No hay instalación local para usuario.
-Local Linux: Python 3.13.5, 93/93 pruebas no Qt correctas, Tesseract 5.5.0 local. Qt/Windows y ejecutable pendientes. Los documentos de prueba son sintéticos representativos, no capturas reales de tu app de recetas.
+BLOCK 04A — FIX01 PC
+140 pruebas previstas = 114 no Qt + 26 Qt/branding. 114 anteriores conservadas, con expectativas adaptadas para kcal opcionales, DULCES, migración v4 y versión; 26 nuevas (21 dominio/persistencia + 5 Qt).
+Local Linux: 114/114 no Qt superadas; compileall OK. Word original del usuario probado localmente; fixture DOCX reducida sin imágenes/metadata en TEST_DATA. Fixture SQL creada por la versión v3 anterior, con 37 recetas de ensayo, plan de 14 slots, seed y almacenado; comparación antes/después, backup y rollback de migración superados. No se ha accedido a la DB personal del usuario.
+SVG: tres XML válidos. PySide6 no instalado localmente: 26 tests Qt/branding no ejecutados aquí; runner Windows obligatorio antes del empaquetado. PyInstaller spec añade solo assets/icons. Workflow, requirements y motor OCR permanecen intactos. Sin aumento importante previsto del tamaño (tres SVG y código; fixtures no se empaquetan). Tamaño final pendiente de artifact Windows.

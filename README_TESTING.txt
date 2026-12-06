@@ -1,11 +1,11 @@
-HEMOS COMIDO — BLOCK 04A — BUILD 01 PC
-1. Cierra la versión anterior; copia de seguridad de %LOCALAPPDATA%\HemosComido (carpeta completa). No borres la DB.
-2. Descarga y descomprime el artifact HEMOS_COMIDO_BLOCK04A_BUILD01_PC.zip; ejecuta Hemos Comido.exe.
-3. En HEMOS PENSADO verifica 19 COMIDAS y 17 CENAS. Abre SEMANAL y comprueba plan y almacenado previos.
-4. HEMOS PENSADO > CARGAR DESDE PC. Selecciona tu Excel anterior. Revisa las cifras y cancela o confirma solo si los cambios son los esperados. No deben duplicarse recetas.
-5. Selecciona varias capturas legibles y/o un PDF, DOCX, TXT. Elige COMIDA/CENA por defecto. Espera al procesamiento. Revisa cada nombre, kcal, tipo, cantidades y unidades contrastándolos con el original. Corrige/añade/elimina filas y descarta lo que no quieras importar. Pulsa Aprobar receta en cada receta deseada y después Continuar con aprobadas.
-6. Revisa el resumen de nuevas/actualizadas/sin cambios y confirma. Comprueba que se guardaron las aprobadas. Repite con las mismas recetas y verifica duplicados.
-7. Cierra/reabre. Comprueba biblioteca y plan; prueba HEMOS GUARDADO, HEMOS RECULADO y HEMOS COMPRADO. El selector de fecha sigue sin sustituir el plan.
-8. La opción móvil está explícitamente deshabilitada en este checkpoint. No pruebes todavía notas, compactación semanal ni compra móvil.
-Los documentos de TEST_DATA/block04a del paquete fuente son fixtures opcionales; no uses todos a la vez porque representan la misma receta.
+HEMOS COMIDO — BLOCK 04A — FIX01 PC
+1. Cierra Hemos Comido y copia la carpeta %LOCALAPPDATA%\HemosComido a otro lugar como respaldo. No borres la DB. La aplicación hace además copia .pre-v4-*.bak antes de la migración.
+2. Ejecuta el EXE del ZIP portable nuevo. Comprueba que se mantienen todos los registros que tenías (por ejemplo 20 COMIDAS y 17 CENAS si conservaste la galleta de prueba). DULCES aparece inicialmente vacío. No se recategorizan recetas automáticamente. Comprueba menú y almacenado previos.
+3. HEMOS PENSADO > CARGAR DESDE PC: dos tarjetas con SVG; móvil deshabilitado. Importa tu Word original de galletas: 4 ingredientes, 200 g mantequilla, 120 g azúcar, 280 g harina, 1 cucharadita vainilla; nombre Galletas de mantequilla; kcal vacío, nunca 200 kcal inferidas. Elige DULCES. Comprueba preparación editable y pestaña original.
+4. Cambia nombre/cantidad/texto; aprueba; confirma. Vuelve a abrir y verifica los valores exactos y kcal desconocidas. Si ya hay una galleta en COMIDA, puedes editarla y cambiar categoría (si no está en el menú activo), o eliminarla si no la necesitas. No crear duplicados por accidente.
+5. HEMOS EDITADO: añade y elimina ingredientes, cambia kcal a guion y cambia notas; guarda y reabre. Cancela otro cambio y verifica que no se guardó. Si intentas nombre/categoría de otra receta, debe avisar sin fusionarlas.
+6. HEMOS ELIMINADO: prueba primero No y luego Sí con una receta de ensayo no usada; comprueba contador y persistencia. Para una receta del menú activo, debe impedir eliminarla o cambiar su categoría. Editar cantidades mantiene slot/seed y actualiza compra; revisar existencias.
+7. Reimporta Excel antiguo y comprueba que las notas no se borran. Reimporta un documento con notas diferentes y prueba conservar o sustituir explícitamente. Comprueba imágenes/PDF/múltiples archivos.
+8. Genera semana y verifica 7 COMIDAS y 7 CENAS sin DULCES. Prueba almacenado (cero visible, desplegable sin cambio accidental al hacer scroll) y compra/reset. Cierra/reabre.
+9. Verifica UI y SVG al 100/125/150% de escalado. El QR, editor enriquecido, rediseño semanal y compra móvil siguen pendientes.
 Log: %LOCALAPPDATA%\HemosComido\block01_latest.log
