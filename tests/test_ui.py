@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 03 FIX01")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A BUILD 01 PC")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 2)  # regresión BLOCK 01
