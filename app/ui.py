@@ -17,6 +17,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     Signal,
+    QTimer,
 )
 from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat
 from PySide6.QtWidgets import (
@@ -392,6 +393,9 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.repository = repository
         self.service = service
         self.library_service = RecipeLibraryService(repository)
+        self.mobile_service = None
+        self._detail_pending = False
+        self._detail_selected = False
         self.logger = logger
         self.setObjectName("RecipeLibraryPage")
         self.setMinimumSize(900, 560)
@@ -463,6 +467,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         )
         _apply_soft_shadow(self.right_panel, blur=16, y_offset=3, alpha=28)
         detail_layout = QVBoxLayout(self.right_panel)
+        self.detail_layout = detail_layout
         detail_layout.setContentsMargins(18, 16, 18, 16)
         detail_layout.setSpacing(10)
         detail_heading = QLabel("Detalle de la receta")
@@ -496,14 +501,29 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.ingredient_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        detail_layout.addWidget(self.ingredient_table, 2)
-        notes_heading=QLabel("PREPARACIÓN Y ANOTACIONES")
-        notes_heading.setStyleSheet(f"font-weight:700;color:{OLIVE};background:transparent;")
-        detail_layout.addWidget(notes_heading)
+        self.ingredient_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.ingredient_table.setMinimumHeight(0)
+        detail_layout.addWidget(self.ingredient_table, 0)
+        self.notes_heading=QLabel("PREPARACIÓN Y ANOTACIONES")
+        self.notes_heading.setStyleSheet(f"font-weight:700;color:{OLIVE};background:transparent;")
+        detail_layout.addWidget(self.notes_heading)
         self.notes_preview=QPlainTextEdit(); self.notes_preview.setReadOnly(True)
         self.notes_preview.setPlaceholderText("Sin anotaciones. Puedes añadirlas mediante HEMOS EDITADO.")
         self.notes_preview.setStyleSheet(f"QPlainTextEdit {{background:#fffaf2;color:{TEXT};border:1px solid {BORDER};border-radius:10px;padding:8px;}}")
+        self.notes_preview.setMinimumHeight(0)
+        self.notes_preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         detail_layout.addWidget(self.notes_preview,1)
+        self.steps_button=QPushButton("HEMOS VISTO EL PASO A PASO")
+        self.steps_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.steps_button.clicked.connect(self.show_steps)
+        self.steps_button.hide()
+        detail_layout.addWidget(self.steps_button,0,Qt.AlignmentFlag.AlignHCenter)
+        # Observe the actual available panel size, including splitter and DPI changes.
+        self._detail_timer = QTimer(self)
+        self._detail_timer.setSingleShot(True)
+        self._detail_timer.timeout.connect(self._update_detail_layout)
+        self.right_panel.installEventFilter(self)
+        self.ingredient_table.horizontalScrollBar().rangeChanged.connect(lambda *_: self._schedule_detail_layout())
         self.tabs.currentChanged.connect(self.show_selected_recipe)
         splitter.addWidget(self.right_panel)
         splitter.setSizes([520, 620])
@@ -531,16 +551,137 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.ingredient_table.setRowCount(0)
         self.notes_preview.clear()
         self.edit_button.setEnabled(False); self.delete_button.setEnabled(False)
+        self._detail_selected = False
+        self._schedule_detail_layout()
+
+    def eventFilter(self, obj, event):
+        if obj is getattr(self, 'right_panel', None) and event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.FontChange):
+            self._schedule_detail_layout()
+        return super().eventFilter(obj, event)
+
+    def _schedule_detail_layout(self):
+        if hasattr(self, "_detail_timer") and not self._detail_pending:
+            self._detail_pending = True
+            self._detail_timer.start(0)
+
+    def _update_detail_layout(self):
+        self._detail_pending = False
+        if not hasattr(self, 'steps_button') or not self.right_panel.isVisible():
+            return
+        layout = self.detail_layout
+        table = self.ingredient_table
+        margins = layout.contentsMargins()
+        # First three items: actions, recipe title and metadata. No stretch-factor estimate.
+        overhead = sum(max(0, layout.itemAt(i).sizeHint().height()) for i in range(3))
+        spacing = max(0, layout.spacing())
+        # Header and actual row geometry (Qt logical pixels, already DPI aware).
+        wanted = max(table.horizontalHeader().height(), table.horizontalHeader().sizeHint().height())
+        wanted += sum(table.rowHeight(r) for r in range(table.rowCount()))
+        wanted += 2 * table.frameWidth() + 10
+        if table.horizontalScrollBar().isVisible():
+            wanted += table.horizontalScrollBar().sizeHint().height()
+        available = max(0, self.right_panel.contentsRect().height() - margins.top() - margins.bottom() - overhead)
+        notes_min = self.notes_preview.fontMetrics().lineSpacing() * 5 + 28
+        integrated = not self._detail_selected or wanted + self.notes_heading.sizeHint().height() + notes_min + 5 * spacing <= available
+        if integrated:
+            limit = available - self.notes_heading.sizeHint().height() - notes_min - 5 * spacing
+        else:
+            limit = available - self.steps_button.sizeHint().height() - 4 * spacing
+        minimum = max(1, table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth())
+        height = max(minimum, min(wanted, max(minimum, limit)))
+        if table.maximumHeight() != height:
+            table.setMaximumHeight(height)
+        self.notes_heading.setVisible(integrated)
+        self.notes_preview.setVisible(integrated)
+        self.steps_button.setVisible(self._detail_selected and not integrated)
+
+    def build_steps_dialog(self):
+        rid = self.selected_recipe_id()
+        data = self.repository.get_recipe(rid) if rid is not None else None
+        if data is None:
+            return None
+        recipe, _ = data
+        dialog = QDialog(self)
+        dialog.setWindowTitle("HEMOS VISTO EL PASO A PASO")
+        dialog.setWindowIcon(application_icon())
+        dialog.setStyleSheet(f"QDialog {{background:{CREAM};color:{TEXT};}}")
+        dialog.resize(780, 600)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 22, 24, 22)
+        title = QLabel(recipe['name']); title.setTextFormat(Qt.TextFormat.PlainText); title.setWordWrap(True)
+        title.setStyleSheet(f"font-size:22px;font-weight:780;color:{OLIVE};")
+        layout.addWidget(title)
+        heading = QLabel("PREPARACIÓN Y ANOTACIONES")
+        heading.setStyleSheet(f"font-weight:700;color:{OLIVE};")
+        layout.addWidget(heading)
+        content = QPlainTextEdit(dialog); content.setObjectName("StepsContent"); content.setReadOnly(True)
+        content.setStyleSheet(self.notes_preview.styleSheet())
+        content.setPlainText(self.repository.preparation_for(rid) or '')
+        content.setPlaceholderText("Sin anotaciones. Puedes añadirlas mediante HEMOS EDITADO.")
+        layout.addWidget(content, 1)
+        close = QPushButton("CERRAR"); close.setStyleSheet(SOFT_BUTTON_STYLE); close.clicked.connect(dialog.accept)
+        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignHCenter)
+        screen = self.screen()
+        if screen:
+            available = screen.availableGeometry()
+            dialog.resize(min(780, max(320, available.width()-40)), min(600, max(300, available.height()-60)))
+        return dialog
+
+    def show_steps(self):
+        dialog = self.build_steps_dialog()
+        if dialog is not None:
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
+
+    def close_mobile(self):
+        if self.mobile_service is not None:
+            self.mobile_service.close()
+            self.mobile_service = None
 
     def choose_excel(self):
-        from .import_review_ui import SourceChoiceDialog, MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
-        from .recipe_extraction import analyze_recipes
-        from pathlib import Path
+        from .import_review_ui import SourceChoiceDialog
         choice = SourceChoiceDialog(self)
-        if choice.exec() != QDialog.DialogCode.Accepted:
+        accepted = choice.exec() == QDialog.DialogCode.Accepted
+        source = choice.source
+        choice.deleteLater()
+        if not accepted:
+            return
+        if source == 'mobile':
+            from .mobile_transfer import MobileTransferService
+            from .mobile_transfer_ui import MobileTransferDialog
+            if self.mobile_service is None:
+                self.mobile_service = MobileTransferService(self.logger)
+            dialog = MobileTransferDialog(self.mobile_service, self)
+            try:
+                if dialog.exec() == QDialog.DialogCode.Accepted and dialog.paths:
+                    try:
+                        self.process_import_files(dialog.paths)
+                    finally:
+                        self.mobile_service.manager.release()
+            finally:
+                dialog.deleteLater()
             return
         paths, _ = QFileDialog.getOpenFileNames(self, "Seleccionar recetas", "",
             "Archivos admitidos (*.xlsx *.jpg *.jpeg *.png *.webp *.pdf *.docx *.txt)")
+        if not paths:
+            return
+        manager = self.mobile_service.manager if self.mobile_service is not None else None
+        if manager is not None and not manager.pause_for_pc():
+            QMessageBox.information(self, "HEMOS PENSADO", "Hay una transferencia móvil en curso. Termina el envío o finaliza la sesión antes de cargar desde PC.")
+            return
+        try:
+            self.process_import_files(paths)
+        finally:
+            if manager is not None:
+                manager.resume_pc()
+
+    def process_import_files(self, paths):
+        # Shared PC/mobile import, no persistence before existing final confirmation.
+        from .import_review_ui import MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
+        from .recipe_extraction import analyze_recipes
+        from pathlib import Path
         if not paths:
             return
         if len(paths) > 40:
@@ -600,9 +741,11 @@ class RecipeLibraryPage(BackgroundImagePage):
         rid = self.selected_recipe_id()
         data = self.repository.get_recipe(rid) if rid is not None else None
         self.edit_button.setEnabled(data is not None); self.delete_button.setEnabled(data is not None)
+        self._detail_selected = data is not None
         if data is None:
             self.detail_title.setText("Selecciona una receta para ver sus ingredientes")
             self.detail_meta.clear(); self.ingredient_table.setRowCount(0); self.notes_preview.clear()
+            self._schedule_detail_layout()
             return
         recipe, ingredients = data
         self.detail_title.setText(recipe["name"])
@@ -615,6 +758,7 @@ class RecipeLibraryPage(BackgroundImagePage):
             self.ingredient_table.setItem(r, 1, QTableWidgetItem(ing["quantity_value"] or "—"))
             self.ingredient_table.setItem(r, 2, QTableWidgetItem(ing["unit_normalized"] or "—"))
             self.ingredient_table.setItem(r, 3, QTableWidgetItem(ing["raw_text"]))
+        self._schedule_detail_layout()
 
     def edit_selected(self):
         from .import_review_ui import RecipeReviewDialog
@@ -1697,7 +1841,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX01 PC")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A BUILD 01 MÓVIL")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -1762,6 +1906,10 @@ class MainWindow(QMainWindow):
 
     def choose_excel(self):
         self.library_page.choose_excel()
+
+    def closeEvent(self, event):
+        self.library_page.close_mobile()
+        super().closeEvent(event)
 
     def start_fade_in(self, duration_ms: int = 360):
         self.setWindowOpacity(0.0)

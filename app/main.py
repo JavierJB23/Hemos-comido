@@ -23,7 +23,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 04A FIX01 PC")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 04A BUILD 01 MÓVIL")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -72,7 +72,10 @@ def run() -> int:
         window = MainWindow(repository, import_service, planning_service, shopping_service, logger)
         window.show()
         window.start_fade_in()
-        return app.exec()
+        try:
+            return app.exec()
+        finally:
+            window.library_page.close_mobile()
     except Exception as exc:
         logger.exception("No se pudo iniciar la aplicación: %s", exc)
         QMessageBox.critical(None, "Hemos Comido", f"No se pudo iniciar la aplicación.\n\n{exc}\n\nConsulta: {log_path()}")

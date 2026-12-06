@@ -61,14 +61,16 @@ class SourceChoiceDialog(QDialog):
             b.setStyleSheet('QToolButton {background:#fffaf2;color:#4d563c;border:1px solid #ded2c2;border-radius:18px;font-size:14px;font-weight:650;padding:12px;} QToolButton:hover {background:#ede5d7;border-color:#a29d82;} QToolButton:disabled {background:#eeeae2;color:#928d80;}')
             row.addWidget(b)
         layout.addLayout(row)
-        self.mobile_button.setEnabled(False)
-        note=QLabel('La carga desde móvil se incorporará en el siguiente checkpoint de 04A.')
+        self.mobile_button.setEnabled(True)
+        note=QLabel('PC y móvil deben estar en la misma red privada para la carga por QR.')
         note.setWordWrap(True)
         cancel=button('CANCELAR')
         layout.addWidget(note); layout.addWidget(cancel)
-        self.pc_button.clicked.connect(self.choose_pc); cancel.clicked.connect(self.reject)
+        self.pc_button.clicked.connect(self.choose_pc); self.mobile_button.clicked.connect(self.choose_mobile); cancel.clicked.connect(self.reject)
     def choose_pc(self):
         self.source='pc'; self.accept()
+    def choose_mobile(self):
+        self.source='mobile'; self.accept()
 
 
 class MealChoiceDialog(QDialog):
