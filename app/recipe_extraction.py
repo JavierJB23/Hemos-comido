@@ -1,6 +1,7 @@
 """Conservative recipe drafts and final review, without changing BLOCK 01 parser."""
 from __future__ import annotations
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
@@ -76,7 +77,46 @@ class RecipeDraft:
     allow_unitless: bool = False
 
 
-LIST_MARKER = re.compile(r'^\s*(?:[•●▪◦○‣∙·‧*]+\s*|[–—−-]+(?:\s+|(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]))|[»+¢]\s+(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]))')
+# Unambiguous list glyphs; dashes/signs before digits are not list markers.
+LIST_MARKER = re.compile(r'^\s*(?:[•●▪◦○‣∙·‧*]+\s*|[–—−-]+\s*(?=[^\W\d_])|[»+¢]\s+(?=[^\W\d_]))')
+# OCR can return several punctuation/symbol code points for one bullet.
+# Only detached clusters at the start of quantified ingredient rows qualify.
+# Keep syntax that can carry meaning (quotes, grouping, fractions, etc.).
+_NON_MARKER = frozenset("\"'`#%&@:/\\()[]{}<>±=~_")
+
+
+def _symbol_marker_end(line):
+    """Length of a detached Unicode symbol cluster before a named ingredient."""
+    pos = 0
+    count = 0
+    end = 0
+    for ch in line:
+        if ch.isspace() or (count and ch == '\u200b'):
+            pos += 1
+            continue
+        # Variation selectors belong to the preceding decorative glyph.
+        if count and (0xFE00 <= ord(ch) <= 0xFE0F or 0xE0100 <= ord(ch) <= 0xE01EF):
+            pos += 1
+            end = pos
+            continue
+        category = unicodedata.category(ch)
+        if ch in _NON_MARKER or category not in {'Po', 'Pd', 'Pi', 'Pf', 'So', 'Sc', 'Sk', 'Sm'}:
+            break
+        count += 1
+        if count > 8:
+            return 0
+        pos += 1
+        end = pos
+    if not count or pos == end or pos >= len(line) or not line[pos].isalpha():
+        return 0
+    # The remainder must look like a named, quantified ingredient, not prose
+    # or a detached sign preceding a numeric amount.
+    match = PAIR.search(line, pos)
+    if match is None or not line[pos:match.start()].strip(' :'):
+        return 0
+    return pos
+
+
 # Deliberately narrow: a standalone misread bullet followed by a known food
 # word with initial capital, in a quantified OCR ingredient list.
 OCR_MARKER = re.compile(r'^\s*([eo])\s+(?=[A-ZÁÉÍÓÚÜÑ])')
@@ -84,7 +124,15 @@ OCR_FOODS = frozenset('pechuga pechugas pollo pavo calabacín calabacines tomate
 
 
 def _ingredient(line, *, ocr_list=False, list_evidence=False):
-    clean = LIST_MARKER.sub('',line).strip()
+    clean = line.strip()
+    # First handle mixed/repeated detached symbols as a cluster. Restrict this
+    # broader rule to OCR-capable sources in an identified ingredient section.
+    end = _symbol_marker_end(clean) if ocr_list else 0
+    if end:
+        clean = clean[end:]
+    else:
+        while (match := LIST_MARKER.match(clean)):
+            clean = clean[match.end():].strip()
     marker = OCR_MARKER.match(clean)
     if ocr_list and marker and PAIR.search(clean):
         candidate = clean[marker.end():]
@@ -97,7 +145,7 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False):
             return IngredientDraft(re.sub(r'\s*:?\s*al gusto\s*$','',clean,flags=re.I),'','al gusto',line)
         return IngredientDraft(clean.rstrip(':'),'','',line)
     first = matches[0]
-    if first.start() and clean[first.start()-1] in '-−/.,':
+    if first.start() and (clean[first.start()-1] in '-−/.,' or re.search(r'[-−]\s*$', clean[:first.start()])):
         return IngredientDraft(clean,'','',line)
     name = clean[:first.start()].strip(' :–—-')
     if not name:
@@ -161,7 +209,7 @@ def identify_recipe(text, source, meal_type=None):
         # Letter cleanup only for OCR-capable sources in an explicit ingredient section.
         # For ambiguous 'o' require additional list-marker evidence; retain the raw line.
         ocr_list = Path(source).suffix.lower() in {'.png','.jpg','.jpeg','.webp','.pdf'}
-        list_evidence = any(LIST_MARKER.match(x) for x in rows) or sum(bool(OCR_MARKER.match(x)) for x in rows) >= 2
+        list_evidence = any(LIST_MARKER.match(x) or (ocr_list and _symbol_marker_end(x)) for x in rows) or sum(bool(OCR_MARKER.match(x)) for x in rows) >= 2
         draft.ingredients = [_ingredient(x, ocr_list=ocr_list, list_evidence=list_evidence) for x in rows]
         if ocr_list and any(OCR_MARKER.match(x.name) for x in draft.ingredients):
             draft.warnings.append('Posible marcador de lista ambiguo: revisa el nombre del ingrediente.')

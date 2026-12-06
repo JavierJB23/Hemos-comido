@@ -34,6 +34,20 @@ def _check(path: Path):
                 raise ExtractionError('Documento comprimido demasiado grande.')
 
 
+def _decode_ocr_stdout(data: bytes) -> str:
+    """Tesseract emits UTF-8. Never silently replace invalid output bytes."""
+    try:
+        return data.decode('utf-8-sig', errors='strict')
+    except UnicodeDecodeError as exc:
+        start = max(0, exc.start - 12)
+        end = min(len(data), exc.end + 12)
+        # ASCII-only diagnostics survive the Windows console/log encoding.
+        raise ExtractionError(
+            f'OCR devolvio UTF-8 invalido (offset={exc.start}, '
+            f'bytes_hex={data[start:end].hex(" ")}); revisar la salida del motor.'
+        ) from exc
+
+
 def ocr_image(image, *, executable=None, tessdata=None):
     """Use bundled Tesseract on Windows; system executable only in source tests."""
     from PIL import ImageOps
@@ -84,7 +98,7 @@ def ocr_image(image, *, executable=None, tessdata=None):
             raise ExtractionError(f'No se pudo ejecutar OCR: {exc}') from exc
         if result.returncode:
             raise ExtractionError('OCR no pudo leer el documento: ' + result.stderr.decode('utf-8', 'replace')[:350])
-        return result.stdout.decode('utf-8', 'replace')
+        return _decode_ocr_stdout(result.stdout)
 
 
 def _docx_text(path):
