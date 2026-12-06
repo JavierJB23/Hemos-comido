@@ -394,6 +394,8 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.service = service
         self.library_service = RecipeLibraryService(repository)
         self.mobile_service = None
+        self.mobile_controller = None
+        self.mobile_indicator = None
         self._detail_pending = False
         self._detail_selected = False
         self.logger = logger
@@ -419,6 +421,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         )
         header.addWidget(brand)
         header.addStretch()
+        self.mobile_header = header
         self.import_button = QPushButton("HEMOS PENSADO")
         self.import_button.setAccessibleName("HEMOS PENSADO")
         self.import_button.setMinimumHeight(46)
@@ -637,8 +640,53 @@ class RecipeLibraryPage(BackgroundImagePage):
 
     def close_mobile(self):
         if self.mobile_service is not None:
+            self.mobile_controller.stop()
             self.mobile_service.close()
             self.mobile_service = None
+            self.mobile_controller = None
+
+    def _ensure_mobile_controller(self):
+        from .mobile_transfer import MobileTransferService
+        from .mobile_transfer_ui import DesktopSessionController, SessionIndicator
+        if self.mobile_service is None:
+            self.mobile_service = MobileTransferService(self.logger)
+            self.mobile_controller = DesktopSessionController(self.mobile_service, self._review_mobile_files, self)
+            self.mobile_indicator = SessionIndicator(self.mobile_controller, self)
+            self.mobile_header.insertWidget(self.mobile_header.count()-1, self.mobile_indicator)
+        return self.mobile_controller
+
+    def _review_mobile_files(self, paths, interrupted):
+        # Called on the Qt thread only, with an exclusive lease until the import returns.
+        if not self.isVisible():
+            window = self.window()
+            if hasattr(window, 'show_library'):
+                window.show_library()
+        if interrupted:
+            QMessageBox.information(self, 'HEMOS PENSADO', 'El envío quedó incompleto. Revisaremos los archivos válidos recibidos.')
+        self.process_import_files(paths)
+
+    def _import_exec(self, dialog):
+        # The main header is inaccessible during modal review. Add the same live controls.
+        if self.mobile_controller is not None:
+            from .mobile_transfer_ui import SessionIndicator
+            layout = dialog.layout()
+            if isinstance(layout, QVBoxLayout):
+                layout.insertWidget(0, SessionIndicator(self.mobile_controller, dialog), 0, Qt.AlignmentFlag.AlignHCenter)
+        try:
+            return dialog.exec()
+        finally:
+            # On an application-level quit a nested event loop may return early.
+            # Never release the mobile lease while the extraction worker reads it.
+            worker = getattr(dialog, "worker", None)
+            if worker is not None and worker.isRunning():
+                worker.requestInterruption()
+                worker.wait()
+            # Dialogs are used only synchronously; Qt owns their children.
+            if self.mobile_controller is not None:
+                from .mobile_transfer_ui import SessionIndicator
+                for indicator in dialog.findChildren(SessionIndicator):
+                    indicator.hide()
+                    indicator.deleteLater()
 
     def choose_excel(self):
         from .import_review_ui import SourceChoiceDialog
@@ -649,18 +697,15 @@ class RecipeLibraryPage(BackgroundImagePage):
         if not accepted:
             return
         if source == 'mobile':
-            from .mobile_transfer import MobileTransferService
             from .mobile_transfer_ui import MobileTransferDialog
-            if self.mobile_service is None:
-                self.mobile_service = MobileTransferService(self.logger)
+            controller = self._ensure_mobile_controller()
             dialog = MobileTransferDialog(self.mobile_service, self)
+            controller.dialog = dialog
             try:
-                if dialog.exec() == QDialog.DialogCode.Accepted and dialog.paths:
-                    try:
-                        self.process_import_files(dialog.paths)
-                    finally:
-                        self.mobile_service.manager.release()
+                controller.changed.emit(self.mobile_service.manager.status())
+                dialog.exec()
             finally:
+                controller.dialog = None
                 dialog.deleteLater()
             return
         paths, _ = QFileDialog.getOpenFileNames(self, "Seleccionar recetas", "",
@@ -690,12 +735,12 @@ class RecipeLibraryPage(BackgroundImagePage):
         default_type = None
         if any(Path(p).suffix.lower() != '.xlsx' for p in paths):
             meal = MealChoiceDialog(self)
-            if meal.exec() != QDialog.DialogCode.Accepted:
+            if self._import_exec(meal) != QDialog.DialogCode.Accepted:
                 return
             default_type = meal.meal_type
         try:
             extraction = ExtractionDialog(paths, self.service, default_type, self)
-            if extraction.exec() != QDialog.DialogCode.Accepted:
+            if self._import_exec(extraction) != QDialog.DialogCode.Accepted:
                 if extraction.error:
                     QMessageBox.warning(self, "HEMOS PENSADO", extraction.error)
                 return
@@ -707,7 +752,7 @@ class RecipeLibraryPage(BackgroundImagePage):
             approved = []
             if drafts:
                 review = RecipeReviewDialog(drafts, self)
-                if review.exec() != QDialog.DialogCode.Accepted:
+                if self._import_exec(review) != QDialog.DialogCode.Accepted:
                     return
                 approved = review.approved_recipes
             if not excel_recipes and not approved:
@@ -721,7 +766,7 @@ class RecipeLibraryPage(BackgroundImagePage):
                     approved[i] = replace(recipe, replace_preparation=(answer == QMessageBox.StandardButton.Yes))
             analysis = analyze_recipes(self.service, excel_recipes + approved)
             preview = ImportPreviewDialog(analysis, self)
-            if preview.exec() != QDialog.DialogCode.Accepted or analysis.has_errors:
+            if pself._import_exec(review) != QDialog.DialogCode.Accepted or analysis.has_errors:
                 self.logger.info("Importación no aplicada: cancelada o con conflictos")
                 return
             self.service.apply(analysis)
@@ -1841,7 +1886,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A BUILD 01 MÓVIL")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX01 MÓVIL")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -1908,6 +1953,11 @@ class MainWindow(QMainWindow):
         self.library_page.choose_excel()
 
     def closeEvent(self, event):
+        controller = self.library_page.mobile_controller
+        if controller is not None and controller.delivering:
+            # The modal import owns a lease. Its cancel/close path stops OCR first.
+            event.ignore()
+            return
         self.library_page.close_mobile()
         super().closeEvent(event)
 

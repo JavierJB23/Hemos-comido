@@ -1,9 +1,9 @@
 """Qt view of the reusable transfer capability; polling stays on the UI thread."""
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QObject, Signal, QSize
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QWidget, QApplication
 from .branding import application_icon
-from .import_review_ui import STYLE, button
+from .import_review_ui import STYLE, button, vector_icon
 from .mobile_transfer import qr_png
 
 
@@ -11,7 +11,6 @@ class MobileTransferDialog(QDialog):
     def __init__(self, service, parent=None):
         super().__init__(parent)
         self.service = service
-        self.paths = ()
         self.setWindowTitle('HEMOS PENSADO · Carga móvil')
         self.setWindowIcon(application_icon())
         self.setStyleSheet(STYLE)
@@ -41,19 +40,16 @@ class MobileTransferDialog(QDialog):
         help_button = button('¿Problemas de conexión?')
         help_button.clicked.connect(self.show_help)
         layout.addWidget(help_button)
-        self.review_button = button('REVISAR ARCHIVOS RECIBIDOS', True)
-        self.review_button.clicked.connect(self.review)
-        layout.addWidget(self.review_button)
         self.new_button = button('NUEVA SESIÓN')
         self.new_button.clicked.connect(self.open_session)
         layout.addWidget(self.new_button)
         row = QHBoxLayout()
-        end = button('FINALIZAR SESIÓN')
+        end = button('HEMOS DESCONECTADO')
         close = button('CERRAR')
         end.clicked.connect(self.end_session)
         close.clicked.connect(self.reject)
         row.addWidget(end); row.addWidget(close); layout.addLayout(row)
-        note = QLabel('Cerrar conserva la sesión y los archivos recibidos. Finalizar invalida el QR y descarta los archivos pendientes.')
+        note = QLabel('Cerrar conserva la sesión y los archivos recibidos. Desconectar invalida el QR, pero conserva los archivos completos recibidos.')
         note.setWordWrap(True)
         note.setStyleSheet('color:#726d61;font-size:12px;')
         layout.addWidget(note)
@@ -97,9 +93,9 @@ class MobileTransferDialog(QDialog):
         elif st['receiving'] or st['batch']:
             message = 'Recibiendo archivos…'
         elif st['count']:
-            message = 'Archivos recibidos. Continúa hacia la revisión.'
+            message = 'Archivos recibidos. Abriendo la revisión…'
             if st['interrupted']:
-                message = 'Transferencia interrumpida. Puedes revisar los archivos válidos recibidos.'
+                message = 'Transferencia interrumpida. Se revisarán los archivos válidos recibidos.'
         elif st['connected']:
             message = 'Móvil conectado. Selecciona y envía archivos.'
         else:
@@ -108,18 +104,125 @@ class MobileTransferDialog(QDialog):
             message += f' ({st["count"]} pendientes)'
         self.status_label.setText(message)
         self.countdown.setText(f'Tiempo restante: {remaining//60:02d}:{remaining%60:02d}')
-        self.review_button.setEnabled(st['can_review'])
         self.new_button.setVisible(bool(self.error or not remaining))
 
-    def review(self):
-        self.paths = self.service.manager.take()
-        if self.paths:
-            self.accept()
-
     def end_session(self):
-        if QMessageBox.question(self, 'Finalizar sesión', '¿Finalizar la conexión y descartar los archivos pendientes de revisión?', QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
-            self.service.manager.cancel()
+        if disconnect(self.service.manager, self):
             self.reject()
 
     def show_help(self):
         QMessageBox.information(self, '¿Problemas de conexión?', 'Comprueba que el PC y el iPhone estén en la misma red privada (no Wi-Fi de invitados). Permite Hemos Comido en el firewall de Windows solo para redes privadas. Desconecta temporalmente una VPN si bloquea la red local. Si la red aísla los dispositivos, prueba otra red de confianza. Cierra y vuelve a abrir Hemos Comido si has cambiado de red. No necesitas configurar puertos ni instalar nada.')
+
+
+def disconnect(manager, parent):
+    st = manager.status()
+    if st['batch'] or st['receiving']:
+        if QMessageBox.question(parent, 'HEMOS DESCONECTADO',
+                'Hay un envío en curso. ¿Desconectar? Los archivos completos se conservan.',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return False
+    manager.cancel()
+    return True
+
+
+class DesktopSessionController(QObject):
+    """Long-lived Qt controller; HTTP workers never create or invoke widgets."""
+    changed = Signal(dict)
+
+    def __init__(self, service, on_files, parent=None):
+        super().__init__(parent)
+        self.service = service
+        self.on_files = on_files
+        self.dialog = None
+        self.processing = False
+        self.delivering = False
+        self.stopped = False
+        self._delivery = None
+        self.dispatch_timer = QTimer(self)
+        self.dispatch_timer.setSingleShot(True)
+        self.dispatch_timer.timeout.connect(self._deliver)
+        self.timer = QTimer(self)
+        self.timer.setInterval(350)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start()
+
+    def tick(self):
+        if self.stopped:
+            return
+        st = self.service.manager.status()
+        self.changed.emit(st)
+        if self.processing or not st['can_review']:
+            return
+        modal = QApplication.activeModalWidget()
+        if self.dialog is not None:
+            if self.dialog.isVisible() and modal is self.dialog:
+                self.dialog.accept()
+            # Wait for the QR exec() to unwind before opening any other modal.
+            return
+        if modal is not None or QApplication.activePopupWidget() is not None:
+            return
+        paths = self.service.manager.take()
+        if not paths:
+            return
+        self.processing = True
+        self._delivery = (paths, st['interrupted'])
+        # Return from the repeating timer before entering a nested modal event loop.
+        # Its next timeouts then remain available to update both indicators.
+        self.dispatch_timer.start(0)
+
+    def _deliver(self):
+        if self.stopped or self._delivery is None:
+            return
+        # A modal may have appeared after the lease was taken. Do not nest import UIs.
+        if QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:
+            self.dispatch_timer.start(150)
+            return
+        paths, interrupted = self._delivery
+        self._delivery = None
+        self.delivering = True
+        try:
+            self.on_files(paths, interrupted)
+        finally:
+            self.service.manager.release()
+            self.processing = False
+            self.delivering = False
+            self.changed.emit(self.service.manager.status())
+
+    def stop(self):
+        self.stopped = True
+        self.timer.stop()
+        self.dispatch_timer.stop()
+        self._delivery = None
+
+
+class SessionIndicator(QWidget):
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.controller = controller
+        row = QHBoxLayout(self); row.setContentsMargins(5, 2, 5, 2); row.setSpacing(6)
+        self.setStyleSheet('background:#fffaf2;border-radius:12px;color:#4d563c;')
+        icon = QLabel(); icon.setPixmap(vector_icon('assets/icons/mobile.svg').pixmap(QSize(22,22)))
+        row.addWidget(icon)
+        self.label = QLabel(); self.label.setAccessibleName('Tiempo restante de conexión móvil'); row.addWidget(self.label)
+        self.end_button = button('HEMOS DESCONECTADO')
+        self.end_button.setStyleSheet('QPushButton {background:#fffaf2;color:#4d563c;border:1px solid #ded2c2;border-radius:12px;padding:7px;font-size:12px;font-weight:650;} QPushButton:hover {background:#eee3d2;}')
+        self.end_button.clicked.connect(self.end_session); row.addWidget(self.end_button)
+        controller.changed.connect(self.refresh)
+        self.refresh(controller.service.manager.status())
+
+    def refresh(self, st):
+        if self.isHidden() == st['active']:
+            self.setVisible(st['active'])
+        n = st['remaining']
+        status = 'Móvil conectado' if st['connected'] else 'Esperando conexión'
+        text = f'{status} · {n//60:02d}:{n%60:02d}'
+        if self.label.text() != text:
+            self.label.setText(text)
+        style = 'color:#a96039;font-size:12px;font-weight:650;' if n < 60 else 'color:#4d563c;font-size:12px;font-weight:650;'
+        if self.label.styleSheet() != style:
+            self.label.setStyleSheet(style)
+
+    def end_session(self):
+        if disconnect(self.controller.service.manager, self):
+            self.controller.changed.emit(self.controller.service.manager.status())

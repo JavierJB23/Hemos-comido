@@ -3,6 +3,7 @@ Only completed, validated files can be leased to the existing import flow.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -27,6 +28,8 @@ MAX_FILES = 40
 MAX_TOTAL = 100 * 1024 * 1024
 SESSION_SECONDS = 900
 BATCH_IDLE_SECONDS = 45
+TERMINAL_SECONDS = 1800
+MAX_TERMINALS = 64
 
 
 class TransferError(ValueError):
@@ -58,14 +61,24 @@ class SessionManager:
         self.closed = False
         self.pc_busy = False
         self.temp = None
+        self.terminals = {}
+
+    def _remember_terminal(self, reason):
+        if self.session:
+            key = hashlib.sha256(self.session.token.encode()).digest()
+            self.terminals[key] = (reason, self.clock() + TERMINAL_SECONDS)
+            while len(self.terminals) > MAX_TERMINALS:
+                del self.terminals[next(iter(self.terminals))]
 
     def _expire(self):
         now = self.clock()
+        self.terminals = {k:v for k,v in self.terminals.items() if v[1] > now}
         if self.session and now >= self.session.deadline:
+            self._remember_terminal("expired")
+            self.interrupted = self.interrupted or bool(self.batch or self.receiving)
             self.session = None
             self.batch = None
             self.connected = False
-            self.interrupted = True
             self.log.info('Sesión móvil caducada; recibidos pendientes: %d', len(self.pending))
         if self.batch and not self.receiving and now - self.batch_last >= BATCH_IDLE_SECONDS:
             self.batch = None
@@ -99,13 +112,27 @@ class SessionManager:
             self._expire()
             return dict(remaining=max(0, int(self.session.deadline - self.clock() + .999)) if self.session else 0,
                         connected=self.connected, receiving=self.receiving, batch=bool(self.batch),
+                        active=self.session is not None, processing=bool(self.leased or self.pc_busy),
                         count=len(self.pending), interrupted=self.interrupted,
                         can_review=bool(self.pending) and not (self.batch or self.receiving or self.leased or self.pc_busy))
+
+    def public_status(self, token):
+        """Only a valid bearer or a bounded terminal receipt can inspect its own state."""
+        with self.lock:
+            self._expire()
+            if self.session and hmac.compare_digest(self.session.token, token):
+                st = self.status()
+                return dict(state='active', remaining=st['remaining'], processing=st['processing'],
+                            can_send=not (self.batch or self.receiving or self.pending or self.leased or self.pc_busy))
+            record = self.terminals.get(hashlib.sha256(token.encode()).digest())
+            if record:
+                return dict(state=record[0], remaining=0, processing=False, can_send=False)
+            raise TransferError('Sesión no disponible. Escanea un QR nuevo.', 410)
 
     def begin(self, token, count, total):
         with self.lock:
             self.authorize(token)
-            if self.batch or self.receiving or self.leased or self.pc_busy:
+            if self.batch or self.receiving or self.pending or self.leased or self.pc_busy:
                 raise TransferError('El PC está recibiendo o revisando otro lote. Inténtalo después.', 409)
             if not 1 <= count <= MAX_FILES or count + len(self.pending) > MAX_FILES:
                 raise TransferError('Máximo 40 archivos pendientes por operación.')
@@ -130,6 +157,7 @@ class SessionManager:
             self._check_batch(token, batch)
             if self.receiving:
                 raise TransferError('Transferencia en curso.', 409)
+            self.interrupted = self.interrupted or self.attempts != self.batch_count or len(self.pending) != self.batch_count
             self.batch = None
             self.log.info('Lote móvil terminado; %d archivos pendientes de revisión', len(self.pending))
             return len(self.pending)
@@ -191,7 +219,7 @@ class SessionManager:
         # PDFium must not parse simultaneously in the HTTP and extraction workers.
         with self.lock:
             self._expire()
-            if self.batch or self.receiving or self.leased or self.pc_busy:
+            if self.batch or self.receiving or self.pending or self.leased or self.pc_busy:
                 return False
             self.pc_busy = True
             return True
@@ -214,14 +242,13 @@ class SessionManager:
             self.leased = []
 
     def cancel(self):
-        """Explicitly end session and discard unclaimed files, not a leased import."""
+        """End permissions immediately, preserving completed pending and leased files."""
         with self.lock:
+            self._expire()
+            self._remember_terminal('closed')
+            self.interrupted = self.interrupted or bool(self.batch or self.receiving)
             self.session = self.batch = None
             self.connected = False
-            self.interrupted = False
-            for path, _ in self.pending:
-                shutil.rmtree(path.parent)
-            self.pending = []
             self.log.info('Sesión móvil finalizada explícitamente')
 
     def close(self):
@@ -230,6 +257,10 @@ class SessionManager:
             self.closed = True
             self.cancel()
             self.release()
+            for path, _ in self.pending:
+                shutil.rmtree(path.parent)
+            self.pending = []
+            self.terminals.clear()
             if self.temp:
                 self.temp.cleanup()
                 self.temp = None
@@ -370,22 +401,30 @@ class _Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') != expected:
             raise TransferError('Dirección no válida.', 403)
         url = urlsplit(self.path)
-        match = re.fullmatch(r'/s/([A-Za-z0-9_-]{43})(?:/(begin|upload|finish|icon))?/?', url.path)
+        match = re.fullmatch(r'/s/([A-Za-z0-9_-]{43})(?:/(begin|upload|finish|icon|status))?/?', url.path)
         if not match:
             raise TransferError('Ruta no disponible.', 404)
         token, op = match.groups()
-        self.server.manager.authorize(token)
         return token, op, parse_qs(url.query, max_num_fields=6)
 
     def _dispatch(self, post):
         try:
             token, op, q = self._route()
             manager = self.server.manager
+            if not post and op == 'status':
+                self._response(200, manager.public_status(token))
+                return
             if not post and op is None:
-                from .mobile_web import PAGE
+                from .mobile_web import PAGE, terminal_page
+                state = manager.public_status(token)['state']
+                if state != 'active':
+                    self._response(410, terminal_page(state).encode('utf-8'), 'text/html; charset=utf-8')
+                    return
                 manager.connect(token)
                 self._response(200, PAGE.encode('utf-8'), 'text/html; charset=utf-8')
                 return
+            # Terminal receipts allow no transfer or resource permissions.
+            manager.authorize(token)
             if not post and op == 'icon':
                 self._response(200, resource_path('assets/AppIcon.png').read_bytes(), 'image/png')
                 return

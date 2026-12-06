@@ -23,7 +23,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 04A BUILD 01 MÓVIL")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 04A FIX01 MÓVIL")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))

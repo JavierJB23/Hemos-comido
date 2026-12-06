@@ -76,8 +76,21 @@ class RecipeDraft:
     allow_unitless: bool = False
 
 
-def _ingredient(line):
-    clean = re.sub(r'^\s*[•●▪*–—-]\s*','',line).strip()
+LIST_MARKER = re.compile(r'^\s*(?:[•●▪◦○‣∙·‧*]+\s*|[–—−-]+(?:\s+|(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]))|[»+¢]\s+(?=[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]))')
+# Deliberately narrow: a standalone misread bullet followed by a known food
+# word with initial capital, in a quantified OCR ingredient list.
+OCR_MARKER = re.compile(r'^\s*([eo])\s+(?=[A-ZÁÉÍÓÚÜÑ])')
+OCR_FOODS = frozenset('pechuga pechugas pollo pavo calabacín calabacines tomate tomates garbanzo garbanzos cebolla cebollas patata patatas aceite salmón merluza bacalao huevo huevos edamame espárragos endivias zanahoria zanahorias arroz pasta lentejas alubias pimiento pimientos ajo sal agua yogur queso'.split())
+
+
+def _ingredient(line, *, ocr_list=False, list_evidence=False):
+    clean = LIST_MARKER.sub('',line).strip()
+    marker = OCR_MARKER.match(clean)
+    if ocr_list and marker and PAIR.search(clean):
+        candidate = clean[marker.end():]
+        food = re.match(r'[^\W\d_]+', candidate, re.UNICODE)
+        if food and food.group().casefold() in OCR_FOODS and (marker.group(1) == 'e' or list_evidence):
+            clean = candidate
     matches = list(PAIR.finditer(clean))
     if not matches:
         if re.search(r'\bal gusto\b',clean,re.I):
@@ -145,7 +158,13 @@ def identify_recipe(text, source, meal_type=None):
                 continue
             if STOP.search(line) or PREPARATION_HEADING.match(line): break
             if not META.search(line): rows.append(line)
-        draft.ingredients = [_ingredient(x) for x in rows]
+        # Letter cleanup only for OCR-capable sources in an explicit ingredient section.
+        # For ambiguous 'o' require additional list-marker evidence; retain the raw line.
+        ocr_list = Path(source).suffix.lower() in {'.png','.jpg','.jpeg','.webp','.pdf'}
+        list_evidence = any(LIST_MARKER.match(x) for x in rows) or sum(bool(OCR_MARKER.match(x)) for x in rows) >= 2
+        draft.ingredients = [_ingredient(x, ocr_list=ocr_list, list_evidence=list_evidence) for x in rows]
+        if ocr_list and any(OCR_MARKER.match(x.name) for x in draft.ingredients):
+            draft.warnings.append('Posible marcador de lista ambiguo: revisa el nombre del ingrediente.')
     else:
         # Unstructured documents: avoid claiming that arbitrary prose is ingredients.
         draft.ingredients = [_ingredient(x) for x in lines if PAIR.search(x) and not META.search(x) and not STOP.search(x) and not PREPARATION_HEADING.match(x)]
