@@ -56,12 +56,12 @@ class MultiformatTests(unittest.TestCase):
     def test_explicit_equivalent_not_sum(self):
         d=identify_recipe('Ensalada\n450 kcal\nIngredientes\nTomate cherry: 10 unidades (125 g)\nYogur proteico: 1 unidad (150 g)\nTomate: 2 unidades (250 g)','a',MealType.CENA)
         self.assertEqual([(x.quantity,x.unit) for x in d.ingredients],[('125','g'),('150','g'),('2','unidad')])
-    def test_unknown_kcal_requires_review(self):
+    def test_unknown_kcal_is_optional(self):
         d=identify_recipe('Sopa\nIngredientes\nZanahoria: 30 g','a',MealType.CENA)
-        self.assertEqual(d.kcal,''); self.assertRaises(ValueError,reviewed_recipe,d)
-    def test_ambiguous_kcal_requires_review(self):
+        self.assertEqual(d.kcal,''); self.assertIsNone(reviewed_recipe(d).kcal)
+    def test_ambiguous_kcal_is_optional(self):
         d=identify_recipe('Sopa\n450 kcal\n900 kcal\nIngredientes\nZanahoria: 30 g','a',MealType.CENA)
-        self.assertEqual(d.kcal,''); self.assertRaises(ValueError,reviewed_recipe,d)
+        self.assertEqual(d.kcal,''); self.assertIsNone(reviewed_recipe(d).kcal)
     def test_manual_type_and_corrections(self):
         d=identify_recipe('Sopa\n450 kcal\nIngredientes\nZanahoria: 30 g','a')
         self.assertRaises(ValueError,reviewed_recipe,d); d.meal_type=MealType.CENA; d.name='Sopa de zanahoria'; d.ingredients[0].quantity='35'; d.ingredients.append(IngredientDraft('Patata','2','unidades'))

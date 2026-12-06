@@ -97,10 +97,10 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A BUILD 01 PC")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A FIX01 PC")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
-            self.assertEqual(len(window.tables), 2)  # regresión BLOCK 01
+            self.assertEqual(len(window.tables), 3)  # regresión BLOCK 01
             self.assertEqual(len(window.weekly_page.day_cards), 7)
             self.assertEqual(window.weekly_page.background_asset_path, "assets/FondoInterior.png")
             self.assertEqual(window.library_page.background_asset_path, "assets/FondoInterior.png")
@@ -328,6 +328,22 @@ class Block02UiTests(unittest.TestCase):
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
+
+    def test_o_dulces_tab_and_recipe_actions_selection(self):
+        from app.recipe_extraction import identify_recipe, reviewed_recipe, analyze_recipes
+        from unittest.mock import patch
+        tmp, window = self.build_window()
+        try:
+            page=window.library_page; self.assertEqual(page.tabs.count(),3); self.assertFalse(page.edit_button.isEnabled()); self.assertFalse(page.delete_button.isEnabled())
+            draft=identify_recipe('Galletas\nIngredientes\nHarina: 200 g\nPreparación\nMezclar.','prueba',MealType.DULCES)
+            window.service.apply(analyze_recipes(window.service,[reviewed_recipe(draft)])); page.refresh_library(); page.tabs.setCurrentIndex(2); page.tables[MealType.DULCES].selectRow(0); self.app.processEvents()
+            self.assertEqual(page.tabs.tabText(2),'DULCES (1)'); self.assertTrue(page.edit_button.isEnabled()); self.assertTrue(page.delete_button.isEnabled()); self.assertIn('Kcal no disponibles',page.detail_meta.text()); self.assertEqual(page.notes_preview.toPlainText(),'Mezclar.')
+            rid=page.selected_recipe_id()
+            from PySide6.QtWidgets import QMessageBox
+            with patch.object(QMessageBox,'exec',return_value=QMessageBox.StandardButton.No): page.delete_selected()
+            self.assertIsNotNone(window.repository.get_recipe(rid)); page.tabs.setCurrentIndex(0); self.assertFalse(page.edit_button.isEnabled()); self.assertFalse(page.delete_button.isEnabled())
+        finally:
+            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

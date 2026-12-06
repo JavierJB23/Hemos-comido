@@ -51,12 +51,12 @@ class PersistenceTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_a_schema_v3_exists_without_touching_recipe_counts(self):
+    def test_a_schema_v4_exists_without_touching_recipe_counts(self):
         with closing(sqlite3.connect(self.db)) as conn:
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
             recipes = conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertEqual(version, 3)
+        self.assertEqual(version, 4)
         self.assertEqual(recipes, 21)
         self.assertIn("active_weekly_plan", tables)
         self.assertIn("active_weekly_plan_slots", tables)
@@ -118,7 +118,7 @@ class PersistenceTests(unittest.TestCase):
 
     def test_h_migration_from_v1_preserves_block01_data(self):
         # Convertimos una copia de la DB actual en un estado equivalente a schema v1
-        # y comprobamos que RecipeRepository aplica v2 + v3 sin perder BLOCK 01.
+        # y comprobamos que RecipeRepository aplica v2 + v3 + v4 sin perder BLOCK 01.
         with closing(sqlite3.connect(self.db)) as conn:
             conn.execute("PRAGMA foreign_keys=OFF")
             conn.execute("DROP TABLE active_plan_pantry")
@@ -134,7 +134,7 @@ class PersistenceTests(unittest.TestCase):
             after_ing = conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0]
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
         self.assertEqual((before, before_ing), (after, after_ing))
-        self.assertEqual(version, 3)
+        self.assertEqual(version, 4)
 
     def test_i_sqlite_file_can_be_deleted_immediately_after_repository_operations(self):
         # Regresión Windows: todos los repositorios deben liberar sus handles SQLite
