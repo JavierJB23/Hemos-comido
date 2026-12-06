@@ -65,7 +65,8 @@ class SessionTests(unittest.TestCase):
     def test_explicit_cancel_invalidates(self):
         batch=self.batch(); path=self.receive(batch); self.manager.finish(self.token,batch)
         self.manager.cancel()
-        self.assertFalse(path.exists()); self.assertFalse(self.manager.status()['count'])
+        self.assertTrue(path.exists()); self.assertEqual(self.manager.status()['count'],1)
+        self.assertEqual(self.manager.take(),(path,)); self.manager.release(); self.assertFalse(path.exists())
         with self.assertRaises(TransferError): self.manager.authorize(self.token)
     def test_limits(self):
         for n,total in [(0,1),(MAX_FILES+1,1),(1,0),(1,MAX_TOTAL+1)]:
@@ -157,7 +158,7 @@ class HTTPTests(unittest.TestCase):
         return self.post('finish',{'batch':batch})['pending']
     def test_page_and_connection(self):
         status,body=self.request(); self.assertEqual(status,200)
-        self.assertIn(b'ENVIAR AL ORDENADOR',body); self.assertIn(b'multiple',body)
+        self.assertIn(b'ENVIAR ARCHIVOS',body); self.assertIn(b'multiple',body)
         self.assertTrue(self.svc.manager.status()['connected'])
         self.assertEqual(self.request('icon')[0],200)
     def test_qr_png_real_and_session_reuse(self):
@@ -251,3 +252,99 @@ class HTTPTests(unittest.TestCase):
             self.assertNotIn(self.url.split('/')[-2],out.getvalue())
         finally:
             logger.removeHandler(handler); logger.setLevel(old); handler.close()
+
+
+class SessionStatusTests(unittest.TestCase):
+    setUp = HTTPTests.setUp
+    request = HTTPTests.request
+    post = HTTPTests.post
+    send = HTTPTests.send
+
+    def state(self, url=None):
+        return json.loads(self.request('status',url=url)[1])
+
+    def test_status_uses_original_deadline_after_late_scan_and_reload(self):
+        self.clock.advance(180)
+        self.request()
+        self.assertEqual(self.state()['remaining'],720)
+        self.request(); self.clock.advance(15)
+        self.assertEqual(self.state()['remaining'],705)
+        self.assertEqual(self.svc.open(),self.url)
+
+    def test_closed_and_expired_distinct_and_no_permissions(self):
+        self.svc.manager.cancel()
+        self.assertEqual(self.state()['state'],'closed')
+        new=self.svc.open(); self.assertNotEqual(new,self.url)
+        self.clock.advance(900)
+        self.assertEqual(self.state(new)['state'],'expired')
+        self.assertEqual(self.state()['state'],'closed')
+        for url in (self.url,new):
+            for op,params in [('begin',{'count':1,'total':5}),('upload',{'name':'a.txt','batch':'a'}),('finish',{'batch':'a'})]:
+                with self.assertRaises(HTTPError) as ctx: self.request(op,params,b'',{'X-HC-Upload':'1'},url=url)
+                self.assertEqual(ctx.exception.code,410); ctx.exception.close()
+
+    def test_terminal_receipt_expires_and_unknown_tokens_rejected(self):
+        self.svc.manager.cancel(); self.clock.advance(1801)
+        for url in (self.url,self.url.rsplit('/',2)[0]+'/'+'A'*43+'/'):
+            with self.assertRaises(HTTPError) as ctx: self.state(url)
+            self.assertEqual(ctx.exception.code,410); ctx.exception.close()
+
+    def test_status_blocks_new_batch_until_review_released(self):
+        self.send([('a.txt',TEXT)])
+        self.assertFalse(self.state()['can_send'])
+        paths=self.svc.manager.take(); self.assertTrue(self.state()['processing'])
+        self.assertFalse(self.state()['can_send'])
+        with self.assertRaises(HTTPError) as ctx: self.post('begin',{'count':1,'total':len(TEXT)})
+        self.assertEqual(ctx.exception.code,409); ctx.exception.close()
+        self.svc.manager.release(); self.assertFalse(paths[0].exists())
+        self.assertTrue(self.state()['can_send']); self.assertEqual(self.send([('b.txt',TEXT)]),1)
+
+    def test_disconnect_pending_and_leased_preserves_complete(self):
+        self.send([('a.txt',TEXT)]); self.svc.manager.cancel()
+        paths=self.svc.manager.take(); self.assertEqual(len(paths),1); self.assertTrue(paths[0].exists())
+        self.assertEqual(self.state()['state'],'closed')
+        self.svc.manager.release(); self.assertFalse(paths[0].exists())
+
+    def test_finish_early_marks_incomplete_and_preserves_valid(self):
+        b=self.post('begin',{'count':2,'total':2*len(TEXT)})['batch']
+        self.post('upload',{'batch':b,'name':'a.txt'},TEXT)
+        self.assertFalse(self.svc.manager.status()['can_review'])
+        self.post('finish',{'batch':b})
+        self.assertTrue(self.svc.manager.status()['interrupted'])
+        self.assertEqual(len(self.svc.manager.take()),1)
+
+    def test_page_single_picker_and_terminal_polling(self):
+        _,page=self.request(); text=page.decode()
+        self.assertEqual(text.count('type="file"'),1)
+        for expected in ('ELEGIR ARCHIVOS','ENVIAR ARCHIVOS','HEMOS CERRADO SESIÓN','HEMOS AGOTADO EL TIEMPO','visibilitychange',"base+'status'"):
+            self.assertIn(expected,text)
+        self.assertNotIn('capture="environment"',text)
+
+    def test_terminal_reload_is_read_only_receipt(self):
+        self.svc.manager.cancel()
+        with self.assertRaises(HTTPError) as ctx: self.request()
+        with ctx.exception as response:
+            self.assertEqual(response.code,410); body=response.read().decode()
+            self.assertIn('HEMOS CERRADO SESIÓN',body); self.assertNotIn('type="file"',body)
+        new=self.svc.open(); self.clock.advance(900)
+        with self.assertRaises(HTTPError) as ctx: self.request(url=new)
+        with ctx.exception as response:
+            self.assertIn('HEMOS AGOTADO EL TIEMPO',response.read().decode())
+
+    def test_disconnect_incomplete_batch_preserves_previously_received(self):
+        b=self.post('begin',{'count':2,'total':2*len(TEXT)})['batch']
+        self.post('upload',{'batch':b,'name':'a.txt'},TEXT)
+        self.svc.manager.cancel()
+        self.assertTrue(self.svc.manager.status()['interrupted'])
+        paths=self.svc.manager.take(); self.assertEqual(len(paths),1); self.assertEqual(paths[0].read_bytes(),TEXT)
+        self.svc.manager.release(); self.assertFalse(paths[0].exists())
+
+    def test_ocr_marker_same_result_pc_and_mobile(self):
+        p=DATA/'vinetas_ocr.png'; self.send([(p.name,p.read_bytes())]); paths=self.svc.manager.take()
+        with tempfile.TemporaryDirectory() as tmp:
+            log=logging.getLogger('marker-parity'); repo=RecipeRepository(Path(tmp)/'db.sqlite3',log); service=ImportService(repo,log)
+            pc,_,errors=extract_batch([p],service,MealType.COMIDA); self.assertFalse(errors)
+            mobile,_,errors=extract_batch(paths,service,MealType.COMIDA); self.assertFalse(errors)
+            self.assertEqual(reviewed_recipe(pc[0]),reviewed_recipe(mobile[0]))
+            self.assertEqual(sum(len(repo.list_recipes(k)) for k in MealType),0)
+        self.svc.manager.release()
