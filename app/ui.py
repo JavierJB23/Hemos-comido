@@ -505,30 +505,53 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.ingredient_table.setRowCount(0)
 
     def choose_excel(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Seleccionar Excel de recetas", "", "Excel (*.xlsx)")
-        if not path:
+        from .import_review_ui import SourceChoiceDialog, MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
+        from .recipe_extraction import analyze_recipes
+        from pathlib import Path
+        choice = SourceChoiceDialog(self)
+        if choice.exec() != QDialog.DialogCode.Accepted:
             return
+        paths, _ = QFileDialog.getOpenFileNames(self, "Seleccionar recetas", "",
+            "Archivos admitidos (*.xlsx *.jpg *.jpeg *.png *.webp *.pdf *.docx *.txt)")
+        if not paths:
+            return
+        if len(paths) > 40:
+            QMessageBox.warning(self, "HEMOS PENSADO", "Selecciona como máximo 40 archivos por operación.")
+            return
+        default_type = None
+        if any(Path(p).suffix.lower() != '.xlsx' for p in paths):
+            meal = MealChoiceDialog(self)
+            if meal.exec() != QDialog.DialogCode.Accepted:
+                return
+            default_type = meal.meal_type
         try:
-            analysis = self.service.analyze(path)
+            extraction = ExtractionDialog(paths, self.service, default_type, self)
+            if extraction.exec() != QDialog.DialogCode.Accepted:
+                if extraction.error:
+                    QMessageBox.warning(self, "HEMOS PENSADO", extraction.error)
+                return
+            drafts, excel_recipes, errors = extraction.outcome
+            self.logger.info("Carga múltiple: %d archivos, %d borradores, %d recetas Excel, %d errores", len(paths), len(drafts), len(excel_recipes), len(errors))
+            if errors:
+                self.logger.warning("Errores de lectura: %s", " | ".join(errors))
+                QMessageBox.warning(self, "Archivos con incidencias", "\n".join(errors) + "\n\nLos resultados correctos se conservan para revisar.")
+            approved = []
+            if drafts:
+                review = RecipeReviewDialog(drafts, self)
+                if review.exec() != QDialog.DialogCode.Accepted:
+                    return
+                approved = review.approved_recipes
+            if not excel_recipes and not approved:
+                QMessageBox.information(self, "HEMOS PENSADO", "No hay recetas aprobadas para importar.")
+                return
+            analysis = analyze_recipes(self.service, excel_recipes + approved)
             preview = ImportPreviewDialog(analysis, self)
-            accepted = preview.exec() == QDialog.DialogCode.Accepted
-            if analysis.has_errors:
-                self.logger.info("Importación no aplicada por errores")
+            if preview.exec() != QDialog.DialogCode.Accepted or analysis.has_errors:
+                self.logger.info("Importación no aplicada: cancelada o con conflictos")
                 return
-            if not accepted:
-                self.logger.info("Importación cancelada por el usuario")
-                return
-            self.logger.info("Importación confirmada por el usuario")
             self.service.apply(analysis)
             self.refresh_library()
-            QMessageBox.information(
-                self,
-                "HEMOS PENSADO",
-                f"Importación completada.\n\n"
-                f"Nuevas: {len(analysis.new_recipes)}\n"
-                f"Sin cambios: {len(analysis.unchanged_recipes)}\n"
-                f"Actualizadas: {len(analysis.updated_recipes)}",
-            )
+            QMessageBox.information(self, "HEMOS PENSADO", f"Importación completada.\n\nNuevas: {len(analysis.new_recipes)}\nSin cambios: {len(analysis.unchanged_recipes)}\nActualizadas: {len(analysis.updated_recipes)}\nDescartadas o sin aprobar: {len(drafts)-len(approved)}\nErrores de lectura: {len(errors)}")
         except Exception as exc:
             self.logger.exception("Error durante HEMOS PENSADO: %s", exc)
             QMessageBox.critical(self, "HEMOS PENSADO", f"No se pudo completar la importación.\n\n{exc}")
@@ -1597,7 +1620,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 03 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A BUILD 01 PC")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)

@@ -1,0 +1,184 @@
+"""Qt front end for PC import. Extraction and validation remain in services."""
+from __future__ import annotations
+
+from PySide6.QtCore import QThread, Signal, Qt
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView, QPlainTextEdit,
+    QMessageBox, QProgressBar, QSplitter, QAbstractItemView)
+from .models import MealType
+from .recipe_extraction import IngredientDraft, extract_batch, reviewed_recipe
+
+STYLE = '''QDialog {background:#f7f1e7;color:#3f4635;}
+QLabel {color:#3f4635;}
+QPushButton {background:#fffaf2;color:#4d563c;border:1px solid #ded2c2;border-radius:12px;padding:9px 16px;font-weight:650;}
+QPushButton:hover {background:#ede5d7;}
+QPushButton:disabled {color:#a7a399;background:#eeeae2;}
+QPushButton#primary {background:#4d563c;color:white;}
+QPushButton#primary:hover {background:#657054;}
+QLineEdit,QComboBox,QPlainTextEdit,QTableWidget {background:#fffdf8;color:#3f4635;border:1px solid #ded2c2;border-radius:8px;padding:5px;selection-background-color:#e4d7c5;selection-color:#3f4635;}
+QHeaderView::section {background:#eae2d4;color:#4d563c;border:0;padding:7px;}
+'''
+
+
+def button(text, primary=False):
+    b = QPushButton(text)
+    if primary: b.setObjectName('primary')
+    return b
+
+
+class SourceChoiceDialog(QDialog):
+    def __init__(self,parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('HEMOS PENSADO')
+        self.setStyleSheet(STYLE)
+        self.setMinimumWidth(420)
+        self.source = None
+        layout=QVBoxLayout(self); layout.setContentsMargins(26,24,26,24); layout.setSpacing(14)
+        title=QLabel('¿Desde dónde cargamos las recetas?'); title.setStyleSheet('font-size:20px;font-weight:700;')
+        layout.addWidget(title)
+        self.pc_button=button('CARGAR DESDE PC',True)
+        self.mobile_button=button('CARGAR DESDE MÓVIL')
+        self.mobile_button.setEnabled(False)
+        note=QLabel('La carga desde móvil se incorporará en el siguiente checkpoint de 04A.')
+        note.setWordWrap(True)
+        cancel=button('CANCELAR')
+        for b in (self.pc_button,self.mobile_button): b.setMinimumHeight(52); layout.addWidget(b)
+        layout.addWidget(note); layout.addWidget(cancel)
+        self.pc_button.clicked.connect(self.choose_pc); cancel.clicked.connect(self.reject)
+    def choose_pc(self):
+        self.source='pc'; self.accept()
+
+
+class MealChoiceDialog(QDialog):
+    def __init__(self,parent=None):
+        super().__init__(parent); self.setStyleSheet(STYLE); self.setWindowTitle('Tipo de receta')
+        self.meal_type=None
+        layout=QVBoxLayout(self); layout.setContentsMargins(24,22,24,22); layout.setSpacing(12)
+        label=QLabel('¿A qué grupo pertenecen los documentos e imágenes?\nPodrás corregir cada receta en la revisión. Los Excel conservan su propio grupo.')
+        label.setWordWrap(True); layout.addWidget(label)
+        row=QHBoxLayout()
+        for kind in MealType:
+            b=button(kind.value,True); b.clicked.connect(lambda checked=False,k=kind:self.choose(k)); row.addWidget(b)
+        layout.addLayout(row)
+        cancel=button('CANCELAR'); cancel.clicked.connect(self.reject); layout.addWidget(cancel)
+    def choose(self,kind): self.meal_type=kind; self.accept()
+
+
+class ExtractionWorker(QThread):
+    progress=Signal(int,int,str)
+    result=Signal(object)
+    failed=Signal(str)
+    def __init__(self,paths,service,default,parent=None):
+        super().__init__(parent); self.paths=paths; self.service=service; self.default=default
+    def run(self):
+        try:
+            self.result.emit(extract_batch(self.paths,self.service,self.default,
+                self.progress.emit,self.isInterruptionRequested))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class ExtractionDialog(QDialog):
+    def __init__(self,paths,service,default,parent=None):
+        super().__init__(parent); self.setStyleSheet(STYLE); self.setWindowTitle('Leyendo recetas')
+        self.setMinimumWidth(440); self.outcome=None; self.error=None; self.cancelled=False
+        layout=QVBoxLayout(self); layout.setContentsMargins(24,24,24,24)
+        self.label=QLabel('Preparando lectura…'); self.label.setWordWrap(True); layout.addWidget(self.label)
+        self.bar=QProgressBar(); self.bar.setRange(0,len(paths)); layout.addWidget(self.bar)
+        self.cancel_button=button('CANCELAR'); layout.addWidget(self.cancel_button)
+        self.worker=ExtractionWorker(paths,service,default,self)
+        self.worker.progress.connect(self.update_progress); self.worker.result.connect(self.set_result)
+        self.worker.failed.connect(self.set_error); self.worker.finished.connect(self.done_worker)
+        self.cancel_button.clicked.connect(self.cancel); self.worker.start()
+    def update_progress(self,i,n,p):
+        if not self.cancelled:
+            self.label.setText(f'Procesando archivo {i} de {n}…\n{p}'); self.bar.setValue(i-1)
+    def set_result(self,result): self.outcome=result
+    def set_error(self,error): self.error=error
+    def done_worker(self):
+        self.worker.wait(); self.bar.setValue(self.bar.maximum())
+        if self.cancelled or self.error: super().reject()
+        else: self.accept()
+    def cancel(self):
+        self.cancelled=True; self.worker.requestInterruption(); self.cancel_button.setEnabled(False)
+        self.label.setText('Cancelando al terminar la lectura en curso…')
+    def reject(self):
+        if self.worker.isRunning(): self.cancel()
+        else: super().reject()
+    def closeEvent(self,event):
+        if self.worker.isRunning(): self.cancel(); event.ignore()
+        else: super().closeEvent(event)
+
+
+class RecipeReviewDialog(QDialog):
+    def __init__(self,drafts,parent=None):
+        super().__init__(parent); self.setStyleSheet(STYLE); self.setWindowTitle('Revisión de recetas')
+        self.resize(1000,690); self.setMinimumSize(780,530)
+        self.drafts=drafts; self.index=0; self.states=['Pendiente']*len(drafts); self.approved_recipes=[]
+        layout=QVBoxLayout(self); layout.setContentsMargins(20,18,20,18); layout.setSpacing(9)
+        self.heading=QLabel(); self.heading.setStyleSheet('font-size:19px;font-weight:700;'); layout.addWidget(self.heading)
+        self.warning=QLabel(); self.warning.setWordWrap(True); self.warning.setStyleSheet('color:#98633d;'); layout.addWidget(self.warning)
+        nav=QHBoxLayout(); self.previous=button('← Anterior'); self.next=button('Siguiente →'); self.state=QLabel()
+        nav.addWidget(self.previous); nav.addWidget(self.state,1); nav.addWidget(self.next); layout.addLayout(nav)
+        form=QHBoxLayout(); self.name=QLineEdit(); self.name.setPlaceholderText('Nombre de receta'); self.name.setAccessibleName('Nombre de receta')
+        self.kind=QComboBox(); self.kind.addItems(['Elegir tipo','COMIDA','CENA']); self.kind.setAccessibleName('Tipo de receta')
+        self.kcal=QLineEdit(); self.kcal.setPlaceholderText('Kcal'); self.kcal.setAccessibleName('Kcal'); self.kcal.setMaximumWidth(110)
+        form.addWidget(QLabel('Receta')); form.addWidget(self.name,1); form.addWidget(self.kind); form.addWidget(QLabel('Kcal')); form.addWidget(self.kcal); layout.addLayout(form)
+        split=QSplitter(Qt.Orientation.Horizontal)
+        self.table=QTableWidget(0,4); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad','Texto de origen'])
+        self.table.verticalHeader().hide(); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        for col in (1,2): self.table.horizontalHeader().setSectionResizeMode(col,QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.ResizeMode.Stretch)
+        split.addWidget(self.table)
+        self.raw=QPlainTextEdit(); self.raw.setReadOnly(True); self.raw.setPlaceholderText('Texto extraído del archivo'); split.addWidget(self.raw); split.setSizes([650,320]); layout.addWidget(split,1)
+        rows=QHBoxLayout(); add=button('+ Ingrediente'); delete=button('Eliminar fila'); rows.addWidget(add); rows.addWidget(delete); rows.addStretch(); layout.addLayout(rows)
+        actions=QHBoxLayout(); self.discard=button('Descartar receta'); self.approve=button('Aprobar receta',True); finish=button('Continuar con aprobadas',True); cancel=button('CANCELAR')
+        for b in (self.discard,self.approve,finish,cancel): actions.addWidget(b)
+        layout.addLayout(actions)
+        self.previous.clicked.connect(lambda:self.navigate(-1)); self.next.clicked.connect(lambda:self.navigate(1)); add.clicked.connect(lambda:self.add_row(IngredientDraft())); delete.clicked.connect(self.remove_rows)
+        self.approve.clicked.connect(self.approve_current); self.discard.clicked.connect(self.discard_current); finish.clicked.connect(self.finish); cancel.clicked.connect(self.reject)
+        self.name.textEdited.connect(self.mark_pending); self.kcal.textEdited.connect(self.mark_pending); self.kind.currentIndexChanged.connect(self.mark_pending); self.table.itemChanged.connect(self.mark_pending)
+        self._loading=False; self.load_current()
+    def mark_pending(self,*args):
+        if not getattr(self,'_loading',True):
+            self.states[self.index]='Pendiente'; self.update_state()
+    def add_row(self,row):
+        r=self.table.rowCount(); self.table.insertRow(r)
+        for c,v in enumerate((row.name,row.quantity,row.unit,row.raw)):
+            item=QTableWidgetItem(v)
+            if c==3: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.table.setItem(r,c,item)
+        self.mark_pending()
+    def remove_rows(self):
+        for r in sorted({i.row() for i in self.table.selectedIndexes()},reverse=True): self.table.removeRow(r)
+        self.mark_pending()
+    def capture(self):
+        d=self.drafts[self.index]; d.name=self.name.text(); d.kcal=self.kcal.text(); d.meal_type=MealType(self.kind.currentText()) if self.kind.currentIndex() else None
+        d.ingredients=[IngredientDraft(*[(self.table.item(r,c).text() if self.table.item(r,c) else '') for c in range(4)]) for r in range(self.table.rowCount())]
+    def load_current(self):
+        self._loading=True; d=self.drafts[self.index]
+        self.heading.setText(f'Receta {self.index+1} de {len(self.drafts)} · {d.source}')
+        self.warning.setText(' · '.join(d.warnings) or 'Comprueba los datos con el documento antes de aprobar.')
+        self.name.setText(d.name); self.kcal.setText(d.kcal); self.kind.setCurrentIndex(0 if d.meal_type is None else 1 if d.meal_type==MealType.COMIDA else 2)
+        self.raw.setPlainText(d.source_text); self.table.setRowCount(0)
+        for row in d.ingredients: self.add_row(row)
+        self._loading=False; self.previous.setEnabled(self.index>0); self.next.setEnabled(self.index+1<len(self.drafts)); self.update_state()
+    def update_state(self):
+        self.state.setText(f'{self.states[self.index]} · Aprobadas: {self.states.count("Aprobada")} / {len(self.drafts)}')
+    def navigate(self,delta):
+        self.capture(); self.index+=delta; self.load_current()
+    def approve_current(self):
+        self.capture()
+        try: reviewed_recipe(self.drafts[self.index])
+        except Exception as exc: QMessageBox.warning(self,'Revisar receta',str(exc)); return
+        self.states[self.index]='Aprobada'; self.update_state()
+    def discard_current(self):
+        self.capture(); self.states[self.index]='Descartada'; self.update_state()
+    def finish(self):
+        self.capture()
+        pending=self.states.count('Pendiente')
+        if pending and QMessageBox.question(self,'Recetas pendientes',f'Hay {pending} recetas sin aprobar. No se importarán. ¿Continuar?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes: return
+        try: self.approved_recipes=[reviewed_recipe(d) for d,s in zip(self.drafts,self.states) if s=='Aprobada']
+        except Exception as exc: QMessageBox.warning(self,'Revisar receta',str(exc)); return
+        self.accept()
