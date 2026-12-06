@@ -64,7 +64,31 @@ jobs:
           if (-not (Test-Path (Join-Path $fontDir "OFL-NunitoSans.txt"))) { throw "Falta OFL-NunitoSans.txt" }
           Write-Host "Nunito Sans preparada: $((Get-Item $fontFile).Length) bytes"
 
-      - name: Ejecutar pruebas automáticas de BLOCK 01
+      - name: Preparar OCR local portable (Tesseract 5.5.0)
+        shell: pwsh
+        run: |
+          choco install tesseract --version=5.5.0.20241111 --allow-downgrade --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo instalar Tesseract en el runner" }
+          $src = Join-Path $env:ProgramFiles "Tesseract-OCR"
+          $dst = Join-Path $PWD "ocr"
+          if (-not (Test-Path (Join-Path $src "tesseract.exe"))) { throw "Falta tesseract.exe" }
+          New-Item -ItemType Directory -Force -Path (Join-Path $dst "tessdata") | Out-Null
+          Copy-Item (Join-Path $src "tesseract.exe") $dst
+          Get-ChildItem $src -File -Filter "*.dll" | Copy-Item -Destination $dst
+          Get-ChildItem $src -File | Where-Object { $_.Extension -in '.txt','.md','.html' -or $_.Name -match 'LICENSE|COPYING|NOTICE' } | Copy-Item -Destination $dst
+          $tag = "4.1.0"
+          foreach ($lang in @("spa", "eng")) {
+            Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$tag/$lang.traineddata" -OutFile (Join-Path $dst "tessdata/$lang.traineddata")
+          }
+          Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$tag/LICENSE" -OutFile (Join-Path $dst "tessdata/LICENSE.txt")
+          Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.5.0/LICENSE" -OutFile (Join-Path $dst "LICENSE-Tesseract.txt")
+          & (Join-Path $dst "tesseract.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "OCR portable no ejecutable" }
+          $langs = & (Join-Path $dst "tesseract.exe") --tessdata-dir (Join-Path $dst "tessdata") --list-langs
+          if ($LASTEXITCODE -ne 0 -or $langs -notcontains 'spa' -or $langs -notcontains 'eng') { throw "Faltan modelos OCR" }
+          $langs
+
+      - name: Ejecutar pruebas automáticas de BLOCK 01–04A
         shell: pwsh
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
@@ -84,6 +108,10 @@ jobs:
           $zip = Join-Path "release" "${{ inputs.build_name }}.zip"
           if (-not (Test-Path $exe)) { throw "Falta Hemos Comido.exe" }
           if (-not (Test-Path $zip)) { throw "Falta el ZIP final" }
+          $ocr = Join-Path $dir "_internal/ocr/tesseract.exe"
+          if (-not (Test-Path $ocr)) { throw "Falta OCR en la distribución" }
+          & $ocr --tessdata-dir (Join-Path (Split-Path $ocr) "tessdata") --list-langs
+          if ($LASTEXITCODE -ne 0) { throw "OCR empaquetado no ejecutable" }
           Write-Host "Ejecutable OK: $exe"
           Write-Host "ZIP OK: $zip"
           Get-Item $exe, $zip | Format-Table Name, Length
