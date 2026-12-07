@@ -4,6 +4,10 @@ import logging
 from datetime import date, timedelta
 from decimal import Decimal
 
+from .rich_text_editor import RichTextEditor
+from .notes_controller import RecipeNotesController
+from .recipe_notes import RecipeNotesService
+
 from PySide6.QtCore import (
     QEasingCurve,
     QDate,
@@ -518,12 +522,12 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.notes_heading=QLabel("PREPARACIÓN Y ANOTACIONES")
         self.notes_heading.setStyleSheet(f"font-weight:700;color:{OLIVE};background:transparent;")
         detail_layout.addWidget(self.notes_heading)
-        self.notes_preview=QPlainTextEdit(); self.notes_preview.setReadOnly(True)
-        self.notes_preview.setPlaceholderText("Sin anotaciones. Puedes añadirlas mediante HEMOS EDITADO.")
-        self.notes_preview.setStyleSheet(f"QPlainTextEdit {{background:#fffaf2;color:{TEXT};border:1px solid {BORDER};border-radius:10px;padding:8px;}}")
+        self.notes_preview=RichTextEditor(expand=True,status=True)
         self.notes_preview.setMinimumHeight(0)
         self.notes_preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.notes_preview.expand_requested.connect(self.show_steps)
         detail_layout.addWidget(self.notes_preview,1)
+        self.notes_controller=RecipeNotesController(RecipeNotesService(repository), self.notes_preview, logger, self)
         self.steps_button=QPushButton("HEMOS VISTO EL PASO A PASO")
         self.steps_button.setStyleSheet(SOFT_BUTTON_STYLE)
         self.steps_button.clicked.connect(self.show_steps)
@@ -553,6 +557,8 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.refresh_library()
 
     def refresh_library(self):
+        if not self.flush_notes(): return
+        self.notes_controller.select(None)
         for idx, meal_type in enumerate(MealType):
             rows = self.repository.list_recipes(meal_type)
             self.tables[meal_type].populate(rows)
@@ -560,7 +566,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.detail_title.setText("Selecciona una receta para ver sus ingredientes")
         self.detail_meta.setText("")
         self.ingredient_table.setRowCount(0)
-        self.notes_preview.clear()
+        self.notes_controller.select(None)
         self.edit_button.setEnabled(False); self.delete_button.setEnabled(False)
         self._detail_selected = False
         self._schedule_detail_layout()
@@ -592,7 +598,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         if table.horizontalScrollBar().isVisible():
             wanted += table.horizontalScrollBar().sizeHint().height()
         available = max(0, self.right_panel.contentsRect().height() - margins.top() - margins.bottom() - overhead)
-        notes_min = self.notes_preview.fontMetrics().lineSpacing() * 5 + 28
+        notes_min = self.notes_preview.min_notes_height()
         integrated = not self._detail_selected or wanted + self.notes_heading.sizeHint().height() + notes_min + 5 * spacing <= available
         if integrated:
             limit = available - self.notes_heading.sizeHint().height() - notes_min - 5 * spacing
@@ -606,44 +612,64 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.notes_preview.setVisible(integrated)
         self.steps_button.setVisible(self._detail_selected and not integrated)
 
+    def flush_notes(self, warn=True):
+        if not hasattr(self, 'notes_controller') or self.notes_controller.flush():
+            return True
+        if warn:
+            QMessageBox.warning(self, "Preparación y anotaciones", "No se pudieron guardar los cambios. El texto sigue disponible. Reintenta el guardado antes de continuar.")
+        return False
+
     def build_steps_dialog(self):
         rid = self.selected_recipe_id()
         data = self.repository.get_recipe(rid) if rid is not None else None
         if data is None:
             return None
         recipe, _ = data
-        dialog = QDialog(self)
+        # All close paths (button, Escape, title bar) must flush the current note.
+        class StepsDialog(QDialog):
+            before_done = None
+            def done(self, result):
+                if self.before_done is None or self.before_done():
+                    super().done(result)
+        dialog = StepsDialog(self)
         dialog.setWindowTitle("HEMOS VISTO EL PASO A PASO")
         dialog.setWindowIcon(application_icon())
         dialog.setStyleSheet(f"QDialog {{background:{CREAM};color:{TEXT};}}")
-        dialog.resize(780, 600)
+        dialog.resize(850, 680)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(24, 22, 24, 22)
         title = QLabel(recipe['name']); title.setTextFormat(Qt.TextFormat.PlainText); title.setWordWrap(True)
         title.setStyleSheet(f"font-size:22px;font-weight:780;color:{OLIVE};")
         layout.addWidget(title)
+        meta = QLabel(self.detail_meta.text()); meta.setStyleSheet(f"color:{MUTED};font-size:12px;"); layout.addWidget(meta)
         heading = QLabel("PREPARACIÓN Y ANOTACIONES")
         heading.setStyleSheet(f"font-weight:700;color:{OLIVE};")
         layout.addWidget(heading)
-        content = QPlainTextEdit(dialog); content.setObjectName("StepsContent"); content.setReadOnly(True)
-        content.setStyleSheet(self.notes_preview.styleSheet())
-        content.setPlainText(self.repository.preparation_for(rid) or '')
-        content.setPlaceholderText("Sin anotaciones. Puedes añadirlas mediante HEMOS EDITADO.")
+        content = RichTextEditor(dialog,status=True); content.edit.setObjectName("StepsContent")
+        content.load_note(self.notes_controller.store.load(rid))
+        dialog.notes_editor = content; dialog.recipe_id = rid
         layout.addWidget(content, 1)
         close = QPushButton("CERRAR"); close.setStyleSheet(SOFT_BUTTON_STYLE); close.clicked.connect(dialog.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignHCenter)
         screen = self.screen()
         if screen:
             available = screen.availableGeometry()
-            dialog.resize(min(780, max(320, available.width()-40)), min(600, max(300, available.height()-60)))
+            dialog.resize(min(850, max(320, available.width()-40)), min(680, max(300, available.height()-60)))
         return dialog
 
     def show_steps(self):
+        # Even if the disk is unavailable, the pending text can be opened and rescued.
+        self.flush_notes(warn=False)
         dialog = self.build_steps_dialog()
         if dialog is not None:
+            controller=self.notes_controller; rid=dialog.recipe_id
+            controller.bind(dialog.notes_editor,rid)
+            dialog.before_done=self.flush_notes
             try:
                 dialog.exec()
             finally:
+                # A single controller/timer owns the document at any point in time.
+                controller.flush(); controller.bind(self.notes_preview,rid)
                 dialog.deleteLater()
 
     def close_mobile(self):
@@ -697,6 +723,7 @@ class RecipeLibraryPage(BackgroundImagePage):
                     indicator.deleteLater()
 
     def choose_excel(self):
+        if not self.flush_notes(): return
         from .import_review_ui import SourceChoiceDialog
         choice = SourceChoiceDialog(self)
         accepted = self._import_exec(choice) == QDialog.DialogCode.Accepted
@@ -731,6 +758,7 @@ class RecipeLibraryPage(BackgroundImagePage):
                 manager.resume_pc()
 
     def process_import_files(self, paths):
+        if not self.flush_notes(): return
         # Shared PC/mobile import, no persistence before existing final confirmation.
         from .import_review_ui import MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
         from .recipe_extraction import analyze_recipes
@@ -772,7 +800,7 @@ class RecipeLibraryPage(BackgroundImagePage):
                 if prior is not None and recipe.preparation == "":
                     # No extracted instructions are not an instruction to erase existing notes.
                     approved[i] = replace(recipe, preparation=None)
-                elif prior is not None and recipe.preparation is not None and prior != recipe.preparation:
+                elif prior is not None and recipe.preparation is not None and (prior.content, prior.format) != (recipe.preparation, recipe.preparation_format):
                     answer = QMessageBox.question(self, "Preparación y anotaciones", f"«{recipe.name}» ya tiene anotaciones. ¿Sustituirlas por el nuevo texto?\nElige No para conservar el texto existente.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
                     approved[i] = replace(recipe, replace_preparation=(answer == QMessageBox.StandardButton.Yes))
             analysis = analyze_recipes(self.service, excel_recipes + approved)
@@ -798,16 +826,16 @@ class RecipeLibraryPage(BackgroundImagePage):
         data = self.repository.get_recipe(rid) if rid is not None else None
         self.edit_button.setEnabled(data is not None); self.delete_button.setEnabled(data is not None)
         self._detail_selected = data is not None
+        self.notes_controller.select(rid if data is not None else None)
         if data is None:
             self.detail_title.setText("Selecciona una receta para ver sus ingredientes")
-            self.detail_meta.clear(); self.ingredient_table.setRowCount(0); self.notes_preview.clear()
+            self.detail_meta.clear(); self.ingredient_table.setRowCount(0)
             self._schedule_detail_layout()
             return
         recipe, ingredients = data
         self.detail_title.setText(recipe["name"])
         kcal = "Kcal no disponibles" if recipe['kcal'] is None else f"{_display_number(recipe['kcal'])} kcal"
         self.detail_meta.setText(f"{recipe['meal_type']} · {kcal}")
-        self.notes_preview.setPlainText(self.repository.preparation_for(rid) or '')
         self.ingredient_table.setRowCount(len(ingredients))
         for r, ing in enumerate(ingredients):
             self.ingredient_table.setItem(r, 0, QTableWidgetItem(ing["name"]))
@@ -817,6 +845,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         self._schedule_detail_layout()
 
     def edit_selected(self):
+        if not self.flush_notes(): return
         from .import_review_ui import RecipeReviewDialog
         rid = self.selected_recipe_id()
         if rid is None: return
@@ -839,6 +868,7 @@ class RecipeLibraryPage(BackgroundImagePage):
             QMessageBox.warning(self,"HEMOS EDITADO",str(exc))
 
     def delete_selected(self):
+        if not self.flush_notes(): return
         rid=self.selected_recipe_id()
         if rid is None: return
         try:
@@ -850,7 +880,7 @@ class RecipeLibraryPage(BackgroundImagePage):
             dialog.button(QMessageBox.StandardButton.Yes).setText("Sí"); dialog.button(QMessageBox.StandardButton.No).setText("No")
             dialog.setDefaultButton(QMessageBox.StandardButton.No)
             if dialog.exec()!=QMessageBox.StandardButton.Yes: return
-            self.library_service.delete(rid); self.refresh_library()
+            self.library_service.delete(rid); self.notes_controller.store.discard(rid); self.notes_controller.select(None); self.refresh_library()
         except Exception as exc:
             self.logger.exception("Eliminación de receta fallida")
             QMessageBox.warning(self,"HEMOS ELIMINADO",str(exc))
@@ -1897,7 +1927,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX02 MÓVIL")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04B BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -1939,6 +1969,7 @@ class MainWindow(QMainWindow):
         self._fade_animation: QPropertyAnimation | None = None
 
     def show_home(self):
+        if not self.library_page.flush_notes(): return
         self.stack.setCurrentWidget(self.home_page)
 
     def show_weekly(self):
@@ -1946,6 +1977,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.weekly_page)
 
     def show_library(self):
+        if not self.library_page.flush_notes(): return
         self.library_page.refresh_library()
         self.stack.setCurrentWidget(self.library_page)
 
@@ -1969,6 +2001,8 @@ class MainWindow(QMainWindow):
             # The modal import owns a lease. Its cancel/close path stops OCR first.
             event.ignore()
             return
+        if not self.library_page.flush_notes():
+            event.ignore(); return
         self.library_page.close_mobile()
         super().closeEvent(event)
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
+from .recipe_notes import RecipeNote, safe_html
 
 SCHEMA_VERSION = 4
 
@@ -271,14 +272,28 @@ class RecipeRepository:
     def _save_preparation(conn, rid, recipe, now):
         if recipe.preparation is None:
             return
-        sql = "INSERT INTO recipe_notes(recipe_id,content,content_format,updated_at) VALUES (?,?,'plain',?)"
-        sql += (" ON CONFLICT(recipe_id) DO UPDATE SET content=excluded.content,content_format='plain',updated_at=excluded.updated_at" if recipe.replace_preparation else " ON CONFLICT(recipe_id) DO NOTHING")
-        conn.execute(sql, (rid, recipe.preparation, now))
+        note = RecipeNote(recipe.preparation, recipe.preparation_format)
+        RecipeRepository._write_note(conn, rid, note, now, recipe.replace_preparation)
+
+    @staticmethod
+    def _write_note(conn, rid, note, now, replace=True):
+        content = safe_html(note.content) if note.format == 'html' else note.content
+        sql = "INSERT INTO recipe_notes(recipe_id,content,content_format,updated_at) VALUES (?,?,?,?)"
+        sql += (" ON CONFLICT(recipe_id) DO UPDATE SET content=excluded.content,content_format=excluded.content_format,updated_at=excluded.updated_at WHERE recipe_notes.content<>excluded.content OR recipe_notes.content_format<>excluded.content_format" if replace else " ON CONFLICT(recipe_id) DO NOTHING")
+        conn.execute(sql, (rid, content, note.format, now))
+
+    def note_for(self, rid):
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT content,content_format FROM recipe_notes WHERE recipe_id=?", (rid,)).fetchone()
+            return None if row is None else RecipeNote(row[0], row[1])
 
     def preparation_for(self, rid):
-        with closing(self._connect()) as conn:
-            row = conn.execute("SELECT content FROM recipe_notes WHERE recipe_id=?", (rid,)).fetchone()
-            return None if row is None else row[0]
+        note = self.note_for(rid)
+        return None if note is None else note.content
+
+    def save_note(self, rid, note):
+        with self.transaction() as conn:
+            self._write_note(conn, rid, note, datetime.now(timezone.utc).isoformat())
 
     def find_recipe_id(self, meal_type, name_key):
         with closing(self._connect()) as conn:

@@ -12,9 +12,10 @@ class RecipeLibraryService:
         if data is None:
             raise ValueError('La receta ya no existe.')
         r, rows = data
+        note = self.repository.note_for(rid)
         return RecipeDraft('Biblioteca', r['name'], '' if r['kcal'] is None else str(r['kcal']), MealType(r['meal_type']),
             [IngredientDraft(i['name'], i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text']) for i in rows],
-            preparation=self.repository.preparation_for(rid) or '', replace_preparation=True, allow_unitless=True)
+            preparation=note.content if note else '', replace_preparation=True, allow_unitless=True, preparation_format=note.format if note else 'plain')
 
     def edit(self, rid, recipe):
         self.repository.edit_recipe(rid, replace(recipe, replace_preparation=True))
@@ -27,4 +28,4 @@ class RecipeLibraryService:
 
     def existing_preparation(self, recipe):
         rid = self.repository.find_recipe_id(recipe.meal_type, recipe.name_key)
-        return None if rid is None else self.repository.preparation_for(rid)
+        return None if rid is None else self.repository.note_for(rid)

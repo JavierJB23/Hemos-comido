@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
     QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView, QPlainTextEdit,
     QMessageBox, QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget)
 from .models import MealType
+from .rich_text_editor import RichTextEditor
+from .recipe_notes import RecipeNote
 from .recipe_extraction import IngredientDraft, extract_batch, reviewed_recipe
 
 STYLE = '''QDialog {background:#f7f1e7;color:#3f4635;}
@@ -156,7 +158,7 @@ class RecipeReviewDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.ResizeMode.Stretch)
         split.addWidget(self.table)
         self.text_tabs=QTabWidget()
-        self.preparation=QPlainTextEdit(); self.preparation.setPlaceholderText('Preparación y anotaciones')
+        self.preparation=RichTextEditor()
         self.raw=QPlainTextEdit(); self.raw.setReadOnly(True); self.raw.setPlaceholderText('Texto extraído del archivo')
         self.text_tabs.addTab(self.preparation,'Preparación y anotaciones'); self.text_tabs.addTab(self.raw,'Texto original')
         split.addWidget(self.text_tabs); split.setSizes([590,390]); layout.addWidget(split,1)
@@ -192,14 +194,14 @@ class RecipeReviewDialog(QDialog):
         self.mark_pending()
     def capture(self):
         d=self.drafts[self.index]; d.name=self.name.text(); d.kcal=self.kcal.text(); d.meal_type=MealType(self.kind.currentText()) if self.kind.currentIndex() else None
-        d.preparation=self.preparation.toPlainText()
+        note=self.preparation.note(); d.preparation=note.content; d.preparation_format=note.format
         d.ingredients=[IngredientDraft(*[(self.table.item(r,c).text() if self.table.item(r,c) else '') for c in range(4)]) for r in range(self.table.rowCount())]
     def load_current(self):
         self._loading=True; d=self.drafts[self.index]
         self.heading.setText(f'Receta {self.index+1} de {len(self.drafts)} · {d.source}')
         self.warning.setText(' · '.join(d.warnings) or 'Comprueba los datos con el documento antes de aprobar.')
         self.name.setText(d.name); self.kcal.setText(d.kcal); self.kind.setCurrentIndex(0 if d.meal_type is None else self.kind.findText(d.meal_type.value))
-        self.raw.setPlainText(d.source_text); self.preparation.setPlainText(d.preparation); self.table.setRowCount(0)
+        self.raw.setPlainText(d.source_text); self.preparation.load_note(RecipeNote(d.preparation,d.preparation_format)); self.table.setRowCount(0)
         for row in d.ingredients: self.add_row(row)
         self._loading=False; self.previous.setEnabled(self.index>0); self.next.setEnabled(self.index+1<len(self.drafts)); self.update_state()
     def update_state(self):

@@ -75,6 +75,7 @@ class RecipeDraft:
     preparation: str = ""
     replace_preparation: bool = False
     allow_unitless: bool = False
+    preparation_format: str = "plain"
 
 
 # Unambiguous list glyphs; dashes/signs before digits are not list markers.
@@ -344,7 +345,7 @@ def reviewed_recipe(draft):
         ingredients.append(Ingredient(i,raw,n,q,row.unit.strip() or None,u))
     if not ingredients: raise ValueError('La receta no tiene ingredientes.')
     key=canonical_text(name)
-    return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients),draft.preparation,draft.replace_preparation)
+    return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients),draft.preparation,draft.replace_preparation,draft.preparation_format)
 
 
 def analyze_recipes(service, recipes):
@@ -354,7 +355,7 @@ def analyze_recipes(service, recipes):
         k=(recipe.meal_type, recipe.name_key)
         if k in seen:
             prior=seen[k]
-            if prior.fingerprint!=recipe.fingerprint or (prior.preparation is not None and recipe.preparation is not None and prior.preparation != recipe.preparation):
+            if prior.fingerprint!=recipe.fingerprint or (prior.preparation is not None and recipe.preparation is not None and (prior.preparation, prior.preparation_format) != (recipe.preparation, recipe.preparation_format)):
                 analysis.issues.append(ImportIssue('ERROR',recipe.meal_type,None,recipe.name,'Dos versiones distintas de la misma receta en esta selección. Descarta una.'))
             elif prior.preparation is None and recipe.preparation is not None:
                 seen[k]=recipe
@@ -365,8 +366,8 @@ def analyze_recipes(service, recipes):
         analysis.detected_counts[recipe.meal_type]+=1
         old=service.repository.fingerprint_for(*k)
         rid=service.repository.find_recipe_id(*k) if old is not None else None
-        existing_note=service.repository.preparation_for(rid) if rid is not None else None
-        note_change=recipe.preparation is not None and recipe.preparation != existing_note and (existing_note is None or recipe.replace_preparation)
+        existing_note=service.repository.note_for(rid) if rid is not None else None
+        note_change=recipe.preparation is not None and (existing_note is None or (recipe.preparation, recipe.preparation_format) != (existing_note.content, existing_note.format)) and (existing_note is None or recipe.replace_preparation)
         target=analysis.new_recipes if old is None else analysis.unchanged_recipes if old==recipe.fingerprint and not note_change else analysis.updated_recipes
         target.append(recipe)
     return analysis

@@ -32,6 +32,7 @@ class Recipe:
     fingerprint: str
     preparation: str | None = None
     replace_preparation: bool = False
+    preparation_format: str = "plain"
 
 
 @dataclass(frozen=True)
