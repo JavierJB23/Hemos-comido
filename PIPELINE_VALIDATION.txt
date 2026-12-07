@@ -1,4 +1,5 @@
-BLOCK 04A — FIX01 MÓVIL
-201 pruebas previstas = 161 no Qt + 40 Qt/branding. Se conservan las 181 anteriores y se añaden 20 (16 no Qt y 4 Qt). Solo se adaptan expectativas de versión, desconexión que conserva archivos y revisión automática/etiquetas solicitadas.
-Linux: 161/161 pruebas no Qt superadas; compileall OK. Tesseract 5.5.0 local con imagen representativa de viñetas y prueba de equivalencia PC/móvil HTTP. Node: sintaxis JS y simulación de DOM/reloj/consultas de estado OK (verificación adicional local, no es Safari ni dependencia del proyecto). Las 40 Qt/branding se ejecutarán con PySide6 6.9.2 en GitHub Windows. No se ha ejecutado el EXE Windows ni Safari en un iPhone en esta entrega.
-Sin cambios en requirements, workflow, spec, SQLite v4, fuentes ni motor OCR. La validación manual de FIX01 MÓVIL es obligatoria antes de declarar STABLE.
+BLOCK 04A — FIX02 MÓVIL
+242 pruebas previstas = 177 no Qt + 65 Qt/branding. Conservadas las 207 anteriores (mismos nombres) y añadidas 35: 10 OCR, 5 navegación, 2 indicador único, 18 integración Qt/SQLite.
+Linux: 177/177 no Qt superadas; compileall OK; análisis symtable de referencias globales indefinidas en app/ sin hallazgos. Tesseract 5.5.0, Pillow 12.3.0, Python 3.13.5. Imagen original vinetas_ocr.png intacta y captura real pollo_captura_real.webp probadas con OCR real, más transcripción Windows aportada por el usuario.
+Las 65 pruebas Qt/branding NO se han ejecutado localmente: PySide6 6.9.2 no disponible, intento de instalación sin distribución accesible. Las nuevas pruebas Qt ejecutan process_import_files real, diálogos reales y SQLite temporal; automatizan clics y simulan solo selección de archivo, mensajes y enlace loopback. GitHub debe ejecutarlas todas antes de PyInstaller. No se ha ejecutado el EXE Windows ni Safari en un iPhone en esta entrega.
+Sin cambios en workflow, requirements, spec, SQLite v4, fuentes, assets ni SessionManager. No declarar STABLE hasta validación manual.
