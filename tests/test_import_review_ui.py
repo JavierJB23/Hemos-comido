@@ -82,3 +82,10 @@ class ImportReviewUiTests(unittest.TestCase):
             d.approve.click(); self.assertEqual(d.index,1); self.assertIn('Aprobadas: 1',d.state.text()); self.assertIn('Pendientes: 1',d.state.text())
             d.reject(); self.assertEqual(d.approved_recipes,[])
         finally: d.deleteLater()
+
+    def test_rich_draft_navigation_and_approval_invalidation(self):
+        drafts=[identify_recipe('Sopa\nIngredientes\nPatata: 2 unidades','1',MealType.COMIDA),identify_recipe('Arroz\nIngredientes\nArroz: 150 g','2',MealType.CENA)]
+        d=RecipeReviewDialog(drafts)
+        try:
+            raw=d.raw.toPlainText(); d.preparation.setPlainText('Paso uno'); d.preparation.edit.selectAll(); d.preparation.buttons['bold'].click(); d.approve_current(); self.assertEqual(d.index,1); d.navigate(-1); self.assertEqual(d.preparation.toPlainText(),'Paso uno'); self.assertEqual(d.preparation.note().format,'html'); self.assertEqual(d.raw.toPlainText(),raw); d.preparation.edit.selectAll(); d.preparation.buttons['italic'].click(); self.assertEqual(d.states[0],'Pendiente'); d.approve_current(); self.assertEqual(d.index,1); d.discard_current(); self.assertEqual(d.result(),1); self.assertEqual(len(d.approved_recipes),1); self.assertEqual(d.approved_recipes[0].preparation_format,'html'); self.assertIn('font-style:italic',d.approved_recipes[0].preparation)
+        finally: d.deleteLater(); self.app.processEvents()

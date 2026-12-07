@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04A FIX02 MÓVIL")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04B BUILD 01")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 3)  # regresión BLOCK 01
@@ -391,15 +391,15 @@ class Block02UiTests(unittest.TestCase):
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
     def test_r_steps_viewer_reads_selected_recipe_without_mutation(self):
-        from PySide6.QtWidgets import QPlainTextEdit
+        from PySide6.QtWidgets import QTextEdit
         tmp,window=self.build_window()
         try:
             page=self._detail_fixture(window); self._select_detail(page,1)
             rid=page.selected_recipe_id(); before=window.repository.preparation_for(rid)
             dlg=page.build_steps_dialog(); self.assertIsNotNone(dlg)
             try:
-                content=dlg.findChild(QPlainTextEdit,'StepsContent')
-                self.assertTrue(content.isReadOnly()); self.assertEqual(content.toPlainText(),before)
+                content=dlg.findChild(QTextEdit,'StepsContent')
+                self.assertFalse(content.isReadOnly()); self.assertEqual(content.toPlainText(),before)
                 self.assertEqual(before,'Preparación larga persistida.')
                 self.assertFalse(dlg.windowIcon().isNull())
             finally:
@@ -427,7 +427,7 @@ class Block02UiTests(unittest.TestCase):
         tmp,window=self.build_window()
         try:
             page=self._detail_fixture(window); self._select_detail(page,2)
-            self.assertEqual(page.notes_preview.toPlainText(),''); self.assertIn('Sin anotaciones',page.notes_preview.placeholderText())
+            self.assertEqual(page.notes_preview.toPlainText(),''); self.assertIn('Escribe aquí',page.notes_preview.placeholderText())
             self.assertTrue(page.steps_button.isHidden())
         finally:
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()

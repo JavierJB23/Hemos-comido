@@ -52,14 +52,14 @@ class ImportIntegrationTests(unittest.TestCase):
             return [conn.execute(f'SELECT * FROM {t} ORDER BY 1').fetchall() for t in ('recipes','recipe_ingredients','recipe_notes','active_weekly_plan','active_weekly_plan_slots','active_plan_pantry')]
     def count(self):
         return sum(len(self.repo.list_recipes(k)) for k in MealType)
-    def run_import(self, paths, *, mobile=False, decisions=None, confirm=True, modify=None, cancel_review=False, expect_conflict=False):
+    def run_import(self, paths, *, mobile=False, decisions=None, confirm=True, modify=None, cancel_review=False, expect_conflict=False, replace_note=False):
         before=self.snapshot(); seen=[]; messages=[]; errors=[]; handled=set(); previews=[]; indicator_dialogs=[]; transferred=[]; deadline=time.monotonic()+120
         def note(parent,title,message,*args,**kwargs):
             messages.append((title,message)); return QMessageBox.StandardButton.Ok
         def critical(parent,title,message,*args,**kwargs):
             errors.append(str(message)); return QMessageBox.StandardButton.Ok
         def question(parent,title,message,*args,**kwargs):
-            messages.append((title,message)); return QMessageBox.StandardButton.No
+            messages.append((title,message)); return QMessageBox.StandardButton.Yes if replace_note and title=="Preparación y anotaciones" else QMessageBox.StandardButton.No
         # Observe Show events rather than polling for the extraction dialog:
         # a fast TXT/XLSX worker can finish before the first timer tick.
         class ObserveDialogs(QObject):
@@ -206,3 +206,20 @@ class ImportIntegrationTests(unittest.TestCase):
     def test_read_error_and_valid_recipe_summary(self):
         previews,messages=self.run_import([DATA/'ilegible.txt',DATA/'receta.txt'])
         self.assertEqual(self.count(),1); self.assertIn('1 errores de lectura',previews[0]); self.assertTrue(any('Errores de lectura: 1' in msg for _,msg in messages))
+
+    @staticmethod
+    def format_note(dialog):
+        dialog.preparation.setPlainText('Preparar y cocer.'); dialog.preparation.edit.selectAll(); dialog.preparation.buttons['bold'].click(); dialog.preparation.buttons['italic'].click()
+    def test_rich_preparation_pc_full_commit(self):
+        self.run_import([DATA/'galletas_de_mantequilla.docx'],modify=self.format_note)
+        rid=self.repo.list_recipes(MealType.COMIDA)[0]['id']; note=self.repo.note_for(rid); self.assertEqual(note.format,'html'); self.assertIn('font-weight:700',note.content); self.assertIn('font-style:italic',note.content); self.assertIn('Preparar y cocer.',note.content)
+    def test_rich_preparation_mobile_full_commit(self):
+        self.run_import([DATA/'galletas_de_mantequilla.docx'],mobile=True,modify=self.format_note)
+        rid=self.repo.list_recipes(MealType.COMIDA)[0]['id']; self.assertEqual(self.repo.note_for(rid).format,'html'); self.assertIn('Preparar y cocer.',self.repo.note_for(rid).content)
+    def test_rich_preparation_cancel_preview_and_discard_do_not_persist(self):
+        before=self.snapshot(); self.run_import([DATA/'receta.txt'],modify=self.format_note,confirm=False); self.assertEqual(self.snapshot(),before); self.run_import([DATA/'receta.txt'],modify=self.format_note,decisions=['discard']); self.assertEqual(self.snapshot(),before)
+    def test_rich_preparation_reimport_conserve_and_explicit_replace(self):
+        self.run_import([DATA/'receta.txt'],modify=self.format_note); rid=self.repo.list_recipes(MealType.COMIDA)[0]['id']; before=self.repo.note_for(rid)
+        def different(d): d.preparation.setPlainText('Nuevo texto'); d.preparation.edit.selectAll(); d.preparation.buttons['underline'].click()
+        self.run_import([DATA/'receta.txt'],modify=different); self.assertEqual(self.repo.note_for(rid),before)
+        self.run_import([DATA/'receta.txt'],modify=different,replace_note=True); after=self.repo.note_for(rid); self.assertEqual(after.format,'html'); self.assertIn('Nuevo texto',after.content); self.assertIn('underline',after.content); self.assertNotEqual(after,before)
