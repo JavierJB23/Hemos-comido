@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .rich_text_editor import RichTextEditor
+from .weekly_layout import card_width, card_geometry
 from .notes_controller import RecipeNotesController
 from .recipe_notes import RecipeNotesService
 
@@ -23,7 +24,7 @@ from PySide6.QtCore import (
     Signal,
     QTimer,
 )
-from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat
+from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat, QIcon, QTransform
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
@@ -53,6 +54,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QDateEdit,
+    QToolButton,
 )
 
 from .branding import application_icon
@@ -220,7 +222,7 @@ class ReadableCalendarWidget(QCalendarWidget):
         fm = self.fontMetrics()
         # Seven weekday columns plus navigation. Values are logical Qt pixels and
         # therefore scale with Windows DPI; the font metrics drive the real size.
-        cell_width = max(fm.horizontalAdvance("88"), fm.horizontalAdvance("X")) + 20
+        cell_width = max(fm.horizontalAdvance("88"), fm.horizontalAdvance("Mié.")) + 20
         cell_height = fm.height() + 13
         nav_width = fm.horizontalAdvance("septiembre 2026") + 120
         width = max(base.width(), cell_width * 7 + 34, nav_width)
@@ -505,14 +507,14 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.detail_meta = QLabel("")
         self.detail_meta.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
         detail_layout.addWidget(self.detail_meta)
-        self.ingredient_table = QTableWidget(0, 4)
-        self.ingredient_table.setHorizontalHeaderLabels(["Ingrediente", "Cantidad", "Unidad", "Raw text"])
+        self.ingredient_table = QTableWidget(0, 3)
+        self.ingredient_table.setHorizontalHeaderLabels(["Ingrediente", "Cantidad", "Unidad"])
         self.ingredient_table.setAlternatingRowColors(True)
         self.ingredient_table.setShowGrid(False)
         self.ingredient_table.setStyleSheet(TABLE_STYLE)
         self.ingredient_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.ingredient_table.verticalHeader().setVisible(False)
-        self.ingredient_table.horizontalHeader().setStretchLastSection(True)
+        self.ingredient_table.horizontalHeader().setStretchLastSection(False)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -524,6 +526,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         detail_layout.addWidget(self.notes_heading)
         self.notes_preview=RichTextEditor(expand=True,status=True)
         self.notes_preview.setMinimumHeight(0)
+        self.notes_preview.toolbar.height_changed.connect(self._schedule_detail_layout)
         self.notes_preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         self.notes_preview.expand_requested.connect(self.show_steps)
         detail_layout.addWidget(self.notes_preview,1)
@@ -838,10 +841,11 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.detail_meta.setText(f"{recipe['meal_type']} · {kcal}")
         self.ingredient_table.setRowCount(len(ingredients))
         for r, ing in enumerate(ingredients):
-            self.ingredient_table.setItem(r, 0, QTableWidgetItem(ing["name"]))
+            name_item = QTableWidgetItem(ing["name"])
+            name_item.setToolTip(ing["name"])
+            self.ingredient_table.setItem(r, 0, name_item)
             self.ingredient_table.setItem(r, 1, QTableWidgetItem(ing["quantity_value"] or "—"))
             self.ingredient_table.setItem(r, 2, QTableWidgetItem(ing["unit_normalized"] or "—"))
-            self.ingredient_table.setItem(r, 3, QTableWidgetItem(ing["raw_text"]))
         self._schedule_detail_layout()
 
     def edit_selected(self):
@@ -1037,7 +1041,7 @@ class DayCard(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("DayCard")
-        self.setFixedSize(self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
+        self.resize(self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             f"""
@@ -1053,15 +1057,15 @@ class DayCard(QFrame):
         _apply_soft_shadow(self, blur=15, y_offset=3, alpha=32)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 6, 16, 14)
-        layout.setSpacing(4)
+        layout.setContentsMargins(12, 5, 12, 10)
+        layout.setSpacing(3)
 
         tape_row = QHBoxLayout()
         tape_row.setContentsMargins(0, 0, 0, 0)
         tape_row.addStretch()
         self.tape = QFrame()
         self.tape.setObjectName("Tape")
-        self.tape.setFixedSize(62, 14)
+        self.tape.setFixedSize(62, 10)
         self.tape.setStyleSheet(
             "QFrame#Tape { background: rgba(237, 226, 190, 228); "
             "border: 1px solid rgba(186, 165, 112, 85); border-radius: 3px; }"
@@ -1079,7 +1083,7 @@ class DayCard(QFrame):
         self.date_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.date_label.setStyleSheet("font-size: 12px; color: #686556;")
         layout.addWidget(self.date_label)
-        layout.addSpacing(4)
+        layout.addSpacing(2)
 
         comida_title = QLabel("COMIDA")
         comida_title.setStyleSheet(f"font-size: 11px; font-weight: 850; color: {TERRACOTTA};")
@@ -1087,9 +1091,10 @@ class DayCard(QFrame):
 
         self.comida_label = QLabel("—")
         self.comida_label.setWordWrap(True)
+        self.comida_label.setTextFormat(Qt.TextFormat.PlainText)
         self.comida_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.comida_label.setStyleSheet("font-size: 13px; font-weight: 640; line-height: 1.2;")
-        layout.addWidget(self.comida_label, 1)
+        layout.addWidget(self.comida_label)
 
         cena_title = QLabel("CENA")
         cena_title.setStyleSheet(f"font-size: 11px; font-weight: 850; color: {TERRACOTTA};")
@@ -1097,13 +1102,29 @@ class DayCard(QFrame):
 
         self.cena_label = QLabel("—")
         self.cena_label.setWordWrap(True)
+        self.cena_label.setTextFormat(Qt.TextFormat.PlainText)
         self.cena_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.cena_label.setStyleSheet("font-size: 13px; font-weight: 640; line-height: 1.2;")
-        layout.addWidget(self.cena_label, 1)
+        layout.addWidget(self.cena_label)
+        layout.addStretch(1)
 
     def set_card_width(self, width: int):
-        width = max(220, min(300, int(width)))
-        self.setFixedWidth(width)
+        self.setFixedWidth(max(1, int(width)))
+
+    def content_height(self, width):
+        self.ensurePolished()
+        layout=self.layout(); margins=layout.contentsMargins()
+        # Qt computes wrapped text height with the actual styled label metrics.
+        inner=max(1,width-margins.left()-margins.right()-4)
+        for label in (self.comida_label,self.cena_label):
+            label.ensurePolished()
+            label.setMinimumHeight(max(label.fontMetrics().height(),label.heightForWidth(inner)))
+        return max(156,layout.minimumSize().height()+4,
+                   layout.heightForWidth(width)+4)
+
+    def set_card_size(self,width,height):
+        self.set_card_width(width)
+        self.setFixedHeight(height)
 
     def set_day_plan(self, slot_date: date, comida: str, cena: str):
         self.day_label.setText(DAY_NAMES_ES[slot_date.weekday()])
@@ -1124,17 +1145,17 @@ class WeeklyPage(BackgroundImagePage):
         self.logger = logger
         self.current_plan: WeeklyPlan | None = None
         self.setObjectName("WeeklyPage")
-        self.setMinimumSize(900, 560)
+        self.setMinimumSize(640, 380)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 20, 28, 24)
-        root.setSpacing(12)
+        root.setContentsMargins(22, 10, 22, 12)
+        root.setSpacing(7)
 
         top = QHBoxLayout()
         back = QPushButton("← INICIO")
         back.setAccessibleName("INICIO")
-        back.setMinimumHeight(44)
-        back.setStyleSheet(SOFT_BUTTON_STYLE)
+        back.setMinimumHeight(36)
+        back.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton {padding:6px 14px;}")
         back.clicked.connect(lambda: self.back_requested.emit())
         top.addWidget(back)
         top.addStretch()
@@ -1142,7 +1163,7 @@ class WeeklyPage(BackgroundImagePage):
 
         self.header_panel = QFrame()
         self.header_panel.setObjectName("WeeklyHeaderPanel")
-        self.header_panel.setMinimumWidth(600)
+        self.header_panel.setMinimumWidth(520)
         self.header_panel.setMaximumWidth(900)
         self.header_panel.setStyleSheet(
             "QFrame#WeeklyHeaderPanel { background: rgba(255,250,242,232); "
@@ -1150,18 +1171,19 @@ class WeeklyPage(BackgroundImagePage):
         )
         _apply_soft_shadow(self.header_panel, blur=17, y_offset=3, alpha=30)
         panel = QVBoxLayout(self.header_panel)
-        panel.setContentsMargins(28, 18, 28, 16)
-        panel.setSpacing(10)
+        panel.setContentsMargins(20, 9, 20, 9)
+        panel.setSpacing(6)
 
         title = QLabel("HEMOS ELEGIDO SEMANA")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
-            f"font-size: 27px; font-weight: 850; color: {OLIVE}; letter-spacing: 1px; background: transparent;"
+            f"font-size: 25px; font-weight: 850; color: {OLIVE}; letter-spacing: 1px; background: transparent;"
         )
         panel.addWidget(title)
 
         selector_row = QHBoxLayout()
         selector_row.addStretch()
+        selector_row.setSpacing(12)
 
         self.date_shell = QFrame()
         self.date_shell.setObjectName("DateShell")
@@ -1172,10 +1194,11 @@ class WeeklyPage(BackgroundImagePage):
                 border: 1px solid rgba(217,205,187,215);
                 border-radius: 14px;
             }}
+            QFrame#DateShell:hover {{ border-color: #b48e69; }}
             """
         )
         date_shell_layout = QHBoxLayout(self.date_shell)
-        date_shell_layout.setContentsMargins(14, 4, 8, 4)
+        date_shell_layout.setContentsMargins(10, 1, 5, 1)
         date_shell_layout.setSpacing(0)
 
         self.date_edit = QDateEdit()
@@ -1183,8 +1206,8 @@ class WeeklyPage(BackgroundImagePage):
         self.date_edit.setDate(QDate.currentDate())
         self.date_edit.setReadOnly(True)
         self.date_edit.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
-        self.date_edit.setMinimumWidth(180)
-        self.date_edit.setMinimumHeight(42)
+        self.date_edit.setMinimumWidth(136)
+        self.date_edit.setMinimumHeight(38)
         self.date_edit.setFrame(False)
         self.date_edit.setCalendarPopup(False)
         self.date_edit.setStyleSheet(
@@ -1193,22 +1216,32 @@ class WeeklyPage(BackgroundImagePage):
                 background: transparent; color: {TEXT}; border: none; padding: 4px 6px;
                 font-size: 16px; font-weight: 500;
             }}
+            QDateEdit:focus {{ background: rgba(232,222,205,125); border-radius: 9px; }}
             """
         )
+        self.date_edit.setAccessibleName("Fecha inicial de la semana")
         self.date_edit.installEventFilter(self)
+        self.date_line_edit = self.date_edit.lineEdit()
+        self.date_line_edit.installEventFilter(self)
+        self.date_shell.installEventFilter(self)
         date_shell_layout.addWidget(self.date_edit)
 
-        self.calendar_button = QPushButton("▾")
+        self.calendar_button = QPushButton()
+        arrow_icon = QIcon(str(resource_path("assets/icons/chevron.svg")))
+        self.calendar_button.setIcon(arrow_icon)
+        self.calendar_button.setIconSize(QSize(18,18))
         self.calendar_button.setAccessibleName("ABRIR CALENDARIO")
+        self.calendar_button.setToolTip("Abrir calendario")
         self.calendar_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.calendar_button.setFixedSize(34, 34)
+        self.calendar_button.setFixedSize(32, 32)
         self.calendar_button.setStyleSheet(
             f"""
             QPushButton {{
-                background: rgba(244,236,223,210); color: {OLIVE}; border: none; border-radius: 11px;
+                background: transparent; color: {OLIVE}; border: none; border-radius: 11px;
                 font-size: 18px; font-weight: 800; padding-bottom: 2px;
             }}
             QPushButton:hover {{ background: rgba(236,226,208,235); color: {TERRACOTTA}; }}
+            QPushButton:focus {{ border: 1px solid #788264; }}
             QPushButton:pressed {{ background: rgba(225,214,194,235); }}
             """
         )
@@ -1216,19 +1249,14 @@ class WeeklyPage(BackgroundImagePage):
         date_shell_layout.addWidget(self.calendar_button)
 
         selector_row.addWidget(self.date_shell)
-        selector_row.addStretch()
-        panel.addLayout(selector_row)
-
-        decision_row = QHBoxLayout()
-        decision_row.addStretch()
         self.decide_button = QPushButton("HEMOS DECIDIDO")
         self.decide_button.setAccessibleName("HEMOS DECIDIDO")
-        self.decide_button.setMinimumSize(260, 52)
-        self.decide_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 16px; }")
+        self.decide_button.setMinimumSize(210, 42)
+        self.decide_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 16px; padding: 7px 16px; }")
         self.decide_button.clicked.connect(self.generate_week)
-        decision_row.addWidget(self.decide_button)
-        decision_row.addStretch()
-        panel.addLayout(decision_row)
+        selector_row.addWidget(self.decide_button)
+        selector_row.addStretch()
+        panel.addLayout(selector_row)
 
         self.helper_message = QLabel("")
         self.helper_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1236,6 +1264,9 @@ class WeeklyPage(BackgroundImagePage):
             "font-size: 12px; color: #7b7568; background: transparent; padding: 0 4px;"
         )
         panel.addWidget(self.helper_message)
+        self.helper_message.setWordWrap(True)
+        self.helper_message.hide()
+        self.date_edit.dateChanged.connect(self._update_date_hint)
 
         # Conservado por compatibilidad de tests/regresión, pero oculto al usuario final.
         self.plan_status = QLabel("")
@@ -1247,25 +1278,24 @@ class WeeklyPage(BackgroundImagePage):
         # Acciones de BLOCK 03: solo visibles cuando existe PLAN SEMANAL ACTIVO.
         self.future_actions_slot = QFrame()
         self.future_actions_slot.setObjectName("FutureWeeklyActionsSlot")
-        self.future_actions_slot.setMinimumHeight(54)
-        self.future_actions_slot.setMaximumHeight(62)
+        self.future_actions_slot.setMinimumHeight(42)
         self.future_actions_slot.setStyleSheet(
             "QFrame#FutureWeeklyActionsSlot { background: transparent; border: none; }"
         )
         actions_layout = QHBoxLayout(self.future_actions_slot)
-        actions_layout.setContentsMargins(0, 2, 0, 2)
+        actions_layout.setContentsMargins(0, 0, 0, 0)
         actions_layout.setSpacing(18)
         actions_layout.addStretch()
         self.pantry_button = QPushButton("HEMOS ALMACENADO")
         self.pantry_button.setAccessibleName("HEMOS ALMACENADO")
-        self.pantry_button.setMinimumSize(230, 48)
-        self.pantry_button.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
+        self.pantry_button.setMinimumSize(220, 42)
+        self.pantry_button.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton { font-size: 15px; padding: 7px 15px; }")
         self.pantry_button.clicked.connect(lambda: self.pantry_requested.emit())
         actions_layout.addWidget(self.pantry_button)
         self.shopping_button = QPushButton("HEMOS COMPRADO")
         self.shopping_button.setAccessibleName("HEMOS COMPRADO")
-        self.shopping_button.setMinimumSize(230, 48)
-        self.shopping_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 15px; }")
+        self.shopping_button.setMinimumSize(220, 42)
+        self.shopping_button.setStyleSheet(PRIMARY_BUTTON_STYLE + "QPushButton { font-size: 15px; padding: 7px 15px; }")
         self.shopping_button.clicked.connect(lambda: self.shopping_requested.emit())
         actions_layout.addWidget(self.shopping_button)
         actions_layout.addStretch()
@@ -1288,31 +1318,31 @@ class WeeklyPage(BackgroundImagePage):
         self.cards_canvas.setObjectName("WeeklyCardsCanvas")
         self.cards_canvas.setStyleSheet("QWidget#WeeklyCardsCanvas { background: transparent; }")
         self.cards_layout = QVBoxLayout(self.cards_canvas)
-        self.cards_layout.setContentsMargins(16, 4, 16, 12)
-        self.cards_layout.setSpacing(18)
+        self.cards_layout.setContentsMargins(12, 4, 12, 12)
+        self.cards_layout.setSpacing(12)
 
         self.top_row = QHBoxLayout()
         self.top_row.setContentsMargins(0, 0, 0, 0)
-        self.top_row.setSpacing(18)
+        self.top_row.setSpacing(12)
         self.bottom_row = QHBoxLayout()
         self.bottom_row.setContentsMargins(0, 0, 0, 0)
-        self.bottom_row.setSpacing(18)
+        self.bottom_row.setSpacing(12)
 
         self.day_cards = [DayCard() for _ in range(7)]
-        for card in self.day_cards[:4]:
-            self.top_row.addWidget(card, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
-            card.hide()
-        self.bottom_row.addStretch(1)
-        for card in self.day_cards[4:]:
-            self.bottom_row.addWidget(card, 0, Qt.AlignmentFlag.AlignTop)
-            card.hide()
-        self.bottom_row.addStretch(1)
-
+        self._card_rows = [self.top_row,self.bottom_row]
+        self._card_columns = None
         self.cards_layout.addLayout(self.top_row)
         self.cards_layout.addLayout(self.bottom_row)
         self.cards_layout.addStretch(1)
+        for card in self.day_cards:
+            card.setParent(self.cards_canvas); card.hide()
+        self._arrange_card_rows(4)
         self.cards_scroll.setWidget(self.cards_canvas)
         root.addWidget(self.cards_scroll, 1)
+        self._cards_timer=QTimer(self); self._cards_timer.setSingleShot(True)
+        self._cards_timer.timeout.connect(self._update_day_card_sizes)
+        self._cards_viewport = self.cards_scroll.viewport()
+        self._cards_viewport.installEventFilter(self)
 
         self.calendar_popup = QFrame(self, Qt.WindowType.Popup)
         self.calendar_popup.setObjectName("CalendarPopup")
@@ -1334,13 +1364,14 @@ class WeeklyPage(BackgroundImagePage):
         self.calendar_widget.setLocale(QLocale("es_ES"))
         self.calendar_widget.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.calendar_widget.setHorizontalHeaderFormat(
-            QCalendarWidget.HorizontalHeaderFormat.SingleLetterDayNames
+            QCalendarWidget.HorizontalHeaderFormat.ShortDayNames
         )
         self.calendar_widget.setVerticalHeaderFormat(
             QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader
         )
         self.calendar_widget.setNavigationBarVisible(True)
         self.calendar_widget.setGridVisible(False)
+        self.calendar_widget.activated.connect(self._calendar_date_chosen)
         self.calendar_widget.setStyleSheet(
             f"""
             QCalendarWidget {{
@@ -1372,6 +1403,12 @@ class WeeklyPage(BackgroundImagePage):
             }}
             """
         )
+        for object_name,angle in (("qt_calendar_prevmonth",90),("qt_calendar_nextmonth",-90)):
+            nav=self.calendar_widget.findChild(QToolButton,object_name)
+            if nav is not None:
+                nav.setArrowType(Qt.ArrowType.NoArrow)
+                nav.setIcon(QIcon(arrow_icon.pixmap(24,24).transformed(QTransform().rotate(angle),Qt.TransformationMode.SmoothTransformation)))
+                nav.setIconSize(QSize(20,20))
         header_format = QTextCharFormat()
         header_format.setForeground(QColor(OLIVE))
         header_format.setFontWeight(750)
@@ -1390,18 +1427,20 @@ class WeeklyPage(BackgroundImagePage):
         self.calendar_popup.adjustSize()
 
         self._sync_calendar_from_editor(self.date_edit.date())
-        self._update_day_card_sizes()
 
     def eventFilter(self, obj, event):
-        if obj is self.date_edit and event.type() == QEvent.Type.MouseButtonPress:
-            self._toggle_calendar_popup()
-            return True
+        if any(obj is getattr(self,name,None) for name in ("date_edit","date_line_edit","date_shell")):
+            if event.type() == QEvent.Type.MouseButtonPress or (event.type()==QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space,Qt.Key.Key_Return,Qt.Key.Key_Enter,Qt.Key.Key_F4)):
+                self._toggle_calendar_popup()
+                return True
+        if obj is getattr(self,"_cards_viewport",None) and event.type() in (QEvent.Type.Resize,QEvent.Type.Show):
+            self._schedule_cards()
         return super().eventFilter(obj, event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._update_day_card_sizes()
-        if self.calendar_popup.isVisible():
+        self._schedule_cards()
+        if hasattr(self,"calendar_popup") and self.calendar_popup.isVisible():
             self._position_calendar_popup()
 
     def _refresh_calendar_formats(self, year: int, month: int):
@@ -1439,10 +1478,10 @@ class WeeklyPage(BackgroundImagePage):
         screen = self.window().screen() if self.window() and self.window().screen() else None
         if screen is not None:
             available = screen.availableGeometry()
-            if x + popup_size.width() > available.right():
-                x = max(available.left(), available.right() - popup_size.width())
-            if y + popup_size.height() > available.bottom():
-                y = max(available.top(), global_pos.y() - self.date_shell.height() - popup_size.height() - 12)
+            if y + popup_size.height() > available.bottom()+1:
+                y = global_pos.y() - self.date_shell.height() - popup_size.height() - 12
+            x=max(available.left(),min(x,available.right()+1-popup_size.width()))
+            y=max(available.top(),min(y,available.bottom()+1-popup_size.height()))
         self.calendar_popup.move(QPoint(x, y))
         self.calendar_popup.resize(popup_size)
 
@@ -1462,14 +1501,55 @@ class WeeklyPage(BackgroundImagePage):
         if selected.isValid():
             self.date_edit.setDate(selected)
 
+    def _schedule_cards(self):
+        if hasattr(self,'_cards_timer') and not self._cards_timer.isActive():
+            self._cards_timer.start(0)
+
+    def _arrange_card_rows(self,columns):
+        if self._card_columns==columns: return
+        self._card_columns=columns
+        for row in self._card_rows:
+            while row.count(): row.takeAt(0)
+        count=(7+columns-1)//columns
+        while len(self._card_rows)>count:
+            row=self._card_rows.pop(); self.cards_layout.removeItem(row); row.deleteLater()
+        while len(self._card_rows)<count:
+            row=QHBoxLayout(); row.setContentsMargins(0,0,0,0); row.setSpacing(12)
+            self.cards_layout.insertLayout(self.cards_layout.count()-1,row); self._card_rows.append(row)
+        for i,row in enumerate(self._card_rows[:count]):
+            row.addStretch(1)
+            for card in self.day_cards[i*columns:(i+1)*columns]:
+                row.addWidget(card,0,Qt.AlignmentFlag.AlignTop)
+            row.addStretch(1)
+
     def _update_day_card_sizes(self):
-        viewport_width = max(900, self.width() - 90)
-        spacing = self.top_row.spacing() * 3
-        target_width = (viewport_width - spacing) // 4
-        target_width = max(220, min(295, target_width))
+        if self.current_plan is None or not self.cards_scroll.isVisible(): return
+        viewport=self.cards_scroll.viewport()
+        # Maximum viewport minus scrollbar reserve is stable as its visibility changes.
+        width=self.cards_scroll.maximumViewportSize().width()-self.cards_scroll.verticalScrollBar().sizeHint().width()
+        columns,w=card_width(width)
+        self._arrange_card_rows(columns)
+        for card in self.day_cards: card.set_card_width(w)
+        height=max(card.content_height(w) for card in self.day_cards)
+        geometry=card_geometry(width,viewport.height(),height)
         for card in self.day_cards:
-            card.set_card_width(target_width)
-        self.cards_canvas.adjustSize()
+            card.set_card_size(geometry.width,geometry.height)
+        margins=self.cards_layout.contentsMargins()
+        required=geometry.rows*geometry.height+(geometry.rows-1)*self.cards_layout.spacing()+margins.top()+margins.bottom()
+        self.cards_canvas.setMinimumHeight(required)
+        self.cards_layout.activate()
+
+    def _update_date_hint(self,*_):
+        if self.current_plan is None:
+            message='Todavía no hay un plan semanal activo.'
+        elif self.date_edit.date()!=_qdate(self.current_plan.start_date):
+            start=self.current_plan.start_date
+            end=start+timedelta(days=6)
+            message=f'El menú del {start:%d/%m/%Y} al {end:%d/%m/%Y} se mantiene hasta que pulses HEMOS DECIDIDO.'
+        else:
+            message=''
+        self.helper_message.setText(message); self.helper_message.setVisible(bool(message))
+        self._schedule_cards()
 
     def enter(self):
         try:
@@ -1480,10 +1560,12 @@ class WeeklyPage(BackgroundImagePage):
             return
         self.current_plan = plan
         if plan is None:
-            self.helper_message.setText("Todavía no hay un plan semanal activo.")
+            self._update_date_hint()
+            self.cards_scroll.show()  # empty transparent area, no cards or actions
             self.future_actions_slot.hide()
             for card in self.day_cards:
                 card.hide()
+            self.cards_canvas.setMinimumHeight(0)
             return
         self.date_edit.setDate(_qdate(plan.start_date))
         self.display_plan(plan)
@@ -1519,6 +1601,7 @@ class WeeklyPage(BackgroundImagePage):
             self.decide_button.setEnabled(True)
 
     def display_plan(self, plan: WeeklyPlan):
+        self.current_plan = plan
         by_day = plan.by_day()
         for day_index, card in enumerate(self.day_cards):
             entries = by_day.get(day_index, {})
@@ -1527,8 +1610,10 @@ class WeeklyPage(BackgroundImagePage):
             if comida is None or cena is None:
                 raise RuntimeError(f"Plan incompleto en day_index={day_index}")
             card.set_day_plan(comida.slot_date, comida.recipe_name, cena.recipe_name)
-        self.helper_message.setText("")
+        self._update_date_hint()
         self.future_actions_slot.show()
+        self.cards_scroll.show()
+        self._schedule_cards()
         score_text = "" if plan.score is None else f" · score {plan.score:.2f}"
         self.plan_status.setText(
             f"Plan semanal activo · seed {plan.generation_seed}{score_text}"
@@ -1927,7 +2012,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04B BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04C BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -1970,23 +2055,33 @@ class MainWindow(QMainWindow):
 
     def show_home(self):
         if not self.library_page.flush_notes(): return
+        self._normal_window_limits()
         self.stack.setCurrentWidget(self.home_page)
+
+    def _normal_window_limits(self):
+        self.stack.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
+        self.setMinimumSize(1050,680)
 
     def show_weekly(self):
         self.weekly_page.enter()
+        self.stack.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored)
+        self.setMinimumSize(660,420)
         self.stack.setCurrentWidget(self.weekly_page)
 
     def show_library(self):
         if not self.library_page.flush_notes(): return
         self.library_page.refresh_library()
+        self._normal_window_limits()
         self.stack.setCurrentWidget(self.library_page)
 
     def show_pantry(self):
         self.pantry_page.enter()
+        self._normal_window_limits()
         self.stack.setCurrentWidget(self.pantry_page)
 
     def show_shopping(self):
         self.shopping_page.enter()
+        self._normal_window_limits()
         self.stack.setCurrentWidget(self.shopping_page)
 
     def refresh_library(self):

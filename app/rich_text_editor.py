@@ -1,10 +1,11 @@
 """One Qt notes editor, shared by live and provisional contexts."""
-from PySide6.QtCore import Qt, Signal, QSize, QByteArray
+from PySide6.QtCore import Qt, Signal, QSize, QByteArray, QRect
 from PySide6.QtGui import (QFont, QTextCharFormat, QTextListFormat,
-                           QTextCursor, QTextDocument, QKeySequence, QPixmap, QPainter, QIcon)
+                           QTextCursor, QTextDocument, QKeySequence, QPixmap, QPainter, QIcon, QColor)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QWidget, QTextEdit, QToolButton,
-                               QVBoxLayout, QHBoxLayout, QLabel, QSizePolicy)
+                               QVBoxLayout, QHBoxLayout, QLabel, QSizePolicy, QStyle,
+                               QStyleOptionComboBox, QStylePainter)
 from .modern_controls import ModernComboBox
 from .recipe_notes import RecipeNote, safe_html
 
@@ -14,6 +15,7 @@ A = Qt.AlignmentFlag
 L = QTextListFormat.Style
 
 _ICON_PATHS={
+    'italic':'M11 4h8M3 18h8M15 4L7 18',
     'left':'M3 5h16M3 9h10M3 13h16M3 17h10',
     'center':'M3 5h16M6 9h10M3 13h16M6 17h10',
     'right':'M3 5h16M9 9h10M3 13h16M9 17h10',
@@ -84,6 +86,68 @@ class NotesTextEdit(QTextEdit):
                 c.beginEditBlock(); bf=c.blockFormat(); c.insertBlock(bf,c.charFormat()); c.insertText(DASH); c.endEditBlock(); self.setTextCursor(c); return
         super().keyPressEvent(event)
 
+class FontSizeCombo(ModernComboBox):
+    """The small numeric combo reserves its own text area, independently of native QSS label geometry."""
+    def __init__(self,parent=None):
+        super().__init__(parent)
+        self.setStyleSheet(self.styleSheet().replace('padding:5px 31px 5px 10px','padding:3px 4px').replace('width:28px','width:24px'))
+        self.setMinimumHeight(32)
+        self.setFixedWidth(max(88,self.fontMetrics().horizontalAdvance('28.50')+42))
+
+    def label_rect(self):
+        opt=QStyleOptionComboBox(); self.initStyleOption(opt)
+        arrow=self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox,opt,QStyle.SubControl.SC_ComboBoxArrow,self)
+        right=arrow.left()-4 if arrow.isValid() and arrow.left()>self.width()//2 else self.width()-28
+        return QRect(8,2,max(1,right-8),max(1,self.height()-4))
+
+    def paintEvent(self,event):
+        opt=QStyleOptionComboBox(); self.initStyleOption(opt)
+        painter=QStylePainter(self)
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox,opt)
+        painter.setPen(QColor('#3f4635' if self.isEnabled() else '#928d80'))
+        painter.setFont(self.font())
+        painter.drawText(self.label_rect(),Qt.AlignmentFlag.AlignCenter,self.currentText())
+        painter.end()
+
+
+class AdaptiveNotesToolbar(QWidget):
+    """Two groups, one row when they fit; otherwise wrap without hiding controls."""
+    height_changed=Signal()
+    def __init__(self,parent=None):
+        super().__init__(parent)
+        self.groups=[QWidget(self),QWidget(self)]
+        self.rows=[]
+        for group in self.groups:
+            row=QHBoxLayout(group); row.setContentsMargins(0,0,0,0); row.setSpacing(2); self.rows.append(row)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+        self.row_count=2
+
+    def minimumSizeHint(self):
+        sizes=[g.sizeHint() for g in self.groups]
+        return QSize(max(s.width() for s in sizes)+8, sum(s.height() for s in sizes)+8)
+
+    def sizeHint(self):
+        sizes=[g.sizeHint() for g in self.groups]
+        return QSize(max(s.width() for s in sizes)+8, self.height())
+
+    def reflow(self):
+        a,b=self.groups; sa,sb=a.sizeHint(),b.sizeHint(); gap=10
+        one=sa.width()+sb.width()+gap+8<=self.width()
+        rows=1 if one else 2
+        h=max(sa.height(),sb.height())+6 if one else sa.height()+sb.height()+8
+        a.setGeometry(4,3,sa.width(),sa.height())
+        b.setGeometry(4+sa.width()+gap if one else 4,3 if one else 5+sa.height(),sb.width(),sb.height())
+        self.row_count=rows
+        if self.height()!=h or self.minimumHeight()!=h:
+            self.setFixedHeight(h); self.height_changed.emit()
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event); self.reflow()
+
+    def showEvent(self,event):
+        super().showEvent(event); self.reflow()
+
+
 class RichTextEditor(QWidget):
     textChanged=Signal()
     expand_requested=Signal()
@@ -91,12 +155,11 @@ class RichTextEditor(QWidget):
         super().__init__(parent)
         self.setObjectName('RichTextEditor'); self._loading=False; self._syncing=False
         root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.setSpacing(4)
-        self.toolbar=QWidget(self); self.toolbar.setObjectName('NotesToolbar')
+        self.toolbar=AdaptiveNotesToolbar(self); self.toolbar.setObjectName('NotesToolbar')
         self.toolbar.setStyleSheet('QWidget#NotesToolbar {background:#f5eee2;border:1px solid #ded2c2;border-radius:9px;} QToolButton {background:transparent;color:#4d563c;border:1px solid transparent;border-radius:6px;padding:2px;font-size:15px;} QToolButton:hover {background:#e8dfd0;} QToolButton:checked {background:#dce1cb;border-color:#aab597;} QToolButton:focus {border-color:#788264;} QToolButton:disabled {color:#ada99c;}')
-        bar=QVBoxLayout(self.toolbar); bar.setContentsMargins(4,3,4,3); bar.setSpacing(2)
-        first=QHBoxLayout(); second=QHBoxLayout(); first.setSpacing(2); second.setSpacing(2); bar.addLayout(first); bar.addLayout(second)
+        first,second=self.toolbar.rows
         self.edit=NotesTextEdit(self); self.buttons={}
-        self.size=ModernComboBox(self.toolbar); self.size.addItems([str(x) for x in SIZES]); self.size.setAccessibleName('Tamaño de letra'); self.size.setToolTip('Tamaño de letra'); self.size.setFixedWidth(72); first.addWidget(self.size)
+        self.size=FontSizeCombo(self.toolbar); self.size.addItems([str(x) for x in SIZES]); self.size.setAccessibleName('Tamaño de letra'); self.size.setToolTip('Tamaño de letra'); first.addWidget(self.size)
         self.size.currentTextChanged.connect(self.change_size)
         self.size.textActivated.connect(self.change_size)
         self._tool(first,'bold','B','Negrita (Ctrl+B)',lambda:self.toggle_character('bold'),True,bold=True)
@@ -105,15 +168,14 @@ class RichTextEditor(QWidget):
         self._tool(first,'bullet','•≡','Lista con viñetas',lambda:self.change_list('bullet'),True)
         self._tool(first,'number','1≡','Lista numerada',lambda:self.change_list('number'),True)
         self._tool(first,'dash','–≡','Lista con guiones',lambda:self.change_list('dash'),True)
-        first.addStretch()
         for key,text,tip,align in [('left','≡','Alinear a la izquierda',A.AlignLeft),('center','≡','Centrar',A.AlignHCenter),('right','≡','Alinear a la derecha',A.AlignRight),('justify','☰','Justificar',A.AlignJustify)]:
             self._tool(second,key,text,tip,lambda v=align:self.align(v),True)
         self.buttons['left'].setText('≡←'); self.buttons['center'].setText('≡'); self.buttons['right'].setText('→≡')
         self._tool(second,'undo','↶','Deshacer (Ctrl+Z)',self.edit.undo)
         self._tool(second,'redo','↷','Rehacer (Ctrl+Y)',self.edit.redo)
         self._tool(second,'clear','T×','Quitar formato',self.clear_format)
-        second.addStretch()
         if expand: self._tool(second,'expand','⤢','Ampliar preparación y anotaciones',self.expand_requested.emit)
+        self.toolbar.reflow()
         root.addWidget(self.toolbar); root.addWidget(self.edit,1)
         self.status=QLabel(''); self.status.setStyleSheet('color:#687454;font-size:11px;background:transparent;'); self.status.setWordWrap(True)
         self.retry=QToolButton(); self.retry.setText('Reintentar'); self.retry.setToolTip('Reintentar el guardado'); self.retry.hide()
@@ -146,7 +208,7 @@ class RichTextEditor(QWidget):
         self._format(fmt)
     def change_size(self,value):
         if self._loading or self._syncing or not value: return
-        fmt=QTextCharFormat(); fmt.setFontPointSize(int(value)); self._format(fmt)
+        fmt=QTextCharFormat(); fmt.setFontPointSize(float(value)); self._format(fmt)
     def _blocks(self):
         c=self.edit.textCursor(); start=c.selectionStart(); end=c.selectionEnd(); doc=self.edit.document(); block=doc.findBlock(start); result=[]
         while block.isValid():
@@ -192,7 +254,16 @@ class RichTextEditor(QWidget):
         try:
             f=self.edit.currentCharFormat(); align=self.edit.alignment(); kind=self._list_kind()
             for k,v in {'bold':f.fontWeight()>=QFont.Weight.Bold,'italic':f.fontItalic(),'underline':f.fontUnderline(),'bullet':kind=='bullet','number':kind=='number','dash':kind=='dash','left':bool(align&A.AlignLeft),'center':bool(align&A.AlignHCenter),'right':bool(align&A.AlignRight),'justify':bool(align&A.AlignJustify)}.items(): self.buttons[k].setChecked(v)
-            n=f.fontPointSize() or self.edit.document().defaultFont().pointSizeF(); self.size.setCurrentIndex(min(range(len(SIZES)),key=lambda i:abs(SIZES[i]-n)))
+            n=f.fontPointSize() or self.edit.document().defaultFont().pointSizeF() or 12
+            label=f'{n:.2f}'.rstrip('0').rstrip('.')
+            previous=self.size.blockSignals(True)
+            try:
+                if self.size.findText(label)<0: self.size.addItem(label)
+                self.size.setCurrentText(label)
+                for i in range(self.size.count()-1,len(SIZES)-1,-1):
+                    if self.size.itemText(i)!=label: self.size.removeItem(i)
+                self.size.update()
+            finally: self.size.blockSignals(previous)
             self.buttons['undo'].setEnabled(self.edit.document().isUndoAvailable()); self.buttons['redo'].setEnabled(self.edit.document().isRedoAvailable())
         finally: self._syncing=False
     def load_note(self,note):
