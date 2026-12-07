@@ -1,5 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 04A — FIX02 MÓVIL
-Base: FIX01 MÓVIL SOURCE + parche OCR de 3 archivos, compilado y probado por el usuario en Windows/iPhone.
-Alcance: corrección de process_import_files (self + preview), revisión con decisiones y avance automático, resumen final con descartadas/lectura/conflictos, indicador de conexión único pulsable, OCR contextual de listas, títulos, al gusto, unidad y palabras unidas, separación de texto original/preparación. HEMOS EDITADO conserva el guardado independiente.
-Sin migración: SQLite v4, workflow, PyInstaller, requirements, Tesseract/modelos, SessionManager, página móvil, seguridad, recursos gráficos, generador y compra permanecen sin cambios.
-Pendiente: validación Qt en GitHub y manual de FIX02 MÓVIL en Windows/iPhone. No declarar BLOCK 04A STABLE ni avanzar a 04B.
+HEMOS COMIDO v0.1 — BLOCK 04B — BUILD 01
+Base: BLOCK 04A — FIX02 MÓVIL — STABLE, validado por el usuario.
+Alcance: editor enriquecido común en HEMOS PENSADO, HEMOS VISTO EL PASO A PASO, HEMOS EDITADO y revisión PC/móvil. Formato de caracteres, tamaños, listas, alineación, undo/redo, limpieza, pegado seguro; autoguardado 750 ms con vaciado al navegar/cerrar; guardado provisional en edición/importación; persistencia explícita plain/html.
+SQLite v4 se mantiene: recipe_notes.content_format ya permite distinguir el formato. No hay migración ni nueva dependencia. Las anotaciones anteriores se conservan. Tras guardar HTML, no utilizar una versión antigua contra la misma base sin restaurar una copia previa.
+No se cambia OCR, parser Excel, transferencia móvil, generador, scoring, compra, almacenado, assets, branding, requirements, workflow ni PyInstaller.
+Pendiente: pruebas Qt/branding en GitHub y validación real Windows/iPhone. No declarar BLOCK 04B STABLE ni BLOCK 04 completo. No avanzar a 04C/04D.

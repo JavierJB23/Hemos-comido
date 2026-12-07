@@ -1,4 +1,4 @@
-HEMOS COMIDO — BLOCK 04A — FIX02 MÓVIL
+HEMOS COMIDO — BLOCK 04B — BUILD 01
 1. Cierra la versión anterior. Si deseas respaldo, copia %LOCALAPPDATA%\HemosComido a otro lugar. No borres la DB. Esta entrega no migra SQLite v4.
 2. Ejecuta el EXE portable. Comprueba recetas, DULCES, menú activo y almacenado. Comprueba detalle adaptable y HEMOS VISTO EL PASO A PASO, importación PC, Word y Excel como antes.
 3. En HEMOS PENSADO > CARGAR DESDE MÓVIL abre un QR real. PC/iPhone en la misma red privada. Permite firewall solo en redes privadas si Windows pregunta. El contador inicial debe ser 15:00 aproximadamente.
@@ -11,10 +11,27 @@ HEMOS COMIDO — BLOCK 04A — FIX02 MÓVIL
 10. Importa capturas con viñetas por PC y móvil. Los nombres estructurados deben quedar limpios, cantidades/unidades/kcal correctas; texto original disponible. Comprueba Edamame, Espárragos, Endivias, Aceite de oliva y guiones legítimos. Si el prefijo es ambiguo, se conserva para revisión. No se corrigen automáticamente recetas antiguas.
 11. Repite generación semanal 7 COMIDAS + 7 CENAS distintas sin DULCES; HEMOS ALMACENADO, COMPRADO, RECULADO; edición/eliminación y protección del menú. Cierra y reabre. No declarar STABLE hasta validar Windows+iPhone.
 Diagnóstico: botón ¿Problemas de conexión?; misma red privada, permiso Windows privado, sin aislamiento de clientes ni VPN que bloquee. Si cambias de red, reinicia la aplicación. Log: %LOCALAPPDATA%\HemosComido\block01_latest.log (sin tokens completos).
-Limitaciones: HTTP local sin TLS; red privada de confianza. Menú nativo de Safari depende de iOS, no se puede garantizar cámara/fototeca/archivos desde HTML sin prueba real. HEIC sigue no admitido. Sin compra móvil offline ni editor enriquecido todavía.
+Limitaciones: HTTP local sin TLS; red privada de confianza. Menú nativo de Safari depende de iOS, no se puede garantizar cámara/fototeca/archivos desde HTML sin prueba real. HEIC sigue no admitido. Sin compra móvil offline todavía.
 
 Pruebas específicas FIX02:
 12. Importa desde PC Excel solo; confirma el resumen, verifica biblioteca; repite para sin cambios. Importa una imagen, PDF, Word y TXT. Prueba lote mixto. Envíalos también desde móvil. Comprueba que no vuelve a aparecer el error pself ni se abre dos veces la revisión.
 13. Envía/abre la captura real Pollo a la plancha con patatas de berenjena y queso. 390 kcal, 10 ingredientes: pollo 125 g, berenjena 1 unidad (equivalencia 250 g en texto original), aceite 5 ml, queso 40 g y seis condimentos al gusto. Preparación vacía; texto original completo. No se multiplican cantidades individuales.
 14. Importa 3 recetas; aprueba la primera, descarta segunda, vuelve a la primera y cambia el nombre (pendiente de nuevo); navega y verifica que el avance busca las pendientes incluso si están antes. Descartar inválida permitido, aprobar inválida debe explicar error sin avanzar. Cancela antes del resumen y desde el resumen: SQLite no cambia. Descarta todas: sin error ni importación. Excel de lote mixto conserva su flujo.
 15. Prueba HEMOS EDITADO: GUARDAR CAMBIOS / CANCELAR conservan recipe_id. Reimporta una receta sin instrucciones: no borra notas existentes. Revisa una receta con preparación real: no duplica los ingredientes en anotaciones.
+
+
+Pruebas BLOCK 04B — editor enriquecido:
+Antes de abrir, cierra el EXE anterior y copia %LOCALAPPDATA%\HemosComido a una carpeta de respaldo. No hay migración SQLite, pero la versión antigua no sabe interpretar notas HTML. No alternar EXE antiguos con la DB después de guardar formato enriquecido.
+1. Verifica biblioteca (COMIDA/CENA/DULCES), kcal opcionales, plan activo y almacenado.
+2. HEMOS PENSADO: abre una receta con anotaciones previas, incluyendo texto literal < 180 °C, tildes, saltos y emojis; comprueba que no se convierten en HTML. Una receta sin notas tiene placeholder, no contenido ficticio.
+3. Escribe directamente. Selecciona solo una palabra y aplica negrita, cursiva y subrayado simultáneamente. Cambia su tamaño; comprueba que el resto permanece igual. Sin selección aplica formato y escribe a continuación. Comprueba los estados al mover cursor.
+4. Crea listas numeradas, viñetas y guiones; Enter continúa, Enter en elemento vacío termina. Inserta un paso intermedio y verifica la numeración. Prueba las cuatro alineaciones, deshacer/rehacer y quitar formato, también Ctrl+B/I/U/Z/Y y copiar/cortar/pegar/seleccionar todo. Ctrl+Shift+V pega texto sin formato.
+5. Pega texto desde Word o web; comprueba que conserva formato básico, no imágenes ni fondos, no recursos remotos. Comprueba barra y desplegable sin cambios involuntarios con rueda. Redimensiona (100/125/150 % si disponibles).
+6. Espera al indicador Cambios guardados. Escribe otra nota y cambia inmediatamente de receta. Vuelve y comprueba la última palabra. Repite entre COMIDA/CENA/DULCES. Verifica que las notas no se mezclan.
+7. Con pocos ingredientes comprueba que el editor aprovecha el espacio y el icono de ampliar funciona. Con muchos ingredientes, botón HEMOS VISTO EL PASO A PASO cuando falte espacio. Abre, modifica texto y formato, cierra sin esperar; la vista integrada debe mostrar lo nuevo. Comprueba que se guarda también si cierras con X/Escape.
+8. HEMOS EDITADO: cambia solo kcal o ingrediente y conserva formato exacto. Modifica preparación y cancela: no se guarda. Repite y confirma: sí se guarda. Elimina una receta no planificada con nota pendiente y verifica que no reaparece; cancela otra eliminación y conserva su nota. Mantén protección del menú activo.
+9. Importación PC: Word/PDF/imagen/TXT. Edita y da formato a la preparación en revisión; Texto original sigue solo lectura. Aprueba, retrocede y comprueba formato, modifica para invalidar aprobación; resuelve pendientes y confirma resumen. Verifica formato persistido. Cancela antes de confirmación, no debe cambiar la base. Descarta otra receta. Repite desde QR, mismo flujo y cronómetro.
+10. Reimporta Excel con ingredientes/kcal actualizados: conserva notas enriquecidas. Importa documento sin preparación: no las borra. Importa documento con otra preparación, prueba conservar por defecto y luego sustituir explícitamente.
+11. Escribe justo antes de volver a HOME y antes de cerrar aplicación: los cambios deben persistir. Cierra/reabre EXE y verifica texto, listas, tamaños, alineación y formato.
+12. Escribe «Añadir dos huevos y 500 gramos de pollo» en preparación de receta activa: ingredientes estructurados, kcal, plan, seed, almacenado y compra no cambian. Prueba de nuevo HEMOS DECIDIDO, ALMACENADO, COMPRADO, GUARDADO, RECULADO y QR.
+13. No declarar STABLE hasta completar validación real. Log: %LOCALAPPDATA%\HemosComido\block01_latest.log. Si se produce un error de guardado, el texto queda en memoria y aparece Reintentar; el cierre normal queda bloqueado hasta resolverlo. Un apagado forzado no garantiza conservar los últimos cambios no confirmados.
