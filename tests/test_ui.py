@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04B BUILD 01")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04C BUILD 01")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 3)  # regresión BLOCK 01
@@ -138,7 +138,7 @@ class Block02UiTests(unittest.TestCase):
             page = window.weekly_page
             self.assertEqual(page.date_edit.displayFormat(), "dd/MM/yyyy")
             self.assertEqual(page.decide_button.text(), "HEMOS DECIDIDO")
-            self.assertEqual(page.calendar_button.text(), "▾")
+            self.assertFalse(page.calendar_button.icon().isNull())
             self.assertEqual(page.future_actions_slot.objectName(), "FutureWeeklyActionsSlot")
             self.assertFalse(page.plan_status.isVisible())
         finally:
@@ -200,7 +200,7 @@ class Block02UiTests(unittest.TestCase):
             self.assertEqual(calendar.firstDayOfWeek(), Qt.DayOfWeek.Monday)
             self.assertEqual(
                 calendar.horizontalHeaderFormat(),
-                QCalendarWidget.HorizontalHeaderFormat.SingleLetterDayNames,
+                QCalendarWidget.HorizontalHeaderFormat.ShortDayNames,
             )
             self.assertNotEqual(
                 calendar.horizontalHeaderFormat(),
@@ -232,20 +232,20 @@ class Block02UiTests(unittest.TestCase):
             window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
 
     def test_i_day_cards_use_symmetric_four_plus_three_layout(self):
-        tmp, window = self.build_window()
+        from app.ui import WeeklyPage
+        page=WeeklyPage(FakePlanningService(simple_plan()),silent_logger())
         try:
-            page = window.weekly_page
-            self.assertEqual(page.top_row.count(), 4)
-            self.assertEqual(page.bottom_row.count(), 5)
-            self.assertEqual(len(page.day_cards[:4]), 4)
-            self.assertEqual(len(page.day_cards[4:]), 3)
-            page.resize(1440, 850)
-            page._update_day_card_sizes()
-            widths = {card.width() for card in page.day_cards}
-            self.assertEqual(len(widths), 1)
-            self.assertGreaterEqual(next(iter(widths)), 220)
+            page.resize(1440,850); page.show(); page.enter(); self.app.processEvents()
+            page._update_day_card_sizes(); self.app.processEvents()
+            self.assertEqual(page.top_row.count(),6)  # four widgets plus two symmetric stretches
+            self.assertEqual(page.bottom_row.count(),5)
+            self.assertEqual(len(page.day_cards[:4]),4)
+            self.assertEqual(len(page.day_cards[4:]),3)
+            widths={card.width() for card in page.day_cards}
+            self.assertEqual(len(widths),1)
+            self.assertGreaterEqual(next(iter(widths)),220)
         finally:
-            window.close(); window.deleteLater(); self.app.processEvents(); tmp.cleanup()
+            page.close(); page.deleteLater(); self.app.processEvents()
 
     def test_j_day_card_has_postit_presentation_without_changing_content_contract(self):
         from app.ui import DayCard
