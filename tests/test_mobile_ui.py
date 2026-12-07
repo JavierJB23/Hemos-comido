@@ -71,10 +71,10 @@ class MobileUiTests(unittest.TestCase):
         indicator=SessionIndicator(c)
         try:
             self.assertTrue(indicator.isHidden()); d=MobileTransferDialog(self.service); d.reject(); d.deleteLater()
-            c.tick(); self.assertFalse(indicator.isHidden()); self.assertIn('15:00',indicator.label.text())
+            c.tick(); self.assertFalse(indicator.isHidden()); self.assertIn('15:00',indicator.text())
             self.now+=180; self.service.manager.connect(self.service.manager.session.token); c.tick()
-            self.assertIn('Móvil conectado · 12:00',indicator.label.text())
-            indicator.end_button.click(); self.assertTrue(indicator.isHidden()); self.assertIsNone(self.service.manager.session)
+            self.assertIn('Móvil conectado · 12:00',indicator.text())
+            indicator.click(); self.assertTrue(indicator.isHidden()); self.assertIsNone(self.service.manager.session)
         finally: indicator.close(); indicator.deleteLater(); c.stop(); c.deleteLater(); self.app.processEvents()
 
     def test_automatic_second_batch_and_reentrant_tick(self):
@@ -95,7 +95,7 @@ class MobileUiTests(unittest.TestCase):
         def review(paths,partial):
             i=SessionIndicator(c)
             try:
-                i.end_button.click(); self.assertTrue(paths[0].exists()); self.assertTrue(i.isHidden()); seen.extend(paths)
+                i.click(); self.assertTrue(paths[0].exists()); self.assertTrue(i.isHidden()); seen.extend(paths)
             finally: i.close(); i.deleteLater()
         c=DesktopSessionController(self.service,review); c.timer.stop()
         try:
@@ -110,7 +110,7 @@ class MobileUiTests(unittest.TestCase):
             self.now+=120
             def updated(st):
                 if st['remaining']==780:
-                    seen.append(i.label.text()); d.accept()
+                    seen.append(i.text()); d.accept()
             c.changed.connect(updated)
             # Failsafe ensures failure never stalls the Windows runner.
             timeout=QTimer(d); timeout.setSingleShot(True); timeout.timeout.connect(d.reject); timeout.start(1500)
@@ -122,3 +122,30 @@ class MobileUiTests(unittest.TestCase):
             c.tick(); self.app.processEvents()
             self.assertTrue(any('13:00' in text for text in seen)); self.assertFalse(p.exists())
         finally: c.stop(); c.deleteLater(); self.app.processEvents()
+
+    def test_single_button_icon_focus_stable_size_and_keyboard(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QPushButton, QLabel
+        from PySide6.QtTest import QTest
+        self.service.open(); c=DesktopSessionController(self.service,lambda paths,partial:None); c.timer.stop()
+        i=SessionIndicator(c)
+        try:
+            i.show(); self.app.processEvents()
+            self.assertIsInstance(i,QPushButton)
+            self.assertEqual(i.findChildren(QPushButton),[]); self.assertEqual(i.findChildren(QLabel),[])
+            self.assertFalse(i.icon().isNull()); self.assertEqual(i.focusPolicy(),Qt.FocusPolicy.StrongFocus)
+            size=i.size(); self.assertIn('Esperando conexión',i.text())
+            self.service.manager.connect(self.service.manager.session.token); self.now+=845; c.tick()
+            self.assertIn('Móvil conectado · 00:55',i.text()); self.assertIn('HEMOS DESCONECTADO',i.text()); self.assertEqual(i.size(),size)
+            i.setFocus(); QTest.keyClick(i,Qt.Key.Key_Space); self.assertTrue(i.isHidden()); self.assertIsNone(self.service.manager.session)
+        finally: i.close(); i.deleteLater(); c.stop(); c.deleteLater(); self.app.processEvents()
+
+    def test_whole_button_surface_disconnects(self):
+        from PySide6.QtCore import Qt, QPoint
+        from PySide6.QtTest import QTest
+        self.service.open(); c=DesktopSessionController(self.service,lambda paths,partial:None); c.timer.stop()
+        i=SessionIndicator(c)
+        try:
+            i.show(); self.app.processEvents(); QTest.mouseClick(i,Qt.MouseButton.LeftButton,pos=QPoint(9,i.height()//2))
+            self.assertTrue(i.isHidden()); self.assertIsNone(self.service.manager.session)
+        finally: i.close(); i.deleteLater(); c.stop(); c.deleteLater(); self.app.processEvents()
