@@ -1,6 +1,4 @@
-HEMOS COMIDO v0.1 — BLOCK 04B — BUILD 01
-Base: BLOCK 04A — FIX02 MÓVIL — STABLE, validado por el usuario.
-Alcance: editor enriquecido común en HEMOS PENSADO, HEMOS VISTO EL PASO A PASO, HEMOS EDITADO y revisión PC/móvil. Formato de caracteres, tamaños, listas, alineación, undo/redo, limpieza, pegado seguro; autoguardado 750 ms con vaciado al navegar/cerrar; guardado provisional en edición/importación; persistencia explícita plain/html.
-SQLite v4 se mantiene: recipe_notes.content_format ya permite distinguir el formato. No hay migración ni nueva dependencia. Las anotaciones anteriores se conservan. Tras guardar HTML, no utilizar una versión antigua contra la misma base sin restaurar una copia previa.
-No se cambia OCR, parser Excel, transferencia móvil, generador, scoring, compra, almacenado, assets, branding, requirements, workflow ni PyInstaller.
-Pendiente: pruebas Qt/branding en GitHub y validación real Windows/iPhone. No declarar BLOCK 04B STABLE ni BLOCK 04 completo. No avanzar a 04C/04D.
+HEMOS COMIDO v0.1 — BLOCK 04C — BUILD 01
+Base: BLOCK 04B BUILD 01, funcionalmente validado por el usuario en Windows.
+Alcance: optimización visual semanal y refinamientos pendientes del editor. Selector numérico de tamaño pintado explícitamente, barra adaptable de una/dos filas e icono cursiva; biblioteca visible de tres columnas; calendario y cabecera semanal compactos, indicación de fecha pendiente y post-it adaptables con scroll de seguridad. SQLite v4, notas, planificación, importación, OCR, sesiones y compra intactos.
+No se realiza FIX01 de 04B ni se adelanta 04D. BUILD 01 de 04C no está STABLE hasta la validación real Windows.
