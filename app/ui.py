@@ -294,7 +294,7 @@ def _apply_soft_shadow(widget: QWidget, blur: int = 18, y_offset: int = 4, alpha
 
 
 class ImportPreviewDialog(QDialog):
-    def __init__(self, analysis: ImportAnalysis, parent=None):
+    def __init__(self, analysis: ImportAnalysis, parent=None, *, discarded=0, read_errors=()):
         super().__init__(parent)
         self.setWindowTitle("HEMOS PENSADO — Vista previa")
         self.resize(620, 430)
@@ -313,8 +313,16 @@ class ImportPreviewDialog(QDialog):
             f"{len(analysis.new_recipes)} recetas nuevas\n"
             f"{len(analysis.unchanged_recipes)} recetas sin cambios\n"
             f"{len(analysis.updated_recipes)} recetas actualizadas\n"
-            f"{sum(i.level == 'ERROR' for i in analysis.issues)} errores"
+            f"{discarded} recetas descartadas\n"
+            f"{len(read_errors)} errores de lectura\n"
+            f"{sum(i.level == 'ERROR' for i in analysis.issues)} errores o conflictos de validación"
         ))
+
+        if read_errors:
+            errors_view = QPlainTextEdit("\n".join(read_errors))
+            errors_view.setReadOnly(True)
+            errors_view.setMaximumHeight(110)
+            layout.addWidget(errors_view)
 
         if analysis.issues:
             issue_table = QTableWidget(len(analysis.issues), 4)
@@ -691,7 +699,7 @@ class RecipeLibraryPage(BackgroundImagePage):
     def choose_excel(self):
         from .import_review_ui import SourceChoiceDialog
         choice = SourceChoiceDialog(self)
-        accepted = choice.exec() == QDialog.DialogCode.Accepted
+        accepted = self._import_exec(choice) == QDialog.DialogCode.Accepted
         source = choice.source
         choice.deleteLater()
         if not accepted:
@@ -756,17 +764,20 @@ class RecipeLibraryPage(BackgroundImagePage):
                     return
                 approved = review.approved_recipes
             if not excel_recipes and not approved:
-                QMessageBox.information(self, "HEMOS PENSADO", "No hay recetas aprobadas para importar.")
+                QMessageBox.information(self, "HEMOS PENSADO", f"No se ha importado ninguna receta.\nDescartadas: {len(drafts)}\nErrores de lectura: {len(errors)}")
                 return
             # A different imported note never replaces a saved note without explicit consent.
             for i, recipe in enumerate(approved):
                 prior = self.library_service.existing_preparation(recipe)
-                if prior is not None and recipe.preparation is not None and prior != recipe.preparation:
+                if prior is not None and recipe.preparation == "":
+                    # No extracted instructions are not an instruction to erase existing notes.
+                    approved[i] = replace(recipe, preparation=None)
+                elif prior is not None and recipe.preparation is not None and prior != recipe.preparation:
                     answer = QMessageBox.question(self, "Preparación y anotaciones", f"«{recipe.name}» ya tiene anotaciones. ¿Sustituirlas por el nuevo texto?\nElige No para conservar el texto existente.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
                     approved[i] = replace(recipe, replace_preparation=(answer == QMessageBox.StandardButton.Yes))
             analysis = analyze_recipes(self.service, excel_recipes + approved)
-            preview = ImportPreviewDialog(analysis, self)
-            if pself._import_exec(review) != QDialog.DialogCode.Accepted or analysis.has_errors:
+            preview = ImportPreviewDialog(analysis, self, discarded=len(drafts)-len(approved), read_errors=errors)
+            if self._import_exec(preview) != QDialog.DialogCode.Accepted or analysis.has_errors:
                 self.logger.info("Importación no aplicada: cancelada o con conflictos")
                 return
             self.service.apply(analysis)
@@ -812,7 +823,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         try:
             draft = self.library_service.draft_for(rid)
             dialog = RecipeReviewDialog([draft], self, edit_mode=True)
-            if dialog.exec() != QDialog.DialogCode.Accepted: return
+            if self._import_exec(dialog) != QDialog.DialogCode.Accepted: return
             if self.library_service.active(rid):
                 QMessageBox.information(self,"HEMOS EDITADO","Esta receta pertenece al menú activo. Se conservará su posición. Revisa HEMOS ALMACENADO si cambias ingredientes o unidades.")
             edited=dialog.approved_recipes[0]
@@ -1886,7 +1897,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX01 MÓVIL")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04A FIX02 MÓVIL")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)

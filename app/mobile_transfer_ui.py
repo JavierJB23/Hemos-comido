@@ -1,7 +1,7 @@
 """Qt view of the reusable transfer capability; polling stays on the UI thread."""
 from PySide6.QtCore import Qt, QTimer, QObject, Signal, QSize
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QWidget, QApplication
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QWidget, QApplication, QPushButton
 from .branding import application_icon
 from .import_review_ui import STYLE, button, vector_icon
 from .mobile_transfer import qr_png
@@ -196,18 +196,36 @@ class DesktopSessionController(QObject):
         self._delivery = None
 
 
-class SessionIndicator(QWidget):
+class SessionIndicator(QPushButton):
+    """One real keyboard-accessible control shared by all session views."""
     def __init__(self, controller, parent=None):
         super().__init__(parent)
         self.controller = controller
-        row = QHBoxLayout(self); row.setContentsMargins(5, 2, 5, 2); row.setSpacing(6)
-        self.setStyleSheet('background:#fffaf2;border-radius:12px;color:#4d563c;')
-        icon = QLabel(); icon.setPixmap(vector_icon('assets/icons/mobile.svg').pixmap(QSize(22,22)))
-        row.addWidget(icon)
-        self.label = QLabel(); self.label.setAccessibleName('Tiempo restante de conexión móvil'); row.addWidget(self.label)
-        self.end_button = button('HEMOS DESCONECTADO')
-        self.end_button.setStyleSheet('QPushButton {background:#fffaf2;color:#4d563c;border:1px solid #ded2c2;border-radius:12px;padding:7px;font-size:12px;font-weight:650;} QPushButton:hover {background:#eee3d2;}')
-        self.end_button.clicked.connect(self.end_session); row.addWidget(self.end_button)
+        self.setObjectName('MobileSessionIndicator')
+        self.setIcon(vector_icon('assets/icons/mobile.svg'))
+        self.setIconSize(QSize(26, 26))
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAutoDefault(False)
+        self.setDefault(False)
+        self.setAccessibleName('HEMOS DESCONECTADO')
+        self.setStyleSheet('''QPushButton#MobileSessionIndicator {
+            background:#fffaf2; color:#4d563c; border:1px solid #ded2c2;
+            border-radius:14px; padding:6px 12px; font-size:12px; font-weight:650;
+        }
+        QPushButton#MobileSessionIndicator:hover {background:#eee3d2; border-color:#a29d82;}
+        QPushButton#MobileSessionIndicator:pressed {background:#e5d7c3;}
+        QPushButton#MobileSessionIndicator:focus {border:1px solid #68764e;}
+        QPushButton#MobileSessionIndicator[lowTime="true"] {color:#925333;}
+        ''')
+        # Reserve the longest state in advance; countdown never relayouts the header.
+        self.setText('Esperando conexión · 88:88\nHEMOS DESCONECTADO')
+        self.ensurePolished()
+        metrics = self.fontMetrics()
+        text_width = max(metrics.horizontalAdvance(line) for line in self.text().splitlines())
+        self.setFixedSize(max(self.sizeHint().width(), text_width + 26 + 42),
+                          max(self.sizeHint().height(), 2 * metrics.lineSpacing() + 18, 48))
+        self.clicked.connect(self.end_session)
         controller.changed.connect(self.refresh)
         self.refresh(controller.service.manager.status())
 
@@ -217,11 +235,16 @@ class SessionIndicator(QWidget):
         n = st['remaining']
         status = 'Móvil conectado' if st['connected'] else 'Esperando conexión'
         text = f'{status} · {n//60:02d}:{n%60:02d}'
-        if self.label.text() != text:
-            self.label.setText(text)
-        style = 'color:#a96039;font-size:12px;font-weight:650;' if n < 60 else 'color:#4d563c;font-size:12px;font-weight:650;'
-        if self.label.styleSheet() != style:
-            self.label.setStyleSheet(style)
+        label = text + '\nHEMOS DESCONECTADO'
+        if self.text() != label:
+            self.setText(label)
+            self.setAccessibleDescription(text + '. Pulsa para finalizar la sesión móvil.')
+        low = n < 60
+        if self.property('lowTime') != low:
+            self.setProperty('lowTime', low)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.update()
 
     def end_session(self):
         if disconnect(self.controller.service.manager, self):

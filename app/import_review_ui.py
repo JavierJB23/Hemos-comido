@@ -138,12 +138,12 @@ class RecipeReviewDialog(QDialog):
     def __init__(self,drafts,parent=None,edit_mode=False):
         super().__init__(parent); self.setStyleSheet(STYLE); self.setWindowTitle('Revisión de recetas')
         self.resize(1000,690); self.setMinimumSize(780,530)
-        self.drafts=drafts; self.index=0; self.states=['Pendiente']*len(drafts); self.approved_recipes=[]
+        self.drafts=drafts; self.edit_mode=edit_mode; self.index=0; self.states=['Pendiente']*len(drafts); self.approved_recipes=[]
         layout=QVBoxLayout(self); layout.setContentsMargins(20,18,20,18); layout.setSpacing(9)
         self.heading=QLabel(); self.heading.setStyleSheet('font-size:19px;font-weight:700;'); layout.addWidget(self.heading)
         self.warning=QLabel(); self.warning.setWordWrap(True); self.warning.setStyleSheet('color:#98633d;'); layout.addWidget(self.warning)
         nav=QHBoxLayout(); self.previous=button('← Anterior'); self.next=button('Siguiente →'); self.state=QLabel()
-        nav.addWidget(self.previous); nav.addWidget(self.state,1); nav.addWidget(self.next); layout.addLayout(nav)
+        self.state.setStyleSheet('font-size:13px;font-weight:650;'); nav.addWidget(self.previous); nav.addWidget(self.state,1); nav.addWidget(self.next); layout.addLayout(nav)
         form=QHBoxLayout(); self.name=QLineEdit(); self.name.setPlaceholderText('Nombre de receta'); self.name.setAccessibleName('Nombre de receta')
         self.kind=ModernComboBox(); self.kind.addItems(['Elegir tipo']+[kind.value for kind in MealType]); self.kind.setAccessibleName('Tipo de receta')
         self.kcal=QLineEdit(); self.kcal.setPlaceholderText('Opcional'); self.kcal.setAccessibleName('Kcal'); self.kcal.setMaximumWidth(110)
@@ -161,15 +161,15 @@ class RecipeReviewDialog(QDialog):
         self.text_tabs.addTab(self.preparation,'Preparación y anotaciones'); self.text_tabs.addTab(self.raw,'Texto original')
         split.addWidget(self.text_tabs); split.setSizes([590,390]); layout.addWidget(split,1)
         rows=QHBoxLayout(); add=button('+ Ingrediente'); delete=button('Eliminar fila'); rows.addWidget(add); rows.addWidget(delete); rows.addStretch(); layout.addLayout(rows)
-        actions=QHBoxLayout(); self.discard=button('Descartar receta'); self.approve=button('Aprobar receta',True); finish=button('Continuar con aprobadas',True); cancel=button('CANCELAR')
-        for b in (self.discard,self.approve,finish,cancel): actions.addWidget(b)
+        actions=QHBoxLayout(); self.discard=button('DESCARTAR RECETA'); self.approve=button('APROBAR RECETA',True); cancel=button('CANCELAR')
+        for b in (self.discard,self.approve,cancel): actions.addWidget(b)
         layout.addLayout(actions)
         self.previous.clicked.connect(lambda:self.navigate(-1)); self.next.clicked.connect(lambda:self.navigate(1)); add.clicked.connect(lambda:self.add_row(IngredientDraft())); delete.clicked.connect(self.remove_rows)
-        self.approve.clicked.connect(self.approve_current); self.discard.clicked.connect(self.discard_current); finish.clicked.connect(self.finish); cancel.clicked.connect(self.reject)
-        self.name.textEdited.connect(self.mark_pending); self.kcal.textEdited.connect(self.mark_pending); self.kind.currentIndexChanged.connect(self.mark_pending); self.table.itemChanged.connect(self.mark_pending); self.preparation.textChanged.connect(self.mark_pending)
+        self.approve.clicked.connect(self.approve_current); self.discard.clicked.connect(self.discard_current); cancel.clicked.connect(self.reject)
+        self.name.textChanged.connect(self.mark_pending); self.kcal.textChanged.connect(self.mark_pending); self.kind.currentIndexChanged.connect(self.mark_pending); self.table.itemChanged.connect(self.mark_pending); self.preparation.textChanged.connect(self.mark_pending)
         self._loading=False; self.load_current()
         if edit_mode:
-            self.setWindowTitle('HEMOS EDITADO'); self.previous.hide(); self.next.hide(); self.state.hide(); self.discard.hide(); finish.hide()
+            self.setWindowTitle('HEMOS EDITADO'); self.previous.hide(); self.next.hide(); self.state.hide(); self.discard.hide()
             self.text_tabs.setTabVisible(1,False); self.approve.setText('GUARDAR CAMBIOS')
             self.approve.clicked.disconnect(self.approve_current); self.approve.clicked.connect(self.save_edit)
     def save_edit(self):
@@ -203,20 +203,39 @@ class RecipeReviewDialog(QDialog):
         for row in d.ingredients: self.add_row(row)
         self._loading=False; self.previous.setEnabled(self.index>0); self.next.setEnabled(self.index+1<len(self.drafts)); self.update_state()
     def update_state(self):
-        self.state.setText(f'{self.states[self.index]} · Aprobadas: {self.states.count("Aprobada")} / {len(self.drafts)}')
+        self.state.setText(f'{self.states[self.index]} · Aprobadas: {self.states.count("Aprobada")} · Descartadas: {self.states.count("Descartada")} · Pendientes: {self.states.count("Pendiente")}')
     def navigate(self,delta):
-        self.capture(); self.index+=delta; self.load_current()
+        target = self.index + delta
+        if 0 <= target < len(self.drafts):
+            self.capture(); self.index=target; self.load_current()
     def approve_current(self):
         self.capture()
         try: reviewed_recipe(self.drafts[self.index])
         except Exception as exc: QMessageBox.warning(self,'Revisar receta',str(exc)); return
-        self.states[self.index]='Aprobada'; self.update_state()
+        self.states[self.index]='Aprobada'; self.advance_or_finish()
     def discard_current(self):
-        self.capture(); self.states[self.index]='Descartada'; self.update_state()
-    def finish(self):
-        self.capture()
-        pending=self.states.count('Pendiente')
-        if pending and QMessageBox.question(self,'Recetas pendientes',f'Hay {pending} recetas sin aprobar. No se importarán. ¿Continuar?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes: return
-        try: self.approved_recipes=[reviewed_recipe(d) for d,s in zip(self.drafts,self.states) if s=='Aprobada']
-        except Exception as exc: QMessageBox.warning(self,'Revisar receta',str(exc)); return
+        self.capture(); self.states[self.index]='Descartada'; self.advance_or_finish()
+    def advance_or_finish(self):
+        # Scan the remaining pending decisions circularly. Manual navigation
+        # does not make decisions, so a pending draft may precede this one.
+        for offset in range(1, len(self.drafts)+1):
+            target = (self.index + offset) % len(self.drafts)
+            if self.states[target] == 'Pendiente':
+                self.index = target
+                self.load_current()
+                return
+        self.update_state()
+        approved = []
+        for i, (draft, state) in enumerate(zip(self.drafts, self.states)):
+            if state == 'Aprobada':
+                try:
+                    approved.append(reviewed_recipe(draft))
+                except Exception as exc:
+                    self.states[i] = 'Pendiente'; self.index = i; self.load_current()
+                    QMessageBox.warning(self,'Revisar receta',str(exc)); return
+        self.approved_recipes = approved
         self.accept()
+
+    def reject(self):
+        self.approved_recipes = []
+        super().reject()

@@ -13,13 +13,13 @@ from .models import Ingredient, ImportAnalysis, ImportIssue, MealType, Recipe
 
 UNIT_ALIASES = {'kilogramos':'kg','kilogramo':'kg','kilos':'kg','kilo':'kg','litros':'l','litro':'l',
                 'gr':'g','grs':'g','cucharadas':'cucharada','cucharaditas':'cucharadita','lonchas':'loncha'}
-UNITS = r'(?:kilogramos?|kilos?|kg|gramos?|grs?\.?|g|mililitros?|ml|litros?|l|unidades?|uds?\.?|rebanadas?|cucharaditas?|cucharadas?|lonchas?|piezas?|latas?|botes?|tazas?|dientes?)'
+UNITS = r'(?:kilogramos?|kilos?|kg|gramos?|grs?\.?|g|mililitros?|ml|litros?|l|unidad(?:es)?|uds?\.?|rebanadas?|cucharaditas?|cucharadas?|lonchas?|piezas?|latas?|botes?|tazas?|dientes?)'
 NUM = r'(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?|[¼½¾⅓⅔])'
 PAIR = re.compile(rf'(?P<q>{NUM})\s*(?P<u>{UNITS})(?!\w)',re.I)
 JOINT = re.compile(r'cantidades\s+para\s+(?:dos|2)|juntos\s*,?\s*mejor',re.I)
 JOINT_EXPLICIT = re.compile(r'cantidades\s+para\s+(?:dos|2)',re.I)
 STOP = re.compile(r'^\s*(?:preparaci[oó]n|instrucciones|elaboraci[oó]n|paso\s+\d|(?:(?:cantidades|ingredientes)\s+)?individual(?:es)?|para\s+una\s+persona|(?:cantidades\s+(?:de|para)\s+)?(?:javi|alba)\b|prote[ií]nas\b|carbohidratos\b|grasas\b|macronutrientes\b|informaci[oó]n nutricional\b)',re.I)
-META = re.compile(r'\b(?:kcal|calor[ií]as|saciedad|minutos|tiempo de preparaci[oó]n)\b',re.I)
+META = re.compile(r'(?:\b(?:kcal|calor[ií]as|saciedad|minutos|tiempo de preparaci[oó]n)\b|\d\s*(?:kcal|min(?:utos)?)\b|\bsaciedad\s*(?:alta|media|baja)\b)',re.I)
 
 
 def unit(value):
@@ -112,18 +112,75 @@ def _symbol_marker_end(line):
     # The remainder must look like a named, quantified ingredient, not prose
     # or a detached sign preceding a numeric amount.
     match = PAIR.search(line, pos)
-    if match is None or not line[pos:match.start()].strip(' :'):
+    if match is None:
+        qualitative = AL_GUSTO.search(line, pos)
+        if qualitative is None or not line[pos:qualitative.start()].strip(' :'):
+            return 0
+    elif not line[pos:match.start()].strip(' :'):
         return 0
     return pos
 
 
 # Deliberately narrow: a standalone misread bullet followed by a known food
 # word with initial capital, in a quantified OCR ingredient list.
-OCR_MARKER = re.compile(r'^\s*([eo])\s+(?=[A-ZÁÉÍÓÚÜÑ])')
+OCR_MARKER = re.compile(r'^\s*([eo])\s+(?=[^\W\d_])')
 OCR_FOODS = frozenset('pechuga pechugas pollo pavo calabacín calabacines tomate tomates garbanzo garbanzos cebolla cebollas patata patatas aceite salmón merluza bacalao huevo huevos edamame espárragos endivias zanahoria zanahorias arroz pasta lentejas alubias pimiento pimientos ajo sal agua yogur queso'.split())
 
 
-def _ingredient(line, *, ocr_list=False, list_evidence=False):
+# Known culinary phrases, not a closed list of permitted ingredients. Repair
+# only exact joined tokens of these phrases; never split an unknown word.
+CULINARY_PHRASES = (
+    'ajo en polvo', 'cebolla en polvo', 'pimentón en polvo', 'jengibre en polvo',
+    'sal yodada', 'sal marina', 'sal fina', 'sal gruesa',
+    'tomillo seco', 'orégano seco', 'perejil seco', 'romero seco', 'albahaca seca',
+    'eneldo seco', 'laurel seco', 'pimienta negra', 'pimienta blanca',
+    'aceite de oliva', 'aceite de oliva virgen extra', 'vinagre de manzana',
+    'queso emmental', 'queso fresco', 'pechuga de pollo', 'tomate cherry',
+    'harina de trigo', 'pan rallado', 'leche desnatada', 'a la plancha',
+    'a la parrilla', 'al horno', 'al vapor', 'al baño maría',
+)
+# Include contiguous groups of two or more words (e.g. "ala plancha"),
+# but only if a joined token maps to one unambiguous culinary phrase.
+_JOINED = {}
+for _phrase in CULINARY_PHRASES:
+    _words = _phrase.split()
+    for _i in range(len(_words)):
+        for _j in range(_i + 2, len(_words) + 1):
+            _part = ' '.join(_words[_i:_j])
+            # Very short joins can be real words ("ala", "al", "del").
+            if len(_part.replace(' ', '')) < 6:
+                continue
+            _JOINED.setdefault(_part.replace(' ', ''), set()).add(_part)
+_JOINED = {k: next(iter(v)) for k, v in _JOINED.items() if len(v) == 1}
+_JOINED_RE = re.compile(r'(?<![\w-])(?:' + '|'.join(map(re.escape, sorted(_JOINED, key=len, reverse=True))) + r')(?![\w-])', re.I)
+
+
+def _repair_words(text):
+    def expand(match):
+        token = match.group()
+        corrected = _JOINED.get(token.casefold())
+        if corrected is None: return token
+        if token.isupper(): return corrected.upper()
+        if token[0].isupper() and token[1:].islower(): return corrected.capitalize()
+        if token.islower(): return corrected
+        return token  # Preserve mixed-case brands/denominations.
+    text = _JOINED_RE.sub(expand, text)
+    # "ala" alone is legitimate (e.g. an ala de pollo). Only fix when
+    # the complete cooking expression makes the intended spacing clear.
+    return re.sub(r'(?<![\w-])ala(?=\s+(?:plancha|parrilla)\b)', 'a la', text, flags=re.I)
+
+
+AL_GUSTO = re.compile(r'(?<!\w)al\s*gusto\s*[.]?\s*$', re.I)
+# The ambiguous l/I is interpreted as 1 only in a colon-delimited quantity
+# followed by a count unit and, optionally, an explicit mass equivalence.
+COUNT_OCR = re.compile(r'(:\s*)(?:l|I|1)\s*(unidad(?:es)?)(?=\s*(?:\([^()]*\))?\s*$)')
+
+
+def _row_has_amount(line):
+    return bool(PAIR.search(line) or AL_GUSTO.search(line) or COUNT_OCR.search(line))
+
+
+def _ingredient(line, *, ocr_list=False, list_evidence=False, strong_letter_evidence=False):
     clean = line.strip()
     # First handle mixed/repeated detached symbols as a cluster. Restrict this
     # broader rule to OCR-capable sources in an identified ingredient section.
@@ -134,22 +191,34 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False):
         while (match := LIST_MARKER.match(clean)):
             clean = clean[match.end():].strip()
     marker = OCR_MARKER.match(clean)
-    if ocr_list and marker and PAIR.search(clean):
+    if ocr_list and marker:
         candidate = clean[marker.end():]
         food = re.match(r'[^\W\d_]+', candidate, re.UNICODE)
-        if food and food.group().casefold() in OCR_FOODS and (marker.group(1) == 'e' or list_evidence):
+        # Whole-list evidence extends to unknown foods and qualitative amounts.
+        # Keep the older narrow fallback for isolated, well-known quantified rows.
+        if _row_has_amount(candidate) and (strong_letter_evidence or
+            (PAIR.search(candidate) and food and food.group()[0].isupper()
+             and food.group().casefold() in OCR_FOODS and (marker.group(1) == 'e' or list_evidence))):
             clean = candidate
+    if ocr_list:
+        clean = COUNT_OCR.sub(r'\g<1>1 \2', clean)
+    qualitative = AL_GUSTO.search(clean)
+    if qualitative:
+        name = clean[:qualitative.start()].strip(' :')
+        if name and not PAIR.search(name):
+            return IngredientDraft(_repair_words(name) if ocr_list else name, '', 'al gusto', line)
     matches = list(PAIR.finditer(clean))
     if not matches:
-        if re.search(r'\bal gusto\b',clean,re.I):
-            return IngredientDraft(re.sub(r'\s*:?\s*al gusto\s*$','',clean,flags=re.I),'','al gusto',line)
-        return IngredientDraft(clean.rstrip(':'),'','',line)
+        name = clean.rstrip(':')
+        return IngredientDraft(_repair_words(name) if ocr_list else name,'','',line)
     first = matches[0]
     if first.start() and (clean[first.start()-1] in '-−/.,' or re.search(r'[-−]\s*$', clean[:first.start()])):
         return IngredientDraft(clean,'','',line)
     name = clean[:first.start()].strip(' :–—-')
     if not name:
         name = re.sub(r'^de\s+', '', clean[first.end():].split('(')[0].strip(' :–—-'), flags=re.I)
+    if ocr_list:
+        name = _repair_words(name)
     # Explicit parenthetic alternatives only; never sum representations.
     selected = first
     if len(matches) > 1:
@@ -174,18 +243,45 @@ TITLE_FROM_HEADING = re.compile(r'^(?:ingredientes\s+para\s+(?:hacer|preparar)|c
 def identify_recipe(text, source, meal_type=None):
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     draft = RecipeDraft(source, meal_type=meal_type, source_text=text)
-    # Prefer actual headings before ingredients; never use numbered cooking steps.
+    # Generic app label can acquire stray decorative OCR punctuation. Join
+    # consecutive title lines only with explicit label or continuation evidence.
+    ocr_source = Path(source).suffix.lower() in {'.png','.jpg','.jpeg','.webp','.pdf'}
     candidates = []
+    generic_label = False
     inferred = {canonical_text(m.group(1).strip()): m.group(1).strip() for line in lines if (m := TITLE_FROM_HEADING.match(line))}
     for line in lines:
         if INGREDIENT_HEADING.match(line) or PREPARATION_HEADING.match(line) or JOINT.search(line) or PAIR.search(line):
             break
-        if not META.search(line) and not STOP.search(line) and not re.fullmatch(r'comida|cena|dulces|receta\s*:?',' '.join(line.casefold().split())):
-            candidates.append(re.sub(r'^receta\s*:\s*','',line,flags=re.I))
-    title = candidates[0] if candidates else (next(iter(inferred.values())) if len(inferred)==1 else '')
+        if re.fullmatch(r'receta[\W_]*', line, re.I):
+            generic_label = True
+            continue
+        if META.search(line) or STOP.search(line):
+            if candidates: break
+            continue
+        if re.fullmatch(r'comida|cena|dulces', line, re.I):
+            continue
+        candidate = re.sub(r'^receta\s*:\s*','',line,flags=re.I)
+        if not candidates:
+            candidates.append(candidate)
+        elif ocr_source and len(candidates) < 4 and len(' '.join(candidates + [candidate])) <= 200 and (
+            candidate[0].islower() or re.search(r'\b(?:de|del|con|y|en|a|la|al|para)\s*$', candidates[-1], re.I)
+            or (generic_label and len(candidates) == 1 and not re.search(r'[.!?]$', candidates[-1]))):
+            candidates.append(candidate)
+        else:
+            break
+    title = ' '.join(candidates) if candidates else (next(iter(inferred.values())) if len(inferred)==1 else '')
+    if ocr_source: title = _repair_words(title)
     draft.name = title[:1].upper()+title[1:] if title else ''
     prep_index = next((i for i,x in enumerate(lines) if PREPARATION_HEADING.match(x)), None)
-    draft.preparation = '\n\n'.join(lines[prep_index+1:]) if prep_index is not None else text
+    if prep_index is not None:
+        steps = []
+        for line in lines[prep_index+1:]:
+            if INGREDIENT_HEADING.match(line) or JOINT.search(line) or re.match(r'^informaci[oó]n nutricional\b|^macronutrientes\b', line, re.I):
+                break
+            steps.append(line)
+        draft.preparation = '\n\n'.join(steps)
+    else:
+        draft.preparation = ''
     kcal_tokens = re.findall(r'(?<![\w.,])([+−-]?\d+(?:[.,]\d+)?)\s*kcal\b',text,re.I) + re.findall(r'\bkcal\s*:\s*([+−-]?\d+(?:[.,]\d+)?)',text,re.I)
     try:
         kcal_values = {quantity(token) for token in kcal_tokens}
@@ -208,9 +304,16 @@ def identify_recipe(text, source, meal_type=None):
             if not META.search(line): rows.append(line)
         # Letter cleanup only for OCR-capable sources in an explicit ingredient section.
         # For ambiguous 'o' require additional list-marker evidence; retain the raw line.
-        ocr_list = Path(source).suffix.lower() in {'.png','.jpg','.jpeg','.webp','.pdf'}
+        ocr_list = ocr_source
         list_evidence = any(LIST_MARKER.match(x) or (ocr_list and _symbol_marker_end(x)) for x in rows) or sum(bool(OCR_MARKER.match(x)) for x in rows) >= 2
-        draft.ingredients = [_ingredient(x, ocr_list=ocr_list, list_evidence=list_evidence) for x in rows]
+        # A recurring detached letter on a majority of recognizable ingredient
+        # rows is evidence of bullets, even for foods outside the vocabulary.
+        shaped = [x for x in rows if _row_has_amount(x)]
+        repeated = {letter for letter in ('e', 'o') if
+                    sum(bool((m := OCR_MARKER.match(x)) and m.group(1) == letter) for x in shaped) >= 2
+                    and sum(bool((m := OCR_MARKER.match(x)) and m.group(1) == letter) for x in shaped) * 2 > len(rows)}
+        draft.ingredients = [_ingredient(x, ocr_list=ocr_list, list_evidence=list_evidence,
+                             strong_letter_evidence=bool((m := OCR_MARKER.match(x)) and m.group(1) in repeated)) for x in rows]
         if ocr_list and any(OCR_MARKER.match(x.name) for x in draft.ingredients):
             draft.warnings.append('Posible marcador de lista ambiguo: revisa el nombre del ingrediente.')
     else:
