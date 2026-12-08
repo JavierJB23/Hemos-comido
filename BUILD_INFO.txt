@@ -1,6 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 05 — BUILD 01
-Base: BLOCK 04D FIX01 — QR ÚNICO — STABLE, CHECKPOINT B validado por el usuario en Windows e iPhone.
-Bloqueo individual, sustitución inteligente, regeneración parcial del menú, reconciliación de existencias del mismo periodo.
-SQLite v5: columna is_locked en active_weekly_plan_slots, copia previa y migración transaccional. Los planes v4 se conservan desbloqueados.
-HCQ2 y HEMOS COMPRADO WEB intactos. Sin nuevas dependencias, sin cambios de workflow ni de PyInstaller. BISEMANAL y MENSUAL no se habilitan.
-No declarar BLOCK 05 STABLE antes de compilar y validar manualmente en Windows.
+HEMOS COMIDO v0.1 — BLOCK 06 — BUILD 01
+Base: BLOCK 05 BUILD 01 STABLE, validado por el usuario en Windows.
+Plan activo único: weekly 7 días, biweekly 14 días, monthly 30 días inclusivos. Bloqueos y stock del periodo completo; navegación 1/2/5 páginas; QR HCQ2 intacto.
+SQLite v6: modalidad en cabecera, reconstrucción transaccional de tabla de slots con límite 0–29; copia pre-v6. El menú v5 queda semanal con sus bloqueos y existencias.
+Scoring semanal intacto; periodos largos evalúan ventanas móviles de siete días y diversidad de todo el periodo. Ajuste de geometría del detalle de biblioteca.
+No se habilitan BLOCK 07 ni BLOCK 08. Sin cambios de dependencias, workflow, empaquetado ni web. No declarar STABLE antes de validar Windows e iPhone.

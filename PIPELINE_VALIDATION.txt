@@ -1,7 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 05 — BUILD 01
-Nombre de build: HEMOS_COMIDO_BLOCK05_BUILD01.
-385 nombres de pruebas del checkpoint anterior conservados; 57 nuevos (43 Python y 14 Qt). Total previsto 442.
-Python no gráfico: 289 pruebas previstas. Qt/branding: 153 pendientes de ejecución con PySide6. La validación no gráfica no sustituye al runner Windows.
-Se actualizan expectativas expresas de esquema v5 y título, y se adapta el doble de planificación UI a la nueva comprobación de estado esperado.
-Migración v4 real, transacciones, sustitución y regeneración, existencias, HCQ2 y regresión de bloques anteriores.
-No cambios de requirements, workflow, PyInstaller, web ni protocolo HCQ2.
+HEMOS COMIDO v0.1 — BLOCK 06 — BUILD 01
+Nombre de build: HEMOS_COMIDO_BLOCK06_BUILD01
+442 nombres de pruebas de BLOCK 05 conservados; 43 nuevos (29 Python y 14 Qt). Total previsto 485: 318 no gráficas y 167 Qt/branding.
+Las expectativas que cambian explícitamente son versión de esquema v6, título, habilitación HOME y proyección histórica de columnas en pruebas de migración. No se eliminan pruebas.
+Migración desde v5 exacto, periodos 7/14/30, calendario, repeticiones, bloqueos y stock, atomicidad, QR HCQ2 y geometría real de biblioteca.
+Las pruebas locales no sustituyen Qt ni el runner Windows. Se conserva el workflow de compilación portable, sus versiones y recursos.
