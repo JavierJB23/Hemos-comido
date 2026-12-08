@@ -51,7 +51,7 @@ class FakePlanningService:
         self.load_calls += 1
         return self.active
 
-    def generate_and_persist(self, start_date, generation_seed=None):
+    def generate_and_persist(self, start_date, generation_seed=None, *, expected=None):
         self.generate_calls.append(start_date)
         return self.active
 
@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 04D FIX01 — QR ÚNICO")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 05 BUILD 01")
             self.assertEqual(window.stack.count(), 5)
             self.assertFalse(window.windowIcon().isNull())
             self.assertEqual(len(window.tables), 3)  # regresión BLOCK 01
