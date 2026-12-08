@@ -62,6 +62,9 @@ class SessionManager:
         self.pc_busy = False
         self.temp = None
         self.terminals = {}
+        self.shopping = None
+        self.shopping_receipts = set()
+        self.allow_upload = False
 
     def _remember_terminal(self, reason):
         if self.session:
@@ -77,6 +80,9 @@ class SessionManager:
             self._remember_terminal("expired")
             self.interrupted = self.interrupted or bool(self.batch or self.receiving)
             self.session = None
+            self.shopping = None
+            self.shopping_receipts.clear()
+            self.allow_upload = False
             self.batch = None
             self.connected = False
             self.log.info('Sesión móvil caducada; recibidos pendientes: %d', len(self.pending))
@@ -85,7 +91,7 @@ class SessionManager:
             self.interrupted = True
             self.log.info('Lote móvil interrumpido; archivos válidos conservados')
 
-    def ensure(self):
+    def ensure(self, allow_upload=True):
         with self.lock:
             self._expire()
             if self.closed:
@@ -94,6 +100,8 @@ class SessionManager:
                 self.session = Session(secrets.token_urlsafe(32), self.clock() + SESSION_SECONDS)
                 self.connected = False
                 self.log.info('Nueva sesión móvil (15 minutos)')
+            if allow_upload:
+                self.allow_upload = True
             return self.session
 
     def authorize(self, token):
@@ -114,6 +122,7 @@ class SessionManager:
                         connected=self.connected, receiving=self.receiving, batch=bool(self.batch),
                         active=self.session is not None, processing=bool(self.leased or self.pc_busy),
                         count=len(self.pending), interrupted=self.interrupted,
+                        shopping_available=self.shopping is not None, shopping_receipts=len(self.shopping_receipts),
                         can_review=bool(self.pending) and not (self.batch or self.receiving or self.leased or self.pc_busy))
 
     def public_status(self, token):
@@ -123,15 +132,51 @@ class SessionManager:
             if self.session and hmac.compare_digest(self.session.token, token):
                 st = self.status()
                 return dict(state='active', remaining=st['remaining'], processing=st['processing'],
-                            can_send=not (self.batch or self.receiving or self.pending or self.leased or self.pc_busy))
+                            can_send=self.allow_upload and not (self.batch or self.receiving or self.pending or self.leased or self.pc_busy),
+                            upload_allowed=self.allow_upload,
+                            shopping=(dict(list_id=self.shopping[0]['list_id'], start_date=self.shopping[0]['start_date'],
+                                           end_date=self.shopping[0]['end_date'], count=len(self.shopping[0]['items']),
+                                           app_url=self.shopping[2]) if self.shopping else None))
             record = self.terminals.get(hashlib.sha256(token.encode()).digest())
             if record:
                 return dict(state=record[0], remaining=0, processing=False, can_send=False)
             raise TransferError('Sesión no disponible. Escanea un QR nuevo.', 410)
 
+    def prepare_shopping(self, payload, app_url):
+        from .shopping_export import validate_export, validate_app_url, _json
+        raw = _json(validate_export(payload))
+        url = validate_app_url(app_url)
+        with self.lock:
+            self.ensure(allow_upload=False)
+            # Snapshot, not a mutable reference to the UI or database.
+            if self.shopping is None or self.shopping[0]['list_id'] != payload['list_id']:
+                self.shopping_receipts.clear()
+            self.shopping = (json.loads(raw), raw, url)
+            return self.session
+
+    def shopping_download(self, token, list_id):
+        with self.lock:
+            self.authorize(token)
+            if not self.shopping or self.shopping[0]['list_id'] != list_id:
+                raise TransferError('Lista no autorizada o sustituida.', 404)
+            self.connected = True
+            from .shopping_export import filename
+            return self.shopping[1], filename(self.shopping[0])
+
+    def shopping_received(self, token, list_id, receipt):
+        with self.lock:
+            self.shopping_download(token, list_id)
+            if not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', receipt):
+                raise TransferError('Confirmación no válida.')
+            if len(self.shopping_receipts) < 100:
+                self.shopping_receipts.add(receipt)
+            return len(self.shopping_receipts)
+
     def begin(self, token, count, total):
         with self.lock:
             self.authorize(token)
+            if not self.allow_upload:
+                raise TransferError('La carga de recetas no está autorizada en esta sesión.', 403)
             if self.batch or self.receiving or self.pending or self.leased or self.pc_busy:
                 raise TransferError('El PC está recibiendo o revisando otro lote. Inténtalo después.', 409)
             if not 1 <= count <= MAX_FILES or count + len(self.pending) > MAX_FILES:
@@ -248,6 +293,9 @@ class SessionManager:
             self._remember_terminal('closed')
             self.interrupted = self.interrupted or bool(self.batch or self.receiving)
             self.session = self.batch = None
+            self.shopping = None
+            self.shopping_receipts.clear()
+            self.allow_upload = False
             self.connected = False
             self.log.info('Sesión móvil finalizada explícitamente')
 
@@ -382,13 +430,15 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # URLs contain bearer tokens; never log them.
 
-    def _response(self, status, body, content_type='application/json; charset=utf-8'):
+    def _response(self, status, body, content_type='application/json; charset=utf-8', attachment=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        if attachment:
+            self.send_header('Content-Disposition', f'attachment; filename="{attachment}"')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
@@ -401,7 +451,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') != expected:
             raise TransferError('Dirección no válida.', 403)
         url = urlsplit(self.path)
-        match = re.fullmatch(r'/s/([A-Za-z0-9_-]{43})(?:/(begin|upload|finish|icon|status))?/?', url.path)
+        match = re.fullmatch(r'/s/([A-Za-z0-9_-]{43})(?:/(begin|upload|finish|icon|status|shopping|shopping-received))?/?', url.path)
         if not match:
             raise TransferError('Ruta no disponible.', 404)
         token, op = match.groups()
@@ -425,6 +475,10 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             # Terminal receipts allow no transfer or resource permissions.
             manager.authorize(token)
+            if not post and op == 'shopping':
+                raw, filename = manager.shopping_download(token, q.get('id', [''])[0])
+                self._response(200, raw, 'application/json; charset=utf-8', attachment=filename)
+                return
             if not post and op == 'icon':
                 self._response(200, resource_path('assets/AppIcon.png').read_bytes(), 'image/png')
                 return
@@ -434,7 +488,7 @@ class _Handler(BaseHTTPRequestHandler):
             if origin and origin != 'http://' + self.headers['Host']:
                 raise TransferError('Origen no autorizado.', 403)
             lengths = self.headers.get_all('Content-Length') or []
-            if not lengths and op in ('begin', 'finish'):
+            if not lengths and op in ('begin', 'finish', 'shopping-received'):
                 size = 0
             elif len(lengths) == 1 and lengths[0].isdigit():
                 size = int(lengths[0])
@@ -442,7 +496,9 @@ class _Handler(BaseHTTPRequestHandler):
                 raise TransferError('Tamaño de transferencia no válido.', 411)
             def arg(name):
                 return q[name][0]
-            if op == 'begin' and size == 0:
+            if op == 'shopping-received' and size == 0:
+                result = {'received': manager.shopping_received(token, arg('id'), arg('receipt'))}
+            elif op == 'begin' and size == 0:
                 result = {'batch': manager.begin(token, int(arg('count')), int(arg('total')))}
             elif op == 'upload':
                 manager.receive(token, arg('batch'), arg('name'), size, self.rfile.read1)
@@ -487,14 +543,21 @@ class MobileTransferService:
         self.server = None
         self.thread = None
 
-    def open(self):
+    def open(self, allow_upload=True):
         if self.server is None:
             host = self.host or local_ipv4()
             self.server = _Server((host, 0), self.manager)
             self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .1}, daemon=True)
             self.thread.start()
             self.manager.log.info('Servidor móvil privado iniciado en %s:%d', *self.server.server_address)
-        session = self.manager.ensure()
+        session = self.manager.ensure(allow_upload=allow_upload)
+        host, port = self.server.server_address
+        return f'http://{host}:{port}/s/{session.token}/'
+
+    def open_shopping(self, payload, app_url):
+        self.open(allow_upload=False)
+        # prepare may legitimately replace a token that expired during preparation.
+        session = self.manager.prepare_shopping(payload, app_url)
         host, port = self.server.server_address
         return f'http://{host}:{port}/s/{session.token}/'
 

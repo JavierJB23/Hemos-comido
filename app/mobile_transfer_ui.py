@@ -8,24 +8,34 @@ from .mobile_transfer import qr_png
 
 
 class MobileTransferDialog(QDialog):
-    def __init__(self, service, parent=None):
+    def __init__(self, service, parent=None, *, shopping=None, app_url=None):
         super().__init__(parent)
         self.service = service
-        self.setWindowTitle('HEMOS PENSADO · Carga móvil')
+        self.shopping = shopping
+        self.app_url = app_url
+        self.receipts_at_open = 0
+        self.setWindowTitle('HEMOS ENVIADO AL MÓVIL' if shopping is not None else 'HEMOS PENSADO · Carga móvil')
         self.setWindowIcon(application_icon())
         self.setStyleSheet(STYLE)
         self.setMinimumWidth(420)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(25, 20, 25, 20)
         layout.setSpacing(10)
-        title = QLabel('Escanea el código QR')
+        title = QLabel('HEMOS ENVIADO AL MÓVIL' if shopping is not None else 'Escanea el código QR')
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet('font-size:23px;font-weight:750;color:#4d563c;')
         layout.addWidget(title)
         instructions = QLabel('Abre la cámara del iPhone y escanea el QR. Ambos dispositivos deben estar en la misma red privada. Si Windows pregunta, permite el acceso solo en redes privadas.')
+        if shopping is not None:
+            instructions.setText("Escanea el código QR para llevarte nuestra compra. Descarga el archivo e impórtalo en Hemos Comprado. Ambos dispositivos deben estar en la misma red privada.")
         instructions.setWordWrap(True)
         instructions.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(instructions)
+        if shopping is not None:
+            dates = [shopping[key].split("-")[::-1] for key in ("start_date", "end_date")]
+            summary = QLabel(f"{'/'.join(dates[0])} — {'/'.join(dates[1])} · {len(shopping['items'])} productos")
+            summary.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(summary)
         self.qr = QLabel()
         self.qr.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.qr.setAccessibleName('Código QR de la sesión móvil')
@@ -50,6 +60,8 @@ class MobileTransferDialog(QDialog):
         close.clicked.connect(self.reject)
         row.addWidget(end); row.addWidget(close); layout.addLayout(row)
         note = QLabel('Cerrar conserva la sesión y los archivos recibidos. Desconectar invalida el QR, pero conserva los archivos completos recibidos.')
+        if shopping is not None:
+            note.setText("Cerrar conserva la sesión para otro móvil. La recepción no confirma el guardado offline: compruébalo en el teléfono antes de salir.")
         note.setWordWrap(True)
         note.setStyleSheet('color:#726d61;font-size:12px;')
         layout.addWidget(note)
@@ -63,7 +75,11 @@ class MobileTransferDialog(QDialog):
     def open_session(self):
         self.error = None
         try:
-            self.url = self.service.open()
+            if self.shopping is None:
+                self.url = self.service.open()
+            else:
+                self.url = self.service.open_shopping(self.shopping, self.app_url)
+                self.receipts_at_open = self.service.manager.status()["shopping_receipts"]
             pix = QPixmap()
             if not pix.loadFromData(qr_png(self.url)):
                 raise RuntimeError('No se pudo dibujar el QR.')
@@ -90,6 +106,17 @@ class MobileTransferDialog(QDialog):
         elif not remaining:
             message = 'Sesión caducada.'
             self.qr.clear()
+        elif self.shopping is not None:
+            if st['shopping_receipts'] > self.receipts_at_open:
+                message = 'Lista recibida por el navegador. Comprueba el guardado offline en el móvil.'
+                # Close after a confirmed browser receipt, not a claim of offline readiness.
+                self.accept()
+            elif st['shopping_receipts']:
+                message = 'Lista ya recibida. Puedes descargarla en otro móvil.'
+            elif st['connected']:
+                message = 'Móvil conectado. Descarga la lista en el teléfono.'
+            else:
+                message = 'Esperando conexión…'
         elif st['receiving'] or st['batch']:
             message = 'Recibiendo archivos…'
         elif st['count']:

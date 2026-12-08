@@ -1872,12 +1872,16 @@ class PantryPage(BackgroundImagePage):
 
 class ShoppingListPage(BackgroundImagePage):
     back_requested = Signal()
+    mobile_requested = Signal(object)
+    mobile_config_requested = Signal()
 
     def __init__(self, shopping_service: ShoppingApplicationService, logger: logging.Logger, parent=None):
         super().__init__("assets/FondoInterior.png", parent)
         self.shopping_service = shopping_service
         self.logger = logger
         self.setObjectName("ShoppingListPage")
+        self.export_snapshot = None
+        self.mobile_indicator = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(30, 22, 30, 24)
@@ -1891,6 +1895,7 @@ class ShoppingListPage(BackgroundImagePage):
         back.clicked.connect(lambda: self.back_requested.emit())
         top.addWidget(back)
         top.addStretch()
+        self.mobile_header = top
         root.addLayout(top)
 
         panel = QFrame()
@@ -1915,6 +1920,29 @@ class ShoppingListPage(BackgroundImagePage):
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.subtitle.setStyleSheet(f"font-size: 13px; color: {MUTED}; background: transparent;")
         panel_layout.addWidget(self.subtitle)
+        from .import_review_ui import vector_icon
+        self.send_mobile_button = QPushButton("HEMOS ENVIADO AL MÓVIL")
+        self.send_mobile_button.setIcon(vector_icon("assets/icons/mobile.svg"))
+        self.send_mobile_button.setStyleSheet(PRIMARY_BUTTON_STYLE)
+        self.send_mobile_button.setMinimumHeight(44)
+        self.send_mobile_button.setEnabled(False)
+        self.send_mobile_button.clicked.connect(self._send_mobile)
+        transfer_actions = QHBoxLayout()
+        transfer_actions.addStretch()
+        transfer_actions.addWidget(self.send_mobile_button)
+        self.configure_mobile_button = QPushButton("Configurar móvil")
+        self.configure_mobile_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.configure_mobile_button.setMinimumHeight(44)
+        self.configure_mobile_button.clicked.connect(lambda: self.mobile_config_requested.emit())
+        transfer_actions.addWidget(self.configure_mobile_button)
+        transfer_actions.addStretch()
+        panel_layout.addLayout(transfer_actions)
+        self.transfer_status = QLabel("")
+        self.transfer_status.setWordWrap(True)
+        self.transfer_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.transfer_status.setStyleSheet(f"font-size: 13px; color: {OLIVE}; background: transparent;")
+        self.transfer_status.hide()
+        panel_layout.addWidget(self.transfer_status)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -1947,7 +1975,14 @@ class ShoppingListPage(BackgroundImagePage):
                     if child.widget() is not None:
                         child.widget().deleteLater()
 
+    def _send_mobile(self):
+        if self.export_snapshot is not None:
+            self.mobile_requested.emit(self.export_snapshot)
+
     def enter(self):
+        self.export_snapshot = None
+        self.transfer_status.hide()
+        self.send_mobile_button.setEnabled(False)
         self._clear_rows()
         try:
             plan, shopping_list = self.shopping_service.build_active_shopping_list()
@@ -1955,6 +1990,14 @@ class ShoppingListPage(BackgroundImagePage):
             self.logger.exception("No se pudo abrir HEMOS COMPRADO: %s", exc)
             QMessageBox.critical(self, "HEMOS COMPRADO", f"No se pudo calcular la lista de la compra.\n\n{exc}")
             return
+        from .shopping_export import export_list
+        try:
+            self.export_snapshot = export_list(plan, shopping_list)
+            self.send_mobile_button.setEnabled(bool(shopping_list.items))
+        except (ValueError, TypeError, OverflowError):
+            self.logger.warning("No se pudo preparar la lista móvil; la lista de compra sigue disponible")
+            self.transfer_status.setText("No se ha podido preparar esta lista para el móvil.")
+            self.transfer_status.show()
         end = plan.start_date + timedelta(days=6)
         self.subtitle.setText(
             f"Lista de la compra · {plan.start_date.strftime('%d/%m/%Y')} — {end.strftime('%d/%m/%Y')}"
@@ -2012,7 +2055,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04C BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04D BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -2043,6 +2086,8 @@ class MainWindow(QMainWindow):
         self.library_page.back_requested.connect(self.show_home)
         self.pantry_page.back_requested.connect(self.show_weekly)
         self.shopping_page.back_requested.connect(self.show_weekly)
+        self.shopping_page.mobile_requested.connect(self.send_shopping_mobile)
+        self.shopping_page.mobile_config_requested.connect(self.configure_shopping_mobile)
 
         # Compatibilidad de diagnóstico/regresión con BLOCK 01.
         self.tables = self.library_page.tables
@@ -2081,8 +2126,53 @@ class MainWindow(QMainWindow):
 
     def show_shopping(self):
         self.shopping_page.enter()
+        self._shopping_connection_indicator()
         self._normal_window_limits()
         self.stack.setCurrentWidget(self.shopping_page)
+
+    def _shopping_connection_indicator(self):
+        controller = self.library_page.mobile_controller
+        if controller is not None and self.shopping_page.mobile_indicator is None:
+            from .mobile_transfer_ui import SessionIndicator
+            self.shopping_page.mobile_indicator = SessionIndicator(controller, self.shopping_page)
+            self.shopping_page.mobile_header.addWidget(self.shopping_page.mobile_indicator)
+
+    def configure_shopping_mobile(self):
+        from .shopping_export import load_app_url, save_app_url
+        from PySide6.QtWidgets import QInputDialog
+        value, ok = QInputDialog.getText(self, 'HEMOS ENVIADO AL MÓVIL',
+            'Pega la URL HTTPS de Hemos Comprado (GitHub Pages). No se enviará ninguna lista a esa dirección.',
+            text=load_app_url())
+        if not ok:
+            return ''
+        try:
+            return save_app_url(value)
+        except (ValueError, OSError):
+            QMessageBox.warning(self, 'HEMOS ENVIADO AL MÓVIL', 'No se pudo guardar la dirección HTTPS. Compruébala e inténtalo otra vez.')
+            return ''
+
+    def send_shopping_mobile(self, payload):
+        from .shopping_export import load_app_url
+        from .mobile_transfer_ui import MobileTransferDialog
+        if not payload.get('items'):
+            return
+        url = load_app_url() or self.configure_shopping_mobile()
+        if not url:
+            return
+        controller = self.library_page._ensure_mobile_controller()
+        self._shopping_connection_indicator()
+        dialog = MobileTransferDialog(controller.service, self.shopping_page, shopping=payload, app_url=url)
+        controller.dialog = dialog
+        try:
+            controller.changed.emit(controller.service.manager.status())
+            dialog.exec()
+        finally:
+            controller.dialog = None
+            dialog.deleteLater()
+        # A browser receipt does not prove that iOS saved the file or installed the PWA.
+        if controller.service.manager.status()['shopping_receipts']:
+            self.shopping_page.transfer_status.setText('Lista recibida por el navegador. Comprueba el archivo y la disponibilidad offline en el móvil.')
+            self.shopping_page.transfer_status.show()
 
     def refresh_library(self):
         self.library_page.refresh_library()
