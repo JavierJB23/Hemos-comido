@@ -1,5 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 04D — FIX01 — QR ÚNICO — CHECKPOINT B
-365 nombres de tests BUILD01 conservados; 379 del FIX01 QR único anterior conservados; 6 nuevas pruebas (3 Python y 3 Qt). Total previsto 385.
-Python no gráfico: 246 pruebas. Qt/branding: 139 pendientes de GitHub. La validación local no sustituye al runner Windows.
-CHECKPOINT A validado por el usuario en iPhone. Se conserva el decodificador HCQ2 publicado. Sin cambios en workflow, requirements, SQLite ni PyInstaller.
-Nombre de build: HEMOS_COMIDO_BLOCK04D_FIX01.
+HEMOS COMIDO v0.1 — BLOCK 05 — BUILD 01
+Nombre de build: HEMOS_COMIDO_BLOCK05_BUILD01.
+385 nombres de pruebas del checkpoint anterior conservados; 57 nuevos (43 Python y 14 Qt). Total previsto 442.
+Python no gráfico: 289 pruebas previstas. Qt/branding: 153 pendientes de ejecución con PySide6. La validación no gráfica no sustituye al runner Windows.
+Se actualizan expectativas expresas de esquema v5 y título, y se adapta el doble de planificación UI a la nueva comprobación de estado esperado.
+Migración v4 real, transacciones, sustitución y regeneración, existencias, HCQ2 y regresión de bloques anteriores.
+No cambios de requirements, workflow, PyInstaller, web ni protocolo HCQ2.

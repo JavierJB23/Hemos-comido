@@ -1,6 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 04D — FIX01 — QR ÚNICO
-CHECKPOINT B — INTEGRACIÓN WINDOWS
-Base de actualización: BLOCK 04D — BUILD 01 Windows (sin aplicar parches intermedios).
-CHECKPOINT A — WEB STABLE: validado por el usuario en iPhone, incluido el QR grande y funcionamiento offline. No republicar la web.
-HCQ2 óptico único, respaldo JSON, sin sesión ni servidor para la compra. SQLite v4, generador y servicios de compra intactos. Sin nuevas dependencias Windows.
-No declarar BLOCK 04D ni BLOCK 04 STABLE hasta compilar y validar Windows → iPhone.
+HEMOS COMIDO v0.1 — BLOCK 05 — BUILD 01
+Base: BLOCK 04D FIX01 — QR ÚNICO — STABLE, CHECKPOINT B validado por el usuario en Windows e iPhone.
+Bloqueo individual, sustitución inteligente, regeneración parcial del menú, reconciliación de existencias del mismo periodo.
+SQLite v5: columna is_locked en active_weekly_plan_slots, copia previa y migración transaccional. Los planes v4 se conservan desbloqueados.
+HCQ2 y HEMOS COMPRADO WEB intactos. Sin nuevas dependencias, sin cambios de workflow ni de PyInstaller. BISEMANAL y MENSUAL no se habilitan.
+No declarar BLOCK 05 STABLE antes de compilar y validar manualmente en Windows.
