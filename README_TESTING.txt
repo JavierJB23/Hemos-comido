@@ -1,9 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 04C — BUILD 01
-Validación en Windows (descomprimir distribución portable y ejecutar Hemos Comido.exe).
-1. Confirmar biblioteca, menú activo, almacenado y anotaciones anteriores.
-2. En HEMOS PENSADO seleccionar receta: solo Ingrediente / Cantidad / Unidad; nombres largos y tabla adaptable. Confirmar número 12, 18, 24 en el selector y cambios de cursor; comprobar cursiva, una fila de herramientas en ancho suficiente y dos en ancho reducido.
-3. Verificar los cuatro contextos (integrado, ampliado, HEMOS EDITADO y revisión PC/móvil), autoguardado 750 ms y cancelación, texto original conservado.
-4. SEMANAL: fecha y HEMOS DECIDIDO en una línea, calendario español completo con días contiguos atenuados; abrir desde fecha e icono; cambiar fecha sin generar y comprobar indicación y menú/almacenado intactos. Regresar a HOME y SEMANAL; fecha anterior recuperada.
-5. Generar desde miércoles 09/12/2026: siete días hasta martes 15/12/2026. HEMOS ALMACENADO/COMPRADO funcionan. Probar nombres largos. En ventana amplia comprobar 4+3 centrados, sin scroll innecesario. Restaurar/reducir tamaño: scroll vertical y todas las tarjetas accesibles; distribución de menos columnas si no caben cuatro. Probar 1920x1080, 1600x900, 1366x768 y 100/125/150% si es posible.
-6. Cerrar y abrir: plan activo y notas preservados. Importar desde PC y QR. Confirmar que no hay regresiones.
-No se requiere Python, PySide6 ni terminal local. No declarar STABLE hasta validación manual.
+HEMOS COMIDO v0.1 — BLOCK 04D — BUILD 01
+1. Compilar en el repositorio privado existente, Actions > Build Windows portable > Run workflow > HEMOS_COMIDO_BLOCK04D_BUILD01. Esperar 365 pruebas antes de empaquetar.
+2. Configurar el repositorio público independiente con el paquete web entregado, Settings > Pages > Source GitHub Actions; Actions > Publicar Hemos Comprado > Run workflow. No publicar el proyecto privado ni listas.
+3. Configurar en iPhone Safari Descargas > En mi iPhone. Abrir URL HTTPS publicada, compartir > añadir a pantalla de inicio > abrir como app web si se ofrece. Abrir icono conectado y comprobar preparación offline.
+4. Abrir Windows, HEMOS COMPRADO > HEMOS ENVIADO AL MÓVIL; pegar URL HTTPS publicada la primera vez. Escanear QR, DESCARGAR LISTA, comprobar archivo en Archivos > En mi iPhone > Descargas. Alternativa: enlace de descarga directa. Abrir icono Hemos Comprado, IMPORTAR LISTA y elegir el JSON. No se comparte el almacenamiento entre Safari y app instalada.
+5. Comparar productos/cantidades; marcar varios. Comprobar 'Lista guardada' y 'Disponible sin conexión'. Desconectar sesión, cerrar Hemos Comido, apagar PC, desactivar Wi-Fi y datos mediante modo avión, cerrar completamente app y abrir icono. Marcar/desmarcar/ocultar; cerrar y volver a abrir. Repetir tras 15 minutos. Si falla, no declarar STABLE.
+6. Comprobar duplicados, listas nuevas/modificadas, eliminación confirmada, reset, respaldo y dos móviles independientes. Importación de recetas PC/QR, editor, plan, compra y almacenado sin regresión.

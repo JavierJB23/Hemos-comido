@@ -1,4 +1,4 @@
-HEMOS COMIDO v0.1 — BLOCK 04C — BUILD 01
-Base: BLOCK 04B BUILD 01, funcionalmente validado por el usuario en Windows.
-Alcance: optimización visual semanal y refinamientos pendientes del editor. Selector numérico de tamaño pintado explícitamente, barra adaptable de una/dos filas e icono cursiva; biblioteca visible de tres columnas; calendario y cabecera semanal compactos, indicación de fecha pendiente y post-it adaptables con scroll de seguridad. SQLite v4, notas, planificación, importación, OCR, sesiones y compra intactos.
-No se realiza FIX01 de 04B ni se adelanta 04D. BUILD 01 de 04C no está STABLE hasta la validación real Windows.
+HEMOS COMIDO v0.1 — BLOCK 04D — BUILD 01
+Base: BLOCK 04C BUILD 01 STABLE, validado por el usuario en Windows.
+Alcance: HEMOS ENVIADO AL MÓVIL. Exportación read-only del resultado real de compra; una sesión QR compartida; descarga local de JSON; PWA HTTPS independiente con IndexedDB, Service Worker y recursos estáticos. No migración SQLite. Windows no recibe marcas móviles. No se adelanta BLOCK 05.
+La PWA se entrega en un ZIP independiente y requiere publicación inicial por el usuario. No se declara STABLE antes de validar Windows e iPhone en modo avión.
