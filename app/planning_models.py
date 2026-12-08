@@ -2,10 +2,20 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from enum import Enum
 
 from .models import MealType
+
+
+PERIOD_DAYS = {"weekly": 7, "biweekly": 14, "monthly": 30}
+PERIOD_LABELS = {"weekly": "SEMANAL", "biweekly": "BISEMANAL", "monthly": "MENSUAL"}
+
+
+def period_days(period_type: str) -> int:
+    if not isinstance(period_type, str) or period_type not in PERIOD_DAYS:
+        raise ValueError("Modalidad de planificación no válida")
+    return PERIOD_DAYS[period_type]
 
 
 class NutritionGroup(str, Enum):
@@ -66,6 +76,20 @@ class WeeklyPlan:
     score: float | None = None
     candidates_evaluated: int = 0
     group_counts: dict[str, int] = field(default_factory=dict, compare=False)
+
+    period_type: str = "weekly"
+
+    @property
+    def days(self):
+        return period_days(self.period_type)
+
+    @property
+    def end_date(self):
+        return self.start_date + timedelta(days=self.days-1)
+
+    @property
+    def period_key(self):
+        return self.period_type, self.start_date
 
     def slots_for(self, meal_type: MealType) -> tuple[PlanSlot, ...]:
         return tuple(slot for slot in self.slots if slot.meal_type == meal_type)

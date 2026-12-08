@@ -10,7 +10,7 @@ from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 class RecipeRepository:
@@ -120,6 +120,8 @@ class RecipeRepository:
                 self._migrate_v4(conn, existed)
             if current < 5:
                 self._migrate_v5(conn, existed)
+            if current < 6:
+                self._migrate_v6(conn, existed)
         finally:
             conn.close()
 
@@ -175,6 +177,37 @@ class RecipeRepository:
             conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (5, datetime.now(timezone.utc).isoformat()))
             conn.commit()
             self.logger.info("Migración v5 completada")
+        except Exception:
+            conn.rollback()
+            raise
+
+    def _migrate_v6(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = self.path.with_name(self.path.name + ".pre-v6-" + stamp + ".bak")
+            with closing(sqlite3.connect(backup)) as target:
+                conn.backup(target)
+            self.logger.info("Copia SQLite antes de v6: %s", backup)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ALTER TABLE active_weekly_plan ADD COLUMN period_type TEXT NOT NULL DEFAULT 'weekly' CHECK(period_type IN ('weekly','biweekly','monthly'))")
+            conn.execute("""CREATE TABLE active_plan_slots_v6 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                plan_id INTEGER NOT NULL REFERENCES active_weekly_plan(id) ON DELETE CASCADE,
+                day_index INTEGER NOT NULL CHECK(day_index BETWEEN 0 AND 29),
+                slot_date TEXT NOT NULL,
+                meal_type TEXT NOT NULL CHECK(meal_type IN ('COMIDA','CENA')),
+                recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE RESTRICT,
+                is_locked INTEGER NOT NULL DEFAULT 0 CHECK(is_locked IN (0,1)),
+                UNIQUE(plan_id, slot_date, meal_type), UNIQUE(plan_id, day_index, meal_type))""")
+            conn.execute("INSERT INTO active_plan_slots_v6 SELECT id,plan_id,day_index,slot_date,meal_type,recipe_id,is_locked FROM active_weekly_plan_slots")
+            conn.execute("DROP TABLE active_weekly_plan_slots")
+            conn.execute("ALTER TABLE active_plan_slots_v6 RENAME TO active_weekly_plan_slots")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v6: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (6, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+            self.logger.info("Migración v6 completada")
         except Exception:
             conn.rollback()
             raise

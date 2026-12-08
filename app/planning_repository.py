@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from .models import MealType
-from .planning_models import CatalogIngredient, CatalogRecipe, PlanSlot, WeeklyPlan
+from .planning_models import CatalogIngredient, CatalogRecipe, PlanSlot, WeeklyPlan, period_days
 
 
 class SQLiteRecipeCatalogRepository:
@@ -70,10 +70,10 @@ class SQLiteActiveWeeklyPlanRepository:
 
     def _load(self, conn):
         header = conn.execute(
-            "SELECT id, start_date, generation_seed FROM active_weekly_plan WHERE id=1"
+            "SELECT id, start_date, generation_seed, period_type FROM active_weekly_plan WHERE id=1"
         ).fetchone()
         if header is None:
-            self.logger.info("PLAN SEMANAL ACTIVO: no existe")
+            self.logger.info("PLAN ACTIVO: no existe")
             return None
         rows = conn.execute(
             """
@@ -84,8 +84,8 @@ class SQLiteActiveWeeklyPlanRepository:
             ORDER BY s.day_index, CASE s.meal_type WHEN 'COMIDA' THEN 0 ELSE 1 END
             """
         ).fetchall()
-        if len(rows) != 14:
-            raise RuntimeError(f"PLAN SEMANAL ACTIVO corrupto: se esperaban 14 slots y hay {len(rows)}")
+        if len(rows) != 2 * period_days(header["period_type"]):
+            raise RuntimeError(f"PLAN ACTIVO corrupto: número de slots inválido ({len(rows)})")
         slots = tuple(
             PlanSlot(
                 day_index=int(row["day_index"]),
@@ -101,12 +101,13 @@ class SQLiteActiveWeeklyPlanRepository:
             start_date=date.fromisoformat(header["start_date"]),
             generation_seed=int(header["generation_seed"]),
             slots=slots,
+            period_type=header["period_type"],
         )
         self._validate_plan(plan)
         self.logger.info(
-            "PLAN SEMANAL ACTIVO cargado | inicio=%s | seed=%s | slots=14",
-            plan.start_date.strftime("%d/%m/%Y"),
-            plan.generation_seed,
+            "PLAN ACTIVO cargado | modalidad=%s | inicio=%s | seed=%s | slots=%d",
+            plan.period_type, plan.start_date.strftime("%d/%m/%Y"),
+            plan.generation_seed, len(plan.slots),
         )
         return plan
 
@@ -123,20 +124,20 @@ class SQLiteActiveWeeklyPlanRepository:
             self._validate_categories(conn, plan)
             conn.execute("DELETE FROM active_weekly_plan WHERE id=1")
             conn.execute(
-                "INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at) VALUES (1,?,?,?,?)",
-                (plan.start_date.isoformat(), int(plan.generation_seed), now, now),
+                "INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at,period_type) VALUES (1,?,?,?,?,?)",
+                (plan.start_date.isoformat(), int(plan.generation_seed), now, now, plan.period_type),
             )
             for slot in plan.slots:
                 self._insert_slot(conn, slot)
             conn.commit()
             self.logger.info(
-                "PLAN SEMANAL ACTIVO persistido: COMMIT | inicio=%s | seed=%s | slots=14",
-                plan.start_date.strftime("%d/%m/%Y"),
-                plan.generation_seed,
+                "PLAN ACTIVO persistido: COMMIT | modalidad=%s | inicio=%s | seed=%s | slots=%d",
+                plan.period_type, plan.start_date.strftime("%d/%m/%Y"),
+                plan.generation_seed, len(plan.slots),
             )
         except Exception as exc:
             conn.rollback()
-            self.logger.error("Persistencia PLAN SEMANAL ACTIVO fallida: ROLLBACK | %s", exc)
+            self.logger.error("Persistencia PLAN ACTIVO fallida: ROLLBACK | %s", exc)
             raise
         finally:
             conn.close()
@@ -144,7 +145,7 @@ class SQLiteActiveWeeklyPlanRepository:
     def update_active(self, expected: WeeklyPlan, plan: WeeklyPlan) -> None:
         """Same-period edit: update slots in place and reconcile stock in one transaction."""
         self._validate_plan(plan)
-        if expected.start_date != plan.start_date:
+        if expected.period_key != plan.period_key:
             raise ValueError("La edición debe pertenecer al mismo periodo")
         conn = self._connect()
         try:
@@ -219,12 +220,12 @@ class SQLiteActiveWeeklyPlanRepository:
 
     @staticmethod
     def _validate_plan(plan: WeeklyPlan) -> None:
-        if len(plan.slots) != 14:
-            raise ValueError("Un plan semanal debe contener exactamente 14 slots")
+        if len(plan.slots) != 2 * plan.days:
+            raise ValueError("Número de slots incorrecto para la modalidad")
         seen: set[tuple[date, MealType]] = set()
         counts = {MealType.COMIDA: 0, MealType.CENA: 0}
         for slot in plan.slots:
-            if not 0 <= slot.day_index <= 6:
+            if not 0 <= slot.day_index < plan.days:
                 raise ValueError("day_index fuera de rango")
             expected = plan.start_date.fromordinal(plan.start_date.toordinal() + slot.day_index)
             if slot.slot_date != expected:
@@ -236,5 +237,5 @@ class SQLiteActiveWeeklyPlanRepository:
             if slot.meal_type not in counts:
                 raise ValueError("El plan solo admite COMIDA y CENA")
             counts[slot.meal_type] += 1
-        if counts[MealType.COMIDA] != 7 or counts[MealType.CENA] != 7:
-            raise ValueError("El plan debe contener 7 COMIDAS y 7 CENAS")
+        if counts[MealType.COMIDA] != plan.days or counts[MealType.CENA] != plan.days:
+            raise ValueError("El plan debe contener una COMIDA y una CENA por día")

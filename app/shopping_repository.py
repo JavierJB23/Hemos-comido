@@ -102,7 +102,7 @@ class SQLiteActivePlanPantryRepository:
             conn.execute("BEGIN IMMEDIATE")
             exists = conn.execute("SELECT 1 FROM active_weekly_plan WHERE id=?", (plan_id,)).fetchone()
             if exists is None:
-                raise RuntimeError("No existe PLAN SEMANAL ACTIVO para guardar HEMOS ALMACENADO")
+                raise RuntimeError("No existe PLAN ACTIVO para guardar HEMOS ALMACENADO")
             conn.execute("DELETE FROM active_plan_pantry WHERE plan_id=?", (plan_id,))
             for entry in entries:
                 conn.execute(
@@ -135,7 +135,7 @@ class SQLiteActivePlanPantryRepository:
             conn.execute("BEGIN IMMEDIATE")
             exists = conn.execute("SELECT 1 FROM active_weekly_plan WHERE id=?", (plan_id,)).fetchone()
             if exists is None:
-                raise RuntimeError("No existe PLAN SEMANAL ACTIVO para borrar HEMOS ALMACENADO")
+                raise RuntimeError("No existe PLAN ACTIVO para borrar HEMOS ALMACENADO")
             conn.execute("DELETE FROM active_plan_pantry WHERE plan_id=?", (plan_id,))
             conn.commit()
             self.logger.info("HEMOS RECULADO: COMMIT | plan=%s | almacenado limpio", plan_id)

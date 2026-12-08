@@ -334,7 +334,7 @@ class ShoppingApplicationService:
     def load_active_context(self) -> tuple[WeeklyPlan, tuple[ShoppingRequirement, ...], dict[str, PantryEntry]]:
         plan = self.active_plan_repository.load_active()
         if plan is None:
-            raise RuntimeError("No existe un PLAN SEMANAL ACTIVO")
+            raise RuntimeError("No existe un PLAN ACTIVO")
         requirements = self.requirement_service.build(plan.slots)
         stored = self.pantry_service.load(requirements)
         return plan, requirements, stored
@@ -342,15 +342,15 @@ class ShoppingApplicationService:
     def save_pantry(self, entries: Sequence[PantryEntry]) -> None:
         plan = self.active_plan_repository.load_active()
         if plan is None:
-            raise RuntimeError("No existe un PLAN SEMANAL ACTIVO")
+            raise RuntimeError("No existe un PLAN ACTIVO")
         self.pantry_service.save(entries)
 
     def reset_active_pantry(self) -> None:
         plan = self.active_plan_repository.load_active()
         if plan is None:
-            raise RuntimeError("No existe un PLAN SEMANAL ACTIVO")
+            raise RuntimeError("No existe un PLAN ACTIVO")
         self.pantry_service.reset()
-        self.logger.info("HEMOS RECULADO aplicado al PLAN SEMANAL ACTIVO")
+        self.logger.info("HEMOS RECULADO aplicado al PLAN ACTIVO")
 
     def build_active_shopping_list(self) -> tuple[WeeklyPlan, ShoppingList]:
         plan, requirements, stored = self.load_active_context()

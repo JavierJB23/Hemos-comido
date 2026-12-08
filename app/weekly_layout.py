@@ -17,9 +17,9 @@ def card_width(viewport_width, horizontal_margins=24, gap=12, minimum=180, maxim
 
 
 def card_geometry(viewport_width, viewport_height, content_height, horizontal_margins=24,
-                  vertical_margins=16, gap=12, minimum=180, maximum=340):
+                  vertical_margins=16, gap=12, minimum=180, maximum=340, day_count=7):
     columns, width = card_width(viewport_width, horizontal_margins, gap, minimum, maximum)
-    rows = (7 + columns - 1)//columns
+    rows = max(1, (day_count + columns - 1)//columns)
     available = max(0, (viewport_height - vertical_margins - (rows-1)*gap)//rows)
     # Prefer compact cards; never compress below the actual text layout.
     height = max(content_height, min(252, available))

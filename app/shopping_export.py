@@ -21,8 +21,9 @@ def _id(value):
     return hashlib.sha256(_json(value)).hexdigest()
 
 
-def export_list(plan, shopping_list, *, period_type='weekly', end_date=None, created_at=None):
+def export_list(plan, shopping_list, *, period_type=None, end_date=None, created_at=None):
     """Use exactly the rows rendered by Windows, including its existing display units."""
+    period_type = period_type or getattr(plan, "period_type", "weekly")
     end = end_date or max((slot.slot_date for slot in plan.slots), default=plan.start_date)
     plan_id = _id([period_type, plan.start_date.isoformat(), end.isoformat(), str(plan.generation_seed),
                    sorted((s.slot_date.isoformat(), s.meal_type.value, s.recipe_id) for s in plan.slots)])

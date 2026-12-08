@@ -64,7 +64,7 @@ from dataclasses import replace
 from .config import db_path, log_path
 from .import_service import ImportService
 from .models import ImportAnalysis, MealType
-from .planning_models import WeeklyPlan
+from .planning_models import WeeklyPlan, PERIOD_LABELS, period_days
 from .planning_service import WeeklyPlanningService
 from .shopping_models import PantryEntry, RequirementKind, ShoppingRequirement
 from .shopping_service import ShoppingApplicationService, decimal_from_user, decimal_text_es, display_quantity
@@ -399,6 +399,27 @@ class RecipeTable(QTableWidget):
         return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
 
 
+class DetailIngredientTable(QTableWidget):
+    """Content-sized preference, not a hard minimum: resizing down stays possible."""
+    def __init__(self, rows, columns, parent=None):
+        super().__init__(rows, columns, parent)
+        self._preferred_height = 100
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        return QSize(hint.width(), getattr(self,"_preferred_height",100))
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        return QSize(hint.width(), 0)
+
+    def set_content_height(self, height):
+        if self._preferred_height != height or self.maximumHeight() != height:
+            self._preferred_height = height
+            self.setMaximumHeight(height)
+            self.updateGeometry()
+
+
 class RecipeLibraryPage(BackgroundImagePage):
     back_requested = Signal()
 
@@ -503,11 +524,16 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.detail_title.setWordWrap(True)
         self.detail_title.setTextFormat(Qt.TextFormat.PlainText)
         self.detail_title.setStyleSheet(f"font-size: 16px; font-weight: 680; color: {TEXT}; background: transparent;")
+        title_policy = self.detail_title.sizePolicy()
+        title_policy.setVerticalPolicy(QSizePolicy.Policy.Preferred)
+        title_policy.setHeightForWidth(True)
+        self.detail_title.setSizePolicy(title_policy)
         detail_layout.addWidget(self.detail_title)
         self.detail_meta = QLabel("")
         self.detail_meta.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
+        self.detail_meta.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         detail_layout.addWidget(self.detail_meta)
-        self.ingredient_table = QTableWidget(0, 3)
+        self.ingredient_table = DetailIngredientTable(0, 3)
         self.ingredient_table.setHorizontalHeaderLabels(["Ingrediente", "Cantidad", "Unidad"])
         self.ingredient_table.setAlternatingRowColors(True)
         self.ingredient_table.setShowGrid(False)
@@ -518,11 +544,12 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.ingredient_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.ingredient_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.ingredient_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.ingredient_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.ingredient_table.setMinimumHeight(0)
         detail_layout.addWidget(self.ingredient_table, 0)
         self.notes_heading=QLabel("PREPARACIÓN Y ANOTACIONES")
         self.notes_heading.setStyleSheet(f"font-weight:700;color:{OLIVE};background:transparent;")
+        self.notes_heading.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         detail_layout.addWidget(self.notes_heading)
         self.notes_preview=RichTextEditor(expand=True,status=True)
         self.notes_preview.setMinimumHeight(0)
@@ -536,6 +563,8 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.steps_button.clicked.connect(self.show_steps)
         self.steps_button.hide()
         detail_layout.addWidget(self.steps_button,0,Qt.AlignmentFlag.AlignHCenter)
+        detail_layout.addStretch(0)
+        self.detail_tail_index = detail_layout.count()-1
         # Observe the actual available panel size, including splitter and DPI changes.
         self._detail_timer = QTimer(self)
         self._detail_timer.setSingleShot(True)
@@ -592,7 +621,8 @@ class RecipeLibraryPage(BackgroundImagePage):
         table = self.ingredient_table
         margins = layout.contentsMargins()
         # First three items: actions, recipe title and metadata. No stretch-factor estimate.
-        overhead = sum(max(0, layout.itemAt(i).sizeHint().height()) for i in range(3))
+        title_height = self.detail_title.heightForWidth(max(1, self.right_panel.contentsRect().width()-margins.left()-margins.right()))
+        overhead = max(0, layout.itemAt(0).sizeHint().height()) + max(self.detail_title.sizeHint().height() if title_height < 0 else title_height, 0) + max(0,self.detail_meta.sizeHint().height())
         spacing = max(0, layout.spacing())
         # Header and actual row geometry (Qt logical pixels, already DPI aware).
         wanted = max(table.horizontalHeader().height(), table.horizontalHeader().sizeHint().height())
@@ -609,8 +639,8 @@ class RecipeLibraryPage(BackgroundImagePage):
             limit = available - self.steps_button.sizeHint().height() - 4 * spacing
         minimum = max(1, table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth())
         height = max(minimum, min(wanted, max(minimum, limit)))
-        if table.maximumHeight() != height:
-            table.setMaximumHeight(height)
+        table.set_content_height(height)
+        layout.setStretch(self.detail_tail_index, 0 if integrated else 1)
         self.notes_heading.setVisible(integrated)
         self.notes_preview.setVisible(integrated)
         self.steps_button.setVisible(self._detail_selected and not integrated)
@@ -892,6 +922,8 @@ class RecipeLibraryPage(BackgroundImagePage):
 
 class HomePage(QWidget):
     weekly_requested = Signal()
+    biweekly_requested = Signal()
+    monthly_requested = Signal()
     library_requested = Signal()
     exit_requested = Signal()
 
@@ -918,8 +950,8 @@ class HomePage(QWidget):
         self.monthly_button = self._button("MENSUAL")
         self.library_button = self._button("HEMOS PENSADO", compact=True)
         self.exit_button = self._button("HEMOS ACABADO", compact=True)
-        self.biweekly_button.setEnabled(False)
-        self.monthly_button.setEnabled(False)
+        self.biweekly_button.clicked.connect(lambda: self.biweekly_requested.emit())
+        self.monthly_button.clicked.connect(lambda: self.monthly_requested.emit())
 
         self.weekly_button.clicked.connect(lambda: self.weekly_requested.emit())
         self.library_button.clicked.connect(lambda: self.library_requested.emit())
@@ -1177,13 +1209,19 @@ class WeeklyPage(BackgroundImagePage):
     back_requested = Signal()
     pantry_requested = Signal()
     shopping_requested = Signal()
+    active_requested = Signal(str)
 
     def __init__(self, planning_service: WeeklyPlanningService, logger: logging.Logger, parent=None):
         super().__init__("assets/FondoInterior.png", parent)
         self.planning_service = planning_service
         self.logger = logger
         self.current_plan: WeeklyPlan | None = None
+        self.active_plan: WeeklyPlan | None = None
+        self.period_type = "weekly"
+        self.page_index = 0
         self._editing_plan = False
+        self._generation_future = None
+        self._generation_executor = None
         self.setObjectName("WeeklyPage")
         self.setMinimumSize(640, 380)
 
@@ -1228,6 +1266,7 @@ class WeeklyPage(BackgroundImagePage):
         panel.setSpacing(6)
 
         title = QLabel("HEMOS ELEGIDO SEMANA")
+        self.period_title = title
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
             f"font-size: 25px; font-weight: 850; color: {OLIVE}; letter-spacing: 1px; background: transparent;"
@@ -1311,6 +1350,16 @@ class WeeklyPage(BackgroundImagePage):
         selector_row.addStretch()
         panel.addLayout(selector_row)
 
+        self.period_preview = QLabel("")
+        self.period_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.period_preview.setStyleSheet(f"font-size:12px;color:{OLIVE};background:transparent;")
+        panel.addWidget(self.period_preview)
+        self.period_preview.hide()
+        self.active_button = QPushButton("VOLVER AL PLAN ACTIVO")
+        self.active_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.active_button.clicked.connect(lambda: self.active_requested.emit(self.active_plan.period_type) if self.active_plan else None)
+        panel.addWidget(self.active_button,0,Qt.AlignmentFlag.AlignHCenter)
+        self.active_button.hide()
         self.helper_message = QLabel("")
         self.helper_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.helper_message.setStyleSheet(
@@ -1355,6 +1404,22 @@ class WeeklyPage(BackgroundImagePage):
         self.future_actions_slot.hide()
         root.addWidget(self.future_actions_slot)
 
+        self.page_navigation = QWidget()
+        nav = QHBoxLayout(self.page_navigation); nav.setContentsMargins(0,0,0,0); nav.setSpacing(5)
+        nav.addStretch(1)
+        self.prev_page = QPushButton("←"); self.next_page = QPushButton("→")
+        self.prev_page.setToolTip("Semana anterior"); self.next_page.setToolTip("Semana siguiente")
+        self.page_label = QLabel(""); self.page_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.page_label.setStyleSheet(f"color:{OLIVE};background:transparent;font-weight:650;")
+        self.page_buttons = [QPushButton(str(i+1)) for i in range(5)]
+        for b in [self.prev_page,self.next_page,*self.page_buttons]:
+            b.setStyleSheet(SOFT_BUTTON_STYLE+"QPushButton {padding:4px 9px;min-height:22px;}")
+        self.prev_page.clicked.connect(lambda: self.set_page(self.page_index-1))
+        self.next_page.clicked.connect(lambda: self.set_page(self.page_index+1))
+        nav.addWidget(self.prev_page); nav.addWidget(self.page_label); nav.addWidget(self.next_page)
+        for i,b in enumerate(self.page_buttons):
+            b.setCheckable(True); b.clicked.connect(lambda _=False,index=i:self.set_page(index)); nav.addWidget(b)
+        nav.addStretch(1); root.addWidget(self.page_navigation); self.page_navigation.hide()
         self.cards_scroll = QScrollArea()
         self.cards_scroll.setObjectName("WeeklyCardsScroll")
         self.cards_scroll.setWidgetResizable(True)
@@ -1561,11 +1626,14 @@ class WeeklyPage(BackgroundImagePage):
             self._cards_timer.start(0)
 
     def _arrange_card_rows(self,columns):
-        if self._card_columns==columns: return
+        visible = self._visible_days()
+        key = (columns,visible)
+        if getattr(self,"_card_layout_key",None)==key: return
+        self._card_layout_key=key
         self._card_columns=columns
         for row in self._card_rows:
             while row.count(): row.takeAt(0)
-        count=(7+columns-1)//columns
+        count=max(1,(visible+columns-1)//columns)
         while len(self._card_rows)>count:
             row=self._card_rows.pop(); self.cards_layout.removeItem(row); row.deleteLater()
         while len(self._card_rows)<count:
@@ -1573,9 +1641,11 @@ class WeeklyPage(BackgroundImagePage):
             self.cards_layout.insertLayout(self.cards_layout.count()-1,row); self._card_rows.append(row)
         for i,row in enumerate(self._card_rows[:count]):
             row.addStretch(1)
-            for card in self.day_cards[i*columns:(i+1)*columns]:
+            for card in self.day_cards[i*columns:min(visible,(i+1)*columns)]:
                 row.addWidget(card,0,Qt.AlignmentFlag.AlignTop)
             row.addStretch(1)
+        self.top_row = self._card_rows[0]
+        self.bottom_row = self._card_rows[1] if len(self._card_rows)>1 else None
 
     def _update_day_card_sizes(self):
         if self.current_plan is None or not self.cards_scroll.isVisible(): return
@@ -1584,43 +1654,84 @@ class WeeklyPage(BackgroundImagePage):
         width=self.cards_scroll.maximumViewportSize().width()-self.cards_scroll.verticalScrollBar().sizeHint().width()
         columns,w=card_width(width)
         self._arrange_card_rows(columns)
-        for card in self.day_cards: card.set_card_width(w)
-        height=max(card.content_height(w) for card in self.day_cards)
-        geometry=card_geometry(width,viewport.height(),height)
-        for card in self.day_cards:
+        cards=self.day_cards[:self._visible_days()]
+        if not cards: return
+        for card in cards: card.set_card_width(w)
+        height=max(card.content_height(w) for card in cards)
+        geometry=card_geometry(width,viewport.height(),height,day_count=len(cards))
+        for card in cards:
             card.set_card_size(geometry.width,geometry.height)
         margins=self.cards_layout.contentsMargins()
         required=geometry.rows*geometry.height+(geometry.rows-1)*self.cards_layout.spacing()+margins.top()+margins.bottom()
         self.cards_canvas.setMinimumHeight(required)
         self.cards_layout.activate()
 
+    def _visible_days(self):
+        return min(7, self.current_plan.days-self.page_index*7) if self.current_plan else 7
+
+    def set_page(self, index):
+        if not self.current_plan or self._editing_plan:
+            return
+        total=(self.current_plan.days+6)//7
+        if 0 <= index < total:
+            self.page_index=index
+            self.display_plan(self.current_plan)
+            self.cards_scroll.verticalScrollBar().setValue(0)
+
+    def _update_navigation(self):
+        plan=self.current_plan
+        total=(plan.days+6)//7 if plan else 0
+        self.page_navigation.setVisible(total>1)
+        if not total: return
+        start=plan.start_date+timedelta(days=self.page_index*7)
+        end=min(plan.end_date,start+timedelta(days=6))
+        self.page_label.setText(f"SEMANA {self.page_index+1} DE {total} · {start:%d/%m/%Y} — {end:%d/%m/%Y}")
+        self.prev_page.setEnabled(self.page_index>0); self.next_page.setEnabled(self.page_index+1<total)
+        for i,b in enumerate(self.page_buttons):
+            b.setVisible(i<total); b.setChecked(i==self.page_index)
+
     def _update_date_hint(self,*_):
+        qdate=self.date_edit.date(); selected=date(qdate.year(),qdate.month(),qdate.day())
+        days=period_days(self.period_type)
+        try:
+            end_selected=selected+timedelta(days=days-1)
+            self.period_preview.setText(f"{selected:%d/%m/%Y} — {end_selected:%d/%m/%Y} · {days} días · {days*2} recetas")
+        except OverflowError:
+            self.period_preview.setText("Fecha fuera de rango")
+        self.period_preview.show()
         if self.current_plan is None:
-            message='Todavía no hay un plan semanal activo.'
+            if self.active_plan is not None:
+                p=self.active_plan
+                message=f"Tienes un plan {PERIOD_LABELS[p.period_type].lower()} activo ({p.start_date:%d/%m/%Y} — {p.end_date:%d/%m/%Y}). Se conserva hasta generar otro."
+            else:
+                message='Todavía no hay un plan semanal activo.' if self.period_type=='weekly' else 'Todavía no hay un plan activo.'
         elif self.date_edit.date()!=_qdate(self.current_plan.start_date):
-            start=self.current_plan.start_date
-            end=start+timedelta(days=6)
+            start=self.current_plan.start_date; end=self.current_plan.end_date
             message=f'El menú del {start:%d/%m/%Y} al {end:%d/%m/%Y} se mantiene hasta que pulses HEMOS DECIDIDO.'
         else:
             message=''
+        self.active_button.setVisible(self.current_plan is None and self.active_plan is not None)
         self.helper_message.setText(message); self.helper_message.setVisible(bool(message))
         self._update_lock_controls()
         self._schedule_cards()
 
-    def enter(self):
+    def enter(self, period_type=None):
+        if period_type is not None and period_type != self.period_type:
+            self.period_type=period_type; self.page_index=0
+        self.period_title.setText({"weekly":"HEMOS ELEGIDO SEMANA","biweekly":"HEMOS ELEGIDO QUINCENA","monthly":"HEMOS ELEGIDO MES"}[self.period_type])
         try:
             plan = self.planning_service.load_active()
         except Exception as exc:
-            self.logger.exception("No se pudo cargar el PLAN SEMANAL ACTIVO: %s", exc)
-            QMessageBox.critical(self, "SEMANAL", f"No se pudo cargar el plan semanal activo.\n\n{exc}")
-            return
-        self.current_plan = plan
-        if plan is None:
+            self.logger.exception("No se pudo cargar el PLAN ACTIVO")
+            QMessageBox.critical(self, "PLAN ACTIVO", str(exc)); return
+        self.active_plan=plan
+        self.current_plan = plan if plan and plan.period_type==self.period_type else None
+        if self.current_plan is None:
+            self.page_index=0
             self._update_date_hint()
-            self.cards_scroll.show()  # empty transparent area, no cards or actions
-            self.future_actions_slot.hide()
-            for card in self.day_cards:
-                card.hide()
+            self.cards_scroll.show()
+            self.future_actions_slot.hide(); self.page_navigation.hide()
+            for card in self.day_cards: card.hide()
             self.cards_canvas.setMinimumHeight(0)
             return
         self.date_edit.setDate(_qdate(plan.start_date))
@@ -1660,7 +1771,7 @@ class WeeklyPage(BackgroundImagePage):
             except Exception:
                 self.logger.exception("No se pudo recuperar el menú activo")
                 self.display_plan(self.current_plan)
-            QMessageBox.warning(self,"SEMANAL",str(exc))
+            QMessageBox.warning(self,PERIOD_LABELS[self.period_type],str(exc))
         finally:
             self._editing_plan = False; self._update_lock_controls()
 
@@ -1669,12 +1780,20 @@ class WeeklyPage(BackgroundImagePage):
             return
         selected = self.date_edit.date()
         start = date(selected.year(), selected.month(), selected.day())
-        self.logger.info("HEMOS ELEGIDO SEMANA: %s", start.strftime("%d/%m/%Y"))
+        if self.active_plan and self.active_plan.period_type!=self.period_type:
+            old=PERIOD_LABELS[self.active_plan.period_type].lower(); new=PERIOD_LABELS[self.period_type].lower()
+            if QMessageBox.question(self,"HEMOS DECIDIDO",f"Se sustituirá tu menú {old} actual por un nuevo menú {new}. ¿Continuamos?")!=QMessageBox.StandardButton.Yes:
+                return
+        self.logger.info("HEMOS DECIDIDO | %s | %s", self.period_type,start)
+        # Long plans run on a worker; repositories create their own connections.
+        if self.period_type != "weekly":
+            self._start_long_generation(start)
+            return
         self._editing_plan = True
         self._update_lock_controls()
         self.calendar_popup.hide()
         try:
-            plan = self.planning_service.generate_and_persist(start,expected=self.current_plan)
+            plan = self.planning_service.generate_and_persist(start,expected=self.active_plan)
             self.current_plan = plan
             self.display_plan(plan)
         except GenerationError as exc:
@@ -1704,11 +1823,48 @@ class WeeklyPage(BackgroundImagePage):
             self._editing_plan = False
             self._update_lock_controls()
 
+    def _start_long_generation(self,start):
+        from concurrent.futures import ThreadPoolExecutor
+        self._editing_plan=True
+        self.calendar_popup.hide()
+        self.setEnabled(False)
+        self.helper_message.setText("HEMOS ESTADO PENSANDO..."); self.helper_message.show()
+        self._generation_executor=ThreadPoolExecutor(max_workers=1)
+        self._generation_future=self._generation_executor.submit(self.planning_service.generate_and_persist,start,expected=self.active_plan,period_type=self.period_type)
+        self._generation_timer=QTimer(self); self._generation_timer.setInterval(50)
+        self._generation_timer.timeout.connect(self._finish_long_generation); self._generation_timer.start()
+
+    def _finish_long_generation(self):
+        if not self._generation_future.done(): return
+        self._generation_timer.stop(); self._generation_timer.deleteLater()
+        future=self._generation_future; self._generation_future=None
+        self._generation_executor.shutdown(); self._generation_executor=None
+        self._editing_plan=False; self.setEnabled(True)
+        try:
+            plan=future.result()
+            if self.current_plan is None or self.current_plan.period_key!=plan.period_key: self.page_index=0
+            self.display_plan(plan)
+        except Exception as exc:
+            self.logger.exception("No se pudo generar el plan")
+            self.enter()
+            QMessageBox.warning(self,"HEMOS DECIDIDO",str(exc))
+        finally:
+            self._update_lock_controls()
+
     def display_plan(self, plan: WeeklyPlan):
+        self.active_plan=plan
+        if plan.period_type!=self.period_type:
+            self.current_plan=None
+            self._update_date_hint(); self.page_navigation.hide(); self.future_actions_slot.hide()
+            for card in self.day_cards: card.hide()
+            self.cards_canvas.setMinimumHeight(0); return
         self.current_plan = plan
+        self.page_index=min(self.page_index,(plan.days-1)//7)
         by_day = plan.by_day()
         for day_index, card in enumerate(self.day_cards):
-            entries = by_day.get(day_index, {})
+            if day_index>=self._visible_days():
+                card.hide(); continue
+            entries = by_day.get(self.page_index*7+day_index, {})
             comida = entries.get(MealType.COMIDA)
             cena = entries.get(MealType.CENA)
             if comida is None or cena is None:
@@ -1716,11 +1872,12 @@ class WeeklyPage(BackgroundImagePage):
             card.set_day_plan(comida.slot_date, comida.recipe_name, cena.recipe_name, comida.is_locked, cena.is_locked)
         self._update_date_hint()
         self.future_actions_slot.show()
+        self._update_navigation()
         self.cards_scroll.show()
         self._schedule_cards()
         score_text = "" if plan.score is None else f" · score {plan.score:.2f}"
         self.plan_status.setText(
-            f"Plan semanal activo · seed {plan.generation_seed}{score_text}"
+            f"Plan {PERIOD_LABELS[plan.period_type].lower()} activo · seed {plan.generation_seed}{score_text}"
         )
 
 
@@ -1742,6 +1899,7 @@ class PantryPage(BackgroundImagePage):
 
         top = QHBoxLayout()
         back = QPushButton("← SEMANAL")
+        self.back_button = back
         back.setAccessibleName("VOLVER A SEMANAL")
         back.setMinimumHeight(44)
         back.setStyleSheet(SOFT_BUTTON_STYLE)
@@ -1827,7 +1985,8 @@ class PantryPage(BackgroundImagePage):
             QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo cargar el almacenado del plan.\n\n{exc}")
             return
         self.requirements = requirements
-        end = plan.start_date + timedelta(days=6)
+        self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
+        end = plan.end_date
         self.subtitle.setText(
             f"Lo que ya tenemos para el menú del {plan.start_date.strftime('%d/%m/%Y')} al {end.strftime('%d/%m/%Y')}"
         )
@@ -1993,6 +2152,7 @@ class ShoppingListPage(BackgroundImagePage):
 
         top = QHBoxLayout()
         back = QPushButton("← SEMANAL")
+        self.back_button = back
         back.setAccessibleName("VOLVER A SEMANAL")
         back.setMinimumHeight(44)
         back.setStyleSheet(SOFT_BUTTON_STYLE)
@@ -2101,7 +2261,8 @@ class ShoppingListPage(BackgroundImagePage):
             self.logger.warning("No se pudo preparar la lista móvil; la lista de compra sigue disponible")
             self.transfer_status.setText("No se ha podido preparar esta lista para el móvil.")
             self.transfer_status.show()
-        end = max((slot.slot_date for slot in plan.slots), default=plan.start_date)
+        self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
+        end = plan.end_date
         self.subtitle.setText(
             f"Lista de la compra · {plan.start_date.strftime('%d/%m/%Y')} — {end.strftime('%d/%m/%Y')}"
         )
@@ -2158,7 +2319,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 05 BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 06 BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -2181,14 +2342,17 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.shopping_page)
 
         self.home_page.weekly_requested.connect(self.show_weekly)
+        self.home_page.biweekly_requested.connect(lambda:self.show_period("biweekly"))
+        self.home_page.monthly_requested.connect(lambda:self.show_period("monthly"))
+        self.weekly_page.active_requested.connect(self.show_period)
         self.home_page.library_requested.connect(self.show_library)
         self.home_page.exit_requested.connect(self.close)
         self.weekly_page.back_requested.connect(self.show_home)
         self.weekly_page.pantry_requested.connect(self.show_pantry)
         self.weekly_page.shopping_requested.connect(self.show_shopping)
         self.library_page.back_requested.connect(self.show_home)
-        self.pantry_page.back_requested.connect(self.show_weekly)
-        self.shopping_page.back_requested.connect(self.show_weekly)
+        self.pantry_page.back_requested.connect(self.show_current_period)
+        self.shopping_page.back_requested.connect(self.show_current_period)
         self.shopping_page.mobile_requested.connect(self.send_shopping_mobile)
 
         # Compatibilidad de diagnóstico/regresión con BLOCK 01.
@@ -2210,7 +2374,14 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1050,680)
 
     def show_weekly(self):
-        self.weekly_page.enter()
+        self.show_period("weekly")
+
+    def show_current_period(self):
+        plan = self.planning_service.load_active()
+        self.show_period(plan.period_type if plan else self.weekly_page.period_type)
+
+    def show_period(self, period_type):
+        self.weekly_page.enter(period_type)
         self.stack.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored)
         self.setMinimumSize(660,420)
         self.stack.setCurrentWidget(self.weekly_page)
@@ -2260,6 +2431,8 @@ class MainWindow(QMainWindow):
         self.library_page.choose_excel()
 
     def closeEvent(self, event):
+        if self.weekly_page._generation_future is not None:
+            event.ignore(); return
         controller = self.library_page.mobile_controller
         if controller is not None and controller.delivering:
             # The modal import owns a lease. Its cancel/close path stops OCR first.
