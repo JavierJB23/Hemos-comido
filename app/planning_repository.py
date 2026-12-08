@@ -46,6 +46,9 @@ class SQLiteRecipeCatalogRepository:
             conn.close()
 
 
+_UNSET = object()
+
+
 class SQLiteActiveWeeklyPlanRepository:
     def __init__(self, path: Path, logger: logging.Logger):
         self.path = path
@@ -60,54 +63,64 @@ class SQLiteActiveWeeklyPlanRepository:
     def load_active(self) -> WeeklyPlan | None:
         conn = self._connect()
         try:
-            header = conn.execute(
-                "SELECT id, start_date, generation_seed FROM active_weekly_plan WHERE id=1"
-            ).fetchone()
-            if header is None:
-                self.logger.info("PLAN SEMANAL ACTIVO: no existe")
-                return None
-            rows = conn.execute(
-                """
-                SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, r.name AS recipe_name
-                FROM active_weekly_plan_slots s
-                JOIN recipes r ON r.id=s.recipe_id
-                WHERE s.plan_id=1
-                ORDER BY s.day_index, CASE s.meal_type WHEN 'COMIDA' THEN 0 ELSE 1 END
-                """
-            ).fetchall()
-            if len(rows) != 14:
-                raise RuntimeError(f"PLAN SEMANAL ACTIVO corrupto: se esperaban 14 slots y hay {len(rows)}")
-            slots = tuple(
-                PlanSlot(
-                    day_index=int(row["day_index"]),
-                    slot_date=date.fromisoformat(row["slot_date"]),
-                    meal_type=MealType(row["meal_type"]),
-                    recipe_id=int(row["recipe_id"]),
-                    recipe_name=row["recipe_name"],
-                )
-                for row in rows
-            )
-            plan = WeeklyPlan(
-                start_date=date.fromisoformat(header["start_date"]),
-                generation_seed=int(header["generation_seed"]),
-                slots=slots,
-            )
-            self._validate_plan(plan)
-            self.logger.info(
-                "PLAN SEMANAL ACTIVO cargado | inicio=%s | seed=%s | slots=14",
-                plan.start_date.strftime("%d/%m/%Y"),
-                plan.generation_seed,
-            )
-            return plan
+            conn.execute("BEGIN")
+            return self._load(conn)
         finally:
             conn.close()
 
-    def replace_active(self, plan: WeeklyPlan) -> None:
+    def _load(self, conn):
+        header = conn.execute(
+            "SELECT id, start_date, generation_seed FROM active_weekly_plan WHERE id=1"
+        ).fetchone()
+        if header is None:
+            self.logger.info("PLAN SEMANAL ACTIVO: no existe")
+            return None
+        rows = conn.execute(
+            """
+            SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, s.is_locked, r.name AS recipe_name
+            FROM active_weekly_plan_slots s
+            JOIN recipes r ON r.id=s.recipe_id
+            WHERE s.plan_id=1
+            ORDER BY s.day_index, CASE s.meal_type WHEN 'COMIDA' THEN 0 ELSE 1 END
+            """
+        ).fetchall()
+        if len(rows) != 14:
+            raise RuntimeError(f"PLAN SEMANAL ACTIVO corrupto: se esperaban 14 slots y hay {len(rows)}")
+        slots = tuple(
+            PlanSlot(
+                day_index=int(row["day_index"]),
+                slot_date=date.fromisoformat(row["slot_date"]),
+                meal_type=MealType(row["meal_type"]),
+                recipe_id=int(row["recipe_id"]),
+                recipe_name=row["recipe_name"],
+                is_locked=bool(row["is_locked"]),
+            )
+            for row in rows
+        )
+        plan = WeeklyPlan(
+            start_date=date.fromisoformat(header["start_date"]),
+            generation_seed=int(header["generation_seed"]),
+            slots=slots,
+        )
+        self._validate_plan(plan)
+        self.logger.info(
+            "PLAN SEMANAL ACTIVO cargado | inicio=%s | seed=%s | slots=14",
+            plan.start_date.strftime("%d/%m/%Y"),
+            plan.generation_seed,
+        )
+        return plan
+
+
+    def replace_active(self, plan: WeeklyPlan, *, expected=_UNSET) -> None:
         self._validate_plan(plan)
         now = datetime.now(timezone.utc).isoformat()
         conn = self._connect()
         try:
             conn.execute("BEGIN IMMEDIATE")
+            current = self._load(conn)
+            if expected is not _UNSET and current != expected:
+                raise RuntimeError("El menú activo ha cambiado; vuelve a intentarlo.")
+            self._validate_categories(conn, plan)
             conn.execute("DELETE FROM active_weekly_plan WHERE id=1")
             conn.execute(
                 "INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at) VALUES (1,?,?,?,?)",
@@ -128,14 +141,80 @@ class SQLiteActiveWeeklyPlanRepository:
         finally:
             conn.close()
 
+    def update_active(self, expected: WeeklyPlan, plan: WeeklyPlan) -> None:
+        """Same-period edit: update slots in place and reconcile stock in one transaction."""
+        self._validate_plan(plan)
+        if expected.start_date != plan.start_date:
+            raise ValueError("La edición debe pertenecer al mismo periodo")
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if self._load(conn) != expected:
+                raise RuntimeError("El menú activo ha cambiado; vuelve a intentarlo.")
+            old = {(s.slot_date, s.meal_type): s for s in expected.slots}
+            changes = []
+            for slot in plan.slots:
+                prior = old[(slot.slot_date, slot.meal_type)]
+                if prior.is_locked and prior.recipe_id != slot.recipe_id:
+                    raise ValueError("Receta bloqueada")
+                if (prior.recipe_id, prior.is_locked) != (slot.recipe_id, slot.is_locked):
+                    changes.append((prior, slot))
+            if not changes:
+                conn.rollback()
+                return
+            self._validate_categories(conn, plan)
+            recipes_changed = any(a.recipe_id != b.recipe_id for a,b in changes)
+            for prior, slot in changes:
+                conn.execute("UPDATE active_weekly_plan_slots SET recipe_id=?,is_locked=? WHERE plan_id=1 AND slot_date=? AND meal_type=?",
+                             (slot.recipe_id,int(slot.is_locked),slot.slot_date.isoformat(),slot.meal_type.value))
+            conn.execute("UPDATE active_weekly_plan SET generation_seed=?,updated_at=? WHERE id=1",
+                         (plan.generation_seed if recipes_changed else expected.generation_seed, datetime.now(timezone.utc).isoformat()))
+            if recipes_changed:
+                self._reconcile_pantry(conn, expected, plan)
+            conn.commit()
+            self.logger.info("Edición del plan: COMMIT | slots=%d | recetas modificadas=%s",len(changes),recipes_changed)
+        except Exception:
+            conn.rollback()
+            self.logger.exception("Edición del plan: ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _validate_categories(conn, plan):
+        for slot in plan.slots:
+            row = conn.execute("SELECT meal_type FROM recipes WHERE id=?", (slot.recipe_id,)).fetchone()
+            if row is None or row[0] != slot.meal_type.value:
+                raise ValueError("Receta no disponible o de categoría incompatible")
+
+    @staticmethod
+    def _reconcile_pantry(conn, previous, plan):
+        from .shopping_repository import SQLiteShoppingIngredientRepository
+        from .shopping_service import ShoppingRequirementService
+        from .pantry_catalog import PantryCatalog
+        from .shopping_models import RequirementKind
+        class TransactionIngredients:
+            def ingredients_for_recipe_ids(self, ids):
+                return SQLiteShoppingIngredientRepository.read_ingredients(conn, ids)
+        service = ShoppingRequirementService(TransactionIngredients(), PantryCatalog())
+        def keys(slots):
+            return {r.key: (r.kind.value, r.unit or "") for r in service.build(slots)
+                    if r.kind != RequirementKind.UNQUANTIFIED}
+        before, after = keys(previous.slots), keys(plan.slots)
+        compatible = {k:v for k,v in after.items() if before.get(k)==v}
+        rows = conn.execute("SELECT item_key,entry_kind,unit FROM active_plan_pantry WHERE plan_id=1").fetchall()
+        for row in rows:
+            if compatible.get(row["item_key"]) != (row["entry_kind"], row["unit"] or ""):
+                conn.execute("DELETE FROM active_plan_pantry WHERE plan_id=1 AND item_key=?", (row["item_key"],))
+
     @staticmethod
     def _insert_slot(conn: sqlite3.Connection, slot: PlanSlot) -> None:
         conn.execute(
             """
-            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id)
-            VALUES (1,?,?,?,?)
+            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked)
+            VALUES (1,?,?,?,?,?)
             """,
-            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id),
+            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id, int(slot.is_locked)),
         )
 
     @staticmethod

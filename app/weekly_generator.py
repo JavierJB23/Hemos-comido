@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import random
+from collections import Counter
+from itertools import product
+from dataclasses import replace
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -30,6 +33,8 @@ class WeeklyPlanGenerator:
         comida_profiles: list[RecipeProfile],
         cena_profiles: list[RecipeProfile],
         generation_seed: int,
+        fixed_slots: tuple[PlanSlot, ...] = (),
+        previous_plan: WeeklyPlan | None = None,
     ) -> WeeklyPlan:
         if not comida_profiles:
             raise GenerationError("No hay recetas de COMIDA disponibles")
@@ -44,12 +49,19 @@ class WeeklyPlanGenerator:
         cena_profiles = sorted(cena_profiles, key=lambda p: p.recipe.recipe_id)
         rng = random.Random(int(generation_seed))
 
+        fixed = {MealType.COMIDA: {}, MealType.CENA: {}}
+        for slot in fixed_slots:
+            if slot.meal_type not in fixed or not 0 <= slot.day_index < 7 or slot.slot_date != start_date + timedelta(days=slot.day_index) or slot.day_index in fixed[slot.meal_type]:
+                raise GenerationError("Posición bloqueada inválida")
+            fixed[slot.meal_type][slot.day_index] = slot.recipe_id
+        builders = [self._fixed_builder(pool, fixed[kind]) if fixed[kind] else None
+                    for pool, kind in ((comida_profiles, MealType.COMIDA), (cena_profiles, MealType.CENA))]
         availability = self._availability_context(comida_profiles, cena_profiles)
         candidates: dict[tuple[int, ...], tuple[float, list[RecipeProfile], dict[str, int]]] = {}
         attempts = max(self.config.candidate_count, 1)
         for _ in range(attempts):
-            comidas = self._build_sequence(comida_profiles, rng)
-            cenas = self._build_sequence(cena_profiles, rng)
+            comidas = builders[0](rng) if builders[0] else self._build_sequence(comida_profiles, rng)
+            cenas = builders[1](rng) if builders[1] else self._build_sequence(cena_profiles, rng)
             chronological: list[RecipeProfile] = []
             signature: list[int] = []
             for day in range(7):
@@ -64,6 +76,13 @@ class WeeklyPlanGenerator:
         if not candidates:
             raise GenerationError("No se pudo construir ninguna semana candidata")
 
+        if previous_plan is not None:
+            old = tuple(s.recipe_id for s in sorted(previous_plan.slots,key=lambda s:(s.day_index,s.meal_type != MealType.COMIDA)))
+            if len(candidates) > 1 and old in candidates:
+                # Prefer actual variation if it is in the existing elite, not at arbitrary nutritional cost.
+                best = min(v[0] for v in candidates.values())
+                if candidates[old][0] > best or any(k != old and v[0] <= candidates[old][0] + 2.0 for k,v in candidates.items()):
+                    del candidates[old]
         ranked = sorted(candidates.items(), key=lambda item: (item[1][0], item[0]))
         elite_count = max(1, int(len(ranked) * self.config.elite_fraction))
         elite_count = min(elite_count, len(ranked))
@@ -77,8 +96,8 @@ class WeeklyPlanGenerator:
             slot_date = start_date + timedelta(days=day)
             comida = chronological[day * 2]
             cena = chronological[day * 2 + 1]
-            slots.append(PlanSlot(day, slot_date, MealType.COMIDA, comida.recipe.recipe_id, comida.recipe.name))
-            slots.append(PlanSlot(day, slot_date, MealType.CENA, cena.recipe.recipe_id, cena.recipe.name))
+            slots.append(PlanSlot(day, slot_date, MealType.COMIDA, comida.recipe.recipe_id, comida.recipe.name, day in fixed[MealType.COMIDA]))
+            slots.append(PlanSlot(day, slot_date, MealType.CENA, cena.recipe.recipe_id, cena.recipe.name, day in fixed[MealType.CENA]))
 
         return WeeklyPlan(
             start_date=start_date,
@@ -89,6 +108,79 @@ class WeeklyPlanGenerator:
             group_counts=group_counts,
         )
 
+
+    @staticmethod
+    def repetition_rank(ids):
+        """Minimum repetition and same-pool adjacency; nutrition remains in WeekScorer."""
+        counts = Counter(ids)
+        return (sum(n*n for n in counts.values()), sum(a==b for a,b in zip(ids,ids[1:])))
+
+    def _fixed_builder(self, profiles, fixed):
+        by_id = {p.recipe.recipe_id:p for p in profiles}
+        if any(rid not in by_id for rid in fixed.values()):
+            raise GenerationError("Una receta bloqueada ya no está disponible")
+        free = [i for i in range(7) if i not in fixed]
+        if len(profiles) >= 7:
+            # Never add duplicates; pre-existing fixed duplicates are unavoidable.
+            available = [rid for rid in by_id if rid not in fixed.values()]
+            def build(rng):
+                ids = dict(fixed)
+                ids.update(zip(free,rng.sample(available,len(free))))
+                return [by_id[ids[i]] for i in range(7)]
+            return build
+        best = None
+        sequences = []
+        for values in product(by_id,repeat=len(free)):
+            ids = dict(fixed); ids.update(zip(free,values))
+            seq = tuple(ids[i] for i in range(7))
+            rank = self.repetition_rank(seq)
+            if best is None or rank < best:
+                best, sequences = rank, [seq]
+            elif rank == best:
+                sequences.append(seq)
+        return lambda rng: [by_id[rid] for rid in rng.choice(sequences)]
+
+    def substitute(self, plan, slot_date, meal_type, comida_profiles, cena_profiles, seed, recent=()):
+        slots = sorted(plan.slots,key=lambda s:(s.day_index,s.meal_type != MealType.COMIDA))
+        index = next((i for i,s in enumerate(slots) if (s.slot_date,s.meal_type)==(slot_date,meal_type)),None)
+        if index is None:
+            raise GenerationError("No existe esa posición del menú")
+        target = slots[index]
+        if target.is_locked:
+            raise GenerationError("Receta bloqueada. Desbloquéala primero.")
+        pool = comida_profiles if meal_type == MealType.COMIDA else cena_profiles
+        by_id = {p.recipe.recipe_id:p for p in comida_profiles+cena_profiles}
+        if any(s.recipe_id not in by_id or by_id[s.recipe_id].recipe.meal_type != s.meal_type for s in slots):
+            raise GenerationError("Una receta del menú ya no está disponible")
+        original = [s.recipe_id for s in slots if s.meal_type==meal_type]
+        original_rank = self.repetition_rank(original)
+        availability = self._availability_context(comida_profiles,cena_profiles)
+        candidates = []
+        for profile in sorted(pool,key=lambda p:p.recipe.recipe_id):
+            rid = profile.recipe.recipe_id
+            if rid == target.recipe_id or profile.recipe.meal_type != meal_type:
+                continue
+            ids = list(original); ids[target.day_index] = rid
+            rank = self.repetition_rank(ids)
+            if rank > original_rank:
+                continue
+            if len(pool)>=7 and rid in [s.recipe_id for i,s in enumerate(slots) if i!=index and s.meal_type==meal_type]:
+                continue
+            chronological = [by_id[s.recipe_id] if i!=index else profile for i,s in enumerate(slots)]
+            score, counts = self.scorer.score(chronological, availability=availability)
+            candidates.append((rank,score,rid,profile,counts))
+        if not candidates:
+            raise GenerationError("No hay otra receta disponible que pueda sustituir esta " + ("comida." if meal_type==MealType.COMIDA else "cena."))
+        best_rank = min(c[0] for c in candidates)
+        ranked = sorted((c for c in candidates if c[0]==best_rank),key=lambda c:(c[1],c[2]))
+        # Prefer diversity among comparably good alternatives; never forbid a valid sole option.
+        elite = [c for c in ranked if c[1] <= ranked[0][1]+2.0]
+        fresh = [c for c in ranked if c[2] not in recent]
+        # If all of the closest alternatives are recent, consider the best unused one.
+        varied = [c for c in fresh if c[1] <= fresh[0][1]+2.0] if fresh else []
+        _,score,rid,profile,counts = random.Random(int(seed)).choice(varied or elite)
+        slots[index] = replace(target,recipe_id=rid,recipe_name=profile.recipe.name)
+        return WeeklyPlan(plan.start_date,int(seed),tuple(slots),score,len(candidates),counts)
 
     @staticmethod
     def _availability_context(

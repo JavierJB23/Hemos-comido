@@ -10,7 +10,7 @@ from .ingredient_parser import decimal_text
 from .models import MealType, Recipe
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class RecipeRepository:
@@ -118,6 +118,8 @@ class RecipeRepository:
             conn.commit()
             if current < 4:
                 self._migrate_v4(conn, existed)
+            if current < 5:
+                self._migrate_v5(conn, existed)
         finally:
             conn.close()
 
@@ -157,6 +159,25 @@ class RecipeRepository:
             raise
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
+
+    def _migrate_v5(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = self.path.with_name(self.path.name + ".pre-v5-" + stamp + ".bak")
+            with closing(sqlite3.connect(backup)) as target:
+                conn.backup(target)
+            self.logger.info("Copia SQLite antes de v5: %s", backup)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ALTER TABLE active_weekly_plan_slots ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0 CHECK(is_locked IN (0,1))")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v5: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (5, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+            self.logger.info("Migración v5 completada")
+        except Exception:
+            conn.rollback()
+            raise
 
     def fingerprint_for(self, meal_type: MealType, name_key: str) -> str | None:
         conn = self._connect()

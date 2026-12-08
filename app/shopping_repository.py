@@ -20,38 +20,42 @@ class SQLiteShoppingIngredientRepository:
         return conn
 
     def ingredients_for_recipe_ids(self, recipe_ids: Sequence[int]) -> dict[int, tuple[SourceIngredient, ...]]:
+        conn = self._connect()
+        try:
+            return self.read_ingredients(conn, recipe_ids)
+        finally:
+            conn.close()
+
+    @staticmethod
+    def read_ingredients(conn, recipe_ids):
         unique_ids = sorted({int(rid) for rid in recipe_ids})
         if not unique_ids:
             return {}
-        conn = self._connect()
-        try:
-            placeholders = ",".join("?" for _ in unique_ids)
-            rows = conn.execute(
-                f"""
-                SELECT recipe_id, name, raw_text, quantity_value, unit_raw, unit_normalized, parse_status
-                FROM recipe_ingredients
-                WHERE recipe_id IN ({placeholders})
-                ORDER BY recipe_id, position
-                """,
-                unique_ids,
-            ).fetchall()
-            result: dict[int, list[SourceIngredient]] = {rid: [] for rid in unique_ids}
-            for row in rows:
-                quantity = None if row["quantity_value"] in (None, "") else Decimal(str(row["quantity_value"]))
-                result[int(row["recipe_id"])].append(
-                    SourceIngredient(
-                        recipe_id=int(row["recipe_id"]),
-                        name=row["name"],
-                        raw_text=row["raw_text"],
-                        quantity=quantity,
-                        unit_raw=row["unit_raw"],
-                        unit_normalized=row["unit_normalized"],
-                        parse_status=row["parse_status"],
-                    )
+        placeholders = ",".join("?" for _ in unique_ids)
+        rows = conn.execute(
+            f"""
+            SELECT recipe_id, name, raw_text, quantity_value, unit_raw, unit_normalized, parse_status
+            FROM recipe_ingredients
+            WHERE recipe_id IN ({placeholders})
+            ORDER BY recipe_id, position
+            """,
+            unique_ids,
+        ).fetchall()
+        result: dict[int, list[SourceIngredient]] = {rid: [] for rid in unique_ids}
+        for row in rows:
+            quantity = None if row["quantity_value"] in (None, "") else Decimal(str(row["quantity_value"]))
+            result[int(row["recipe_id"])].append(
+                SourceIngredient(
+                    recipe_id=int(row["recipe_id"]),
+                    name=row["name"],
+                    raw_text=row["raw_text"],
+                    quantity=quantity,
+                    unit_raw=row["unit_raw"],
+                    unit_normalized=row["unit_normalized"],
+                    parse_status=row["parse_status"],
                 )
-            return {rid: tuple(items) for rid, items in result.items()}
-        finally:
-            conn.close()
+            )
+        return {rid: tuple(items) for rid, items in result.items()}
 
 
 class SQLiteActivePlanPantryRepository:

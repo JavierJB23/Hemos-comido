@@ -1035,6 +1035,8 @@ class HomePage(QWidget):
 
 
 class DayCard(QFrame):
+    lock_requested = Signal(object, object, bool)
+    refresh_requested = Signal(object, object)
     DEFAULT_WIDTH = 260
     DEFAULT_HEIGHT = 252
 
@@ -1085,9 +1087,12 @@ class DayCard(QFrame):
         layout.addWidget(self.date_label)
         layout.addSpacing(2)
 
+        self.slot_date = None
+        self.lock_buttons = {}
+        self.refresh_buttons = {}
         comida_title = QLabel("COMIDA")
         comida_title.setStyleSheet(f"font-size: 11px; font-weight: 850; color: {TERRACOTTA};")
-        layout.addWidget(comida_title)
+        layout.addLayout(self._meal_header(comida_title, MealType.COMIDA))
 
         self.comida_label = QLabel("—")
         self.comida_label.setWordWrap(True)
@@ -1098,7 +1103,7 @@ class DayCard(QFrame):
 
         cena_title = QLabel("CENA")
         cena_title.setStyleSheet(f"font-size: 11px; font-weight: 850; color: {TERRACOTTA};")
-        layout.addWidget(cena_title)
+        layout.addLayout(self._meal_header(cena_title, MealType.CENA))
 
         self.cena_label = QLabel("—")
         self.cena_label.setWordWrap(True)
@@ -1107,6 +1112,37 @@ class DayCard(QFrame):
         self.cena_label.setStyleSheet("font-size: 13px; font-weight: 640; line-height: 1.2;")
         layout.addWidget(self.cena_label)
         layout.addStretch(1)
+
+    def _meal_header(self, title, kind):
+        row = QHBoxLayout(); row.setContentsMargins(0,0,0,0); row.setSpacing(3)
+        row.addWidget(title); row.addStretch()
+        for action in ("lock", "refresh"):
+            button = QToolButton(self)
+            button.setObjectName(f"{kind.value.lower()}_{action}")
+            button.setFixedSize(26,26); button.setIconSize(QSize(17,17))
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet("QToolButton {background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 1px;} QToolButton:hover {background: #fdf2be; border-color: #b69a54;} QToolButton:checked {background: #4d563c; border-color: #4d563c;} QToolButton:focus {border:1px solid #78643d;} QToolButton:disabled {background: transparent; border-color: transparent;}")
+            if action == "lock":
+                button.setCheckable(True)
+                self.lock_buttons[kind] = button
+                button.clicked.connect(lambda checked,k=kind: self.lock_requested.emit(self.slot_date,k,checked))
+            else:
+                self.refresh_buttons[kind] = button
+                button.setIcon(QIcon(str(resource_path("assets/icons/refresh_recipe.svg"))))
+                button.clicked.connect(lambda _checked=False,k=kind: self.refresh_requested.emit(self.slot_date,k))
+            row.addWidget(button)
+        self.set_locked(kind,False)
+        return row
+
+    def set_locked(self, kind, locked):
+        button = self.lock_buttons[kind]; button.setChecked(locked)
+        action = "Desbloquear receta" if locked else "Bloquear receta"
+        if button.toolTip() != action or button.icon().isNull():
+            button.setIcon(QIcon(str(resource_path("assets/icons/lock_closed.svg" if locked else "assets/icons/lock_open.svg"))))
+            button.setToolTip(action); button.setAccessibleName(f"{kind.value}: {action}")
+        refresh = self.refresh_buttons[kind]; refresh.setEnabled(not locked)
+        refresh.setToolTip("Receta bloqueada" if locked else "Cambiar receta")
+        refresh.setAccessibleName(f"{kind.value}: Cambiar receta")
 
     def set_card_width(self, width: int):
         self.setFixedWidth(max(1, int(width)))
@@ -1126,7 +1162,10 @@ class DayCard(QFrame):
         self.set_card_width(width)
         self.setFixedHeight(height)
 
-    def set_day_plan(self, slot_date: date, comida: str, cena: str):
+    def set_day_plan(self, slot_date: date, comida: str, cena: str, comida_locked=False, cena_locked=False):
+        self.slot_date = slot_date
+        self.set_locked(MealType.COMIDA, comida_locked)
+        self.set_locked(MealType.CENA, cena_locked)
         self.day_label.setText(DAY_NAMES_ES[slot_date.weekday()])
         self.date_label.setText(slot_date.strftime("%d/%m/%Y"))
         self.comida_label.setText(comida)
@@ -1144,6 +1183,7 @@ class WeeklyPage(BackgroundImagePage):
         self.planning_service = planning_service
         self.logger = logger
         self.current_plan: WeeklyPlan | None = None
+        self._editing_plan = False
         self.setObjectName("WeeklyPage")
         self.setMinimumSize(640, 380)
 
@@ -1159,6 +1199,19 @@ class WeeklyPage(BackgroundImagePage):
         back.clicked.connect(lambda: self.back_requested.emit())
         top.addWidget(back)
         top.addStretch()
+        self.lock_actions = QWidget()
+        lock_row = QHBoxLayout(self.lock_actions); lock_row.setContentsMargins(0,0,0,0); lock_row.setSpacing(5)
+        self.lock_count = QLabel("0 de 14 recetas bloqueadas")
+        self.lock_count.setStyleSheet(f"color: {OLIVE}; background: transparent; font-size: 12px; font-weight: 650;")
+        lock_row.addWidget(self.lock_count)
+        self.lock_all_button = QPushButton("BLOQUEAR TODAS")
+        self.unlock_all_button = QPushButton("DESBLOQUEAR TODAS")
+        for button,locked in ((self.lock_all_button,True),(self.unlock_all_button,False)):
+            button.setStyleSheet(SOFT_BUTTON_STYLE + "QPushButton {font-size:11px; padding:5px 8px; min-height:24px;}")
+            button.setIcon(QIcon(str(resource_path("assets/icons/lock_open.svg" if not locked else "assets/icons/lock_group.svg"))))
+            button.clicked.connect(lambda _=False, value=locked: self._edit_plan(lambda: self.planning_service.set_all_locked(value,expected=self.current_plan)))
+            lock_row.addWidget(button)
+        top.addWidget(self.lock_actions); self.lock_actions.hide()
         root.addLayout(top)
 
         self.header_panel = QFrame()
@@ -1336,6 +1389,8 @@ class WeeklyPage(BackgroundImagePage):
         self.cards_layout.addStretch(1)
         for card in self.day_cards:
             card.setParent(self.cards_canvas); card.hide()
+            card.lock_requested.connect(self._lock_slot)
+            card.refresh_requested.connect(self._refresh_slot)
         self._arrange_card_rows(4)
         self.cards_scroll.setWidget(self.cards_canvas)
         root.addWidget(self.cards_scroll, 1)
@@ -1549,6 +1604,7 @@ class WeeklyPage(BackgroundImagePage):
         else:
             message=''
         self.helper_message.setText(message); self.helper_message.setVisible(bool(message))
+        self._update_lock_controls()
         self._schedule_cards()
 
     def enter(self):
@@ -1570,18 +1626,65 @@ class WeeklyPage(BackgroundImagePage):
         self.date_edit.setDate(_qdate(plan.start_date))
         self.display_plan(plan)
 
+    def _update_lock_controls(self):
+        plan = self.current_plan
+        count = sum(s.is_locked for s in plan.slots) if plan else 0
+        total = len(plan.slots) if plan else 0
+        self.lock_actions.setVisible(plan is not None)
+        self.lock_count.setText(f"{count} de {total} recetas bloqueadas")
+        self.lock_all_button.setEnabled(bool(total and count < total and not self._editing_plan))
+        self.unlock_all_button.setEnabled(bool(count and not self._editing_plan))
+        full = bool(total and count == total and self.date_edit.date() == _qdate(plan.start_date))
+        self.decide_button.setEnabled(not full and not self._editing_plan)
+        self.decide_button.setToolTip("Desbloquea alguna receta para modificar el menú." if full else "")
+
+    def _lock_slot(self, slot_date, kind, locked):
+        self._edit_plan(lambda: self.planning_service.set_locked(slot_date,kind,locked,expected=self.current_plan))
+
+    def _refresh_slot(self, slot_date, kind):
+        self._edit_plan(lambda: self.planning_service.substitute(slot_date,kind,expected=self.current_plan))
+
+    def _edit_plan(self, operation):
+        if self._editing_plan or self.current_plan is None:
+            return
+        self._editing_plan = True; self._update_lock_controls()
+        try:
+            plan = operation()
+            self.display_plan(plan)
+        except Exception as exc:
+            self.logger.exception("No se pudo modificar el menú")
+            try:
+                active = self.planning_service.load_active()
+                if active is not None:
+                    self.display_plan(active)
+            except Exception:
+                self.logger.exception("No se pudo recuperar el menú activo")
+                self.display_plan(self.current_plan)
+            QMessageBox.warning(self,"SEMANAL",str(exc))
+        finally:
+            self._editing_plan = False; self._update_lock_controls()
+
     def generate_week(self):
+        if self._editing_plan or not self.decide_button.isEnabled():
+            return
         selected = self.date_edit.date()
         start = date(selected.year(), selected.month(), selected.day())
         self.logger.info("HEMOS ELEGIDO SEMANA: %s", start.strftime("%d/%m/%Y"))
-        self.decide_button.setEnabled(False)
+        self._editing_plan = True
+        self._update_lock_controls()
         self.calendar_popup.hide()
         try:
-            plan = self.planning_service.generate_and_persist(start)
+            plan = self.planning_service.generate_and_persist(start,expected=self.current_plan)
             self.current_plan = plan
             self.display_plan(plan)
         except GenerationError as exc:
             self.logger.error("Error del generador semanal: %s", exc)
+            try:
+                active = self.planning_service.load_active()
+                if active is not None:
+                    self.display_plan(active)
+            except Exception:
+                self.logger.exception("No se pudo recuperar el menú activo")
             QMessageBox.warning(self, "HEMOS DECIDIDO", str(exc))
         except Exception as exc:
             self.logger.exception("Error inesperado al generar semana: %s", exc)
@@ -1598,7 +1701,8 @@ class WeeklyPage(BackgroundImagePage):
             except Exception:
                 pass
         finally:
-            self.decide_button.setEnabled(True)
+            self._editing_plan = False
+            self._update_lock_controls()
 
     def display_plan(self, plan: WeeklyPlan):
         self.current_plan = plan
@@ -1609,7 +1713,7 @@ class WeeklyPage(BackgroundImagePage):
             cena = entries.get(MealType.CENA)
             if comida is None or cena is None:
                 raise RuntimeError(f"Plan incompleto en day_index={day_index}")
-            card.set_day_plan(comida.slot_date, comida.recipe_name, cena.recipe_name)
+            card.set_day_plan(comida.slot_date, comida.recipe_name, cena.recipe_name, comida.is_locked, cena.is_locked)
         self._update_date_hint()
         self.future_actions_slot.show()
         self.cards_scroll.show()
@@ -2054,7 +2158,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 04D FIX01 — QR ÚNICO")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 05 BUILD 01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
