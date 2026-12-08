@@ -1,4 +1,5 @@
-BLOCK 04D BUILD 01 — VALIDACIÓN
-336 nombres de tests anteriores conservados. 29 nuevos: 25 Python (exportación/SQLite/HTTP/configuración) + 4 Qt. Total previsto en GitHub Windows: 365. 231 pruebas no gráficas superadas localmente; 134 Qt/branding pendientes. PySide6 6.9.2 no disponible aquí. Workflow, requirements y PyInstaller sin cambios.
-Separadamente, el repositorio estático público ejecuta 14 comprobaciones de modelo JS, 7 simuladas de Service Worker y un recorrido real con Chromium antes de publicar. Las 21 comprobaciones Node pasan localmente. El Chromium local bloquea administrativamente la navegación a servidores locales (ERR_BLOCKED_BY_ADMINISTRATOR); no se ha completado la prueba real en navegador, ni en iOS. Los scripts de navegador no son dependencias del ejecutable Windows.
-No considerar BLOCK 04D STABLE hasta la prueba iPhone completa con ordenador apagado y modo avión.
+HEMOS COMIDO v0.1 — BLOCK 04D — FIX01 — QR ÚNICO — CHECKPOINT B
+365 nombres de tests BUILD01 conservados; 379 del FIX01 QR único anterior conservados; 6 nuevas pruebas (3 Python y 3 Qt). Total previsto 385.
+Python no gráfico: 246 pruebas. Qt/branding: 139 pendientes de GitHub. La validación local no sustituye al runner Windows.
+CHECKPOINT A validado por el usuario en iPhone. Se conserva el decodificador HCQ2 publicado. Sin cambios en workflow, requirements, SQLite ni PyInstaller.
+Nombre de build: HEMOS_COMIDO_BLOCK04D_FIX01.

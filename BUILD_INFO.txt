@@ -1,4 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 04D — BUILD 01
-Base: BLOCK 04C BUILD 01 STABLE, validado por el usuario en Windows.
-Alcance: HEMOS ENVIADO AL MÓVIL. Exportación read-only del resultado real de compra; una sesión QR compartida; descarga local de JSON; PWA HTTPS independiente con IndexedDB, Service Worker y recursos estáticos. No migración SQLite. Windows no recibe marcas móviles. No se adelanta BLOCK 05.
-La PWA se entrega en un ZIP independiente y requiere publicación inicial por el usuario. No se declara STABLE antes de validar Windows e iPhone en modo avión.
+HEMOS COMIDO v0.1 — BLOCK 04D — FIX01 — QR ÚNICO
+CHECKPOINT B — INTEGRACIÓN WINDOWS
+Base de actualización: BLOCK 04D — BUILD 01 Windows (sin aplicar parches intermedios).
+CHECKPOINT A — WEB STABLE: validado por el usuario en iPhone, incluido el QR grande y funcionamiento offline. No republicar la web.
+HCQ2 óptico único, respaldo JSON, sin sesión ni servidor para la compra. SQLite v4, generador y servicios de compra intactos. Sin nuevas dependencias Windows.
+No declarar BLOCK 04D ni BLOCK 04 STABLE hasta compilar y validar Windows → iPhone.
