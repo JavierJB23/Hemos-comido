@@ -1,6 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 06 — BUILD 01
-Partir de BLOCK 05 BUILD 01 STABLE. No actualizar la web del iPhone.
-Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK06_BUILD01.
+HEMOS COMIDO v0.1 — BLOCK 06 — FIX01
+Aplicar el ZIP FIX01 directamente sobre BLOCK 06 BUILD 01. No actualizar la web del iPhone.
+Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK06_FIX01.
 1. Cerrar el programa y copiar %LOCALAPPDATA%\HemosComido a una ubicación segura. Ejecutar el nuevo portable; el esquema sube a v6 y crea un respaldo pre-v6. No alternar con ejecutables v5 sin restaurar deliberadamente la base respaldada.
 2. Abrir SEMANAL, verificar fechas, recetas, notas, candados y almacenado anteriores. Los 14 slots migrados conservan sus bloqueos.
 3. Entrar en BISEMANAL o MENSUAL y regresar sin generar: el menú anterior permanece. Confirmar solo al sustituir por otro tipo de periodo. Elegir cualquier fecha y generar 7, 14 o 30 días. Probar cambios de mes y año y febrero bisiesto.
@@ -11,3 +11,4 @@ Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_
 8. Cerrar/reabrir y verificar cambios y candados. Probar 1920x1080, 1600x900, 1366x768 y escalados disponibles. Revisar detalle HEMOS PENSADO: títulos/kcal/tabla agrupados, editor visible cuando cabe, botón de paso a paso si no cabe. Probar edición de notas, QR de recetas, OCR y protección de recetas en páginas no visibles.
 9. HEMOS COMPRADO > HEMOS ENVIADO AL MÓVIL: un solo QR HCQ2 actualizado para cada modalidad, si cabe. Si excede capacidad, JSON completo como respaldo. Escanear desde la web instalada; probar repetición de lista, conservar marcas y modo avión. No publicar la web.
 10. Si hay un error, adjuntar la captura y %LOCALAPPDATA%\HemosComido\block01_latest.log. No declarar STABLE antes de la validación real.
+11. FIX01: comprobar especialmente cambios de fecha con todo bloqueado y regeneración mensual con bloqueos en primera y última página, varias veces consecutivas. Durante la generación la interfaz permanece receptiva y deshabilita operaciones incompatibles. En logs de tests se imprimen ASYNC COMPLETE y el diagnóstico de scheduling de Qt. ASYNC TIMEOUT bajo EXPECTED timeout corresponde al test negativo deliberado; un timeout real falla el test.

@@ -1,6 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 06 — BUILD 01
-Base: BLOCK 05 BUILD 01 STABLE, validado por el usuario en Windows.
+HEMOS COMIDO v0.1 — BLOCK 06 — FIX01
+Base directa: BLOCK 06 BUILD 01 (run #21, 483/485 pruebas). Base estable anterior: BLOCK 05 BUILD 01.
 Plan activo único: weekly 7 días, biweekly 14 días, monthly 30 días inclusivos. Bloqueos y stock del periodo completo; navegación 1/2/5 páginas; QR HCQ2 intacto.
 SQLite v6: modalidad en cabecera, reconstrucción transaccional de tabla de slots con límite 0–29; copia pre-v6. El menú v5 queda semanal con sus bloqueos y existencias.
 Scoring semanal intacto; periodos largos evalúan ventanas móviles de siete días y diversidad de todo el periodo. Ajuste de geometría del detalle de biblioteca.
 No se habilitan BLOCK 07 ni BLOCK 08. Sin cambios de dependencias, workflow, empaquetado ni web. No declarar STABLE antes de validar Windows e iPhone.
+FIX01: espera Qt cooperativa (processEvents + sleep de Python), gestión segura de Future/temporizador/ejecutor y diagnóstico de fases. Motor y scoring sin cambios; SQLite v6 y web intactos.

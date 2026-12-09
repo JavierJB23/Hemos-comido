@@ -1,6 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 06 — BUILD 01
-Nombre de build: HEMOS_COMIDO_BLOCK06_BUILD01
-442 nombres de pruebas de BLOCK 05 conservados; 43 nuevos (29 Python y 14 Qt). Total previsto 485: 318 no gráficas y 167 Qt/branding.
+HEMOS COMIDO v0.1 — BLOCK 06 — FIX01
+Nombre de build: HEMOS_COMIDO_BLOCK06_FIX01
+442 nombres de pruebas de BLOCK 05 conservados; 43 nuevos (29 Python y 14 Qt). En BUILD01: 485 (318 no gráficas y 167 Qt/branding). FIX01 conserva las 485 y añade 8 (3 Python y 5 Qt). Total previsto 493: 321 no gráficas y 172 Qt/branding.
 Las expectativas que cambian explícitamente son versión de esquema v6, título, habilitación HOME y proyección histórica de columnas en pruebas de migración. No se eliminan pruebas.
 Migración desde v5 exacto, periodos 7/14/30, calendario, repeticiones, bloqueos y stock, atomicidad, QR HCQ2 y geometría real de biblioteca.
 Las pruebas locales no sustituyen Qt ni el runner Windows. Se conserva el workflow de compilación portable, sus versiones y recursos.
+FIX01: no se amplía el timeout normal de 15 s. Las esperas Qt procesan eventos y ceden el GIL; se comprueba la liberación del executor y timer, el resultado aplicado y los bloqueos. Diagnóstico de timeout y limpieza separada; la limpieza no convierte fallos en éxitos.
