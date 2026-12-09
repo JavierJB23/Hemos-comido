@@ -5,3 +5,5 @@ defusedxml==0.7.1
 
 qrcode==8.2
 colorama==0.4.6; sys_platform == "win32"
+
+cryptography==46.0.4

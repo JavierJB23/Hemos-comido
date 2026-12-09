@@ -1,7 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 06 — FIX01
-Nombre de build: HEMOS_COMIDO_BLOCK06_FIX01
-442 nombres de pruebas de BLOCK 05 conservados; 43 nuevos (29 Python y 14 Qt). En BUILD01: 485 (318 no gráficas y 167 Qt/branding). FIX01 conserva las 485 y añade 8 (3 Python y 5 Qt). Total previsto 493: 321 no gráficas y 172 Qt/branding.
-Las expectativas que cambian explícitamente son versión de esquema v6, título, habilitación HOME y proyección histórica de columnas en pruebas de migración. No se eliminan pruebas.
-Migración desde v5 exacto, periodos 7/14/30, calendario, repeticiones, bloqueos y stock, atomicidad, QR HCQ2 y geometría real de biblioteca.
-Las pruebas locales no sustituyen Qt ni el runner Windows. Se conserva el workflow de compilación portable, sus versiones y recursos.
-FIX01: no se amplía el timeout normal de 15 s. Las esperas Qt procesan eventos y ceden el GIL; se comprueba la liberación del executor y timer, el resultado aplicado y los bloqueos. Diagnóstico de timeout y limpieza separada; la limpieza no convierte fallos en éxitos.
+HEMOS COMIDO v0.1 — BLOCK 07 — BUILD 01
+Nombre de build: HEMOS_COMIDO_BLOCK07_BUILD01
+493 pruebas de BLOCK 06 FIX01 conservadas. 30 nuevas de sincronización real SQLite/TCP y criptografía y 5 nuevas Qt. Total previsto 528: 351 no gráficas y 177 Qt/branding.
+Se actualiza únicamente expectativa de identificación de versión en test_ui.py. No se omiten pruebas ni se cambia el workflow.
+Sincronización: altas/ediciones/eliminaciones, identificadores globales, notas, plan, candados, sustituciones, stock, conflicto, desconexión, recuperación, aislamiento, revisión y transacción; regresión QR HCQ2. Qt: modo local, navegación seleccionada y negrita, aplicación de datos en dos ventanas y protección del formulario no guardado.
+Pruebas Qt y empaquetado pendientes del runner Windows. No declarar BLOCK 07 STABLE hasta prueba real en los dos ordenadores.
