@@ -78,28 +78,49 @@ class WeeklyPlanningService:
         self.logger.info("Sustitución individual | fecha=%s | tipo=%s | seed=%s | score=%s",slot_date,meal_type.value,plan.generation_seed,plan.score)
         return saved
 
-    def generate_and_persist(self, start_date: date, generation_seed: int | None = None, *, expected=None, period_type="weekly") -> WeeklyPlan:
+    def generate_and_persist(self, start_date: date, generation_seed: int | None = None, *, expected=None, period_type="weekly", progress=None) -> WeeklyPlan:
+        def report(phase, **details):
+            if progress is not None:
+                progress.report(phase, **details)
+        report("loading_active")
         active = self.load_active()
         self._check_expected(active,expected)
-        period_days(period_type)
+        days = period_days(period_type)
         same = active is not None and active.period_key == (period_type,start_date)
         fixed = tuple(s for s in active.slots if s.is_locked) if same else ()
+        report("checking_constraints", locked=len(fixed), slots=days*2)
         if same and len(fixed)==len(active.slots):
+            report("unchanged", commit="not_needed")
             return active
         seed = self._seed(generation_seed)
-        comidas,cenas = self._profiles()
+        report("loading_catalog")
+        if progress is None:
+            comidas,cenas = self._profiles()
+        else:
+            catalog = tuple(self.recipe_catalog.list_catalog_recipes(kind)
+                            for kind in (MealType.COMIDA, MealType.CENA))
+            report("classifying", comidas=len(catalog[0]), cenas=len(catalog[1]))
+            comidas,cenas = tuple(self.classifier.classify_many(pool) for pool in catalog)
+        report("building_and_scoring", candidates_requested=self.generator.config.candidate_count,
+               candidates_limit=max(1, self.generator.config.candidate_count if days==7 else min(self.generator.config.candidate_count,240)))
         self.logger.info("Generación iniciada | modalidad=%s | fecha=%s | seed=%s | pool COMIDA=%d | pool CENA=%d | fijos=%d",period_type,start_date,seed,len(comidas),len(cenas),len(fixed))
         plan = self.generator.generate(start_date,comidas,cenas,seed,fixed_slots=fixed,previous_plan=active if same else None,period_type=period_type)
         self.logger.info("Generación resuelta | candidatos=%d | score=%.4f",plan.candidates_evaluated,float(plan.score or 0))
         for slot in plan.slots:
             self.logger.info("Slot del plan | %s | %s | recipe_id=%d | %s | bloqueado=%s",slot.slot_date,slot.meal_type.value,slot.recipe_id,slot.recipe_name,slot.is_locked)
+        report("candidate_selected", candidates_evaluated=plan.candidates_evaluated)
         if same:
             # A no-op keeps the seed and identity of the already exported purchase.
             if all(a.recipe_id==b.recipe_id for a,b in zip(active.slots,plan.slots)):
+                report("unchanged", commit="not_needed")
                 return active
-            saved = self._persist_edit(active,plan)
+            report("persisting_and_reconciling", commit="pending_or_unknown")
+            self.active_plan_repository.update_active(active,plan)
         else:
+            report("persisting_new_period", commit="pending_or_unknown")
             self.active_plan_repository.replace_active(plan,expected=active)
-            saved = self._require_active()
+        report("reloading_committed_plan", commit="completed")
+        saved = self._require_active()
         self._recent.clear()
+        report("worker_result_ready")
         return replace(saved,score=plan.score,candidates_evaluated=plan.candidates_evaluated,group_counts=plan.group_counts)

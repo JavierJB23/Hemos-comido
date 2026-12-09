@@ -66,6 +66,7 @@ from .import_service import ImportService
 from .models import ImportAnalysis, MealType
 from .planning_models import WeeklyPlan, PERIOD_LABELS, period_days
 from .planning_service import WeeklyPlanningService
+from .generation_progress import GenerationProgress
 from .shopping_models import PantryEntry, RequirementKind, ShoppingRequirement
 from .shopping_service import ShoppingApplicationService, decimal_from_user, decimal_text_es, display_quantity
 from .repository import RecipeRepository
@@ -1222,6 +1223,10 @@ class WeeklyPage(BackgroundImagePage):
         self._editing_plan = False
         self._generation_future = None
         self._generation_executor = None
+        self._generation_progress = None
+        self._generation_timer = QTimer(self)
+        self._generation_timer.setInterval(50)
+        self._generation_timer.timeout.connect(self._finish_long_generation)
         self.setObjectName("WeeklyPage")
         self.setMinimumSize(640, 380)
 
@@ -1823,33 +1828,79 @@ class WeeklyPage(BackgroundImagePage):
             self._editing_plan = False
             self._update_lock_controls()
 
-    def _start_long_generation(self,start):
+    def _start_long_generation(self, start):
         from concurrent.futures import ThreadPoolExecutor
-        self._editing_plan=True
+        if self._editing_plan or self._generation_future is not None:
+            return
+        self._editing_plan = True
         self.calendar_popup.hide()
         self.setEnabled(False)
-        self.helper_message.setText("HEMOS ESTADO PENSANDO..."); self.helper_message.show()
-        self._generation_executor=ThreadPoolExecutor(max_workers=1)
-        self._generation_future=self._generation_executor.submit(self.planning_service.generate_and_persist,start,expected=self.active_plan,period_type=self.period_type)
-        self._generation_timer=QTimer(self); self._generation_timer.setInterval(50)
-        self._generation_timer.timeout.connect(self._finish_long_generation); self._generation_timer.start()
+        self.helper_message.setText("HEMOS ESTADO PENSANDO...")
+        self.helper_message.show()
+        self._generation_progress = GenerationProgress(self.period_type)
+        try:
+            self._generation_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hc-period")
+            self._generation_timer.start()
+            self._generation_future = self._generation_executor.submit(
+                self.planning_service.generate_and_persist, start,
+                expected=self.active_plan, period_type=self.period_type,
+                progress=self._generation_progress)
+        except Exception as exc:
+            self.logger.exception("No se pudo iniciar la generación")
+            self._generation_timer.stop()
+            if self._generation_progress is not None:
+                self._generation_progress.report("submission_error", error_type=type(exc).__name__)
+            if self._generation_executor is not None:
+                self._generation_executor.shutdown(wait=True)
+                self._generation_executor = None
+            self._editing_plan = False
+            self.setEnabled(True)
+            self._update_date_hint()
+            QMessageBox.warning(self, "HEMOS DECIDIDO", str(exc))
 
     def _finish_long_generation(self):
-        if not self._generation_future.done(): return
-        self._generation_timer.stop(); self._generation_timer.deleteLater()
-        future=self._generation_future; self._generation_future=None
-        self._generation_executor.shutdown(); self._generation_executor=None
-        self._editing_plan=False; self.setEnabled(True)
+        future = self._generation_future
+        if future is None or not future.done():
+            return
+        self._generation_timer.stop()
+        error = None
         try:
-            plan=future.result()
-            if self.current_plan is None or self.current_plan.period_key!=plan.period_key: self.page_index=0
+            # The worker is already done: no running calculation is joined on Qt.
+            plan = future.result()
+            if self.current_plan is None or self.current_plan.period_key != plan.period_key:
+                self.page_index = 0
             self.display_plan(plan)
+            if self._generation_progress is not None:
+                self._generation_progress.report("ui_result_applied")
         except Exception as exc:
-            self.logger.exception("No se pudo generar el plan")
-            self.enter()
-            QMessageBox.warning(self,"HEMOS DECIDIDO",str(exc))
+            error = exc
+            if self._generation_progress is not None:
+                self._generation_progress.report("ui_error", error_type=type(exc).__name__)
+            self.logger.exception("No se pudo generar o mostrar el plan")
+            try:
+                self.enter()
+            except Exception:
+                self.logger.exception("No se pudo recuperar el plan activo")
         finally:
-            self._update_lock_controls()
+            try:
+                if self._generation_executor is not None:
+                    self._generation_executor.shutdown(wait=True)
+            finally:
+                self._generation_executor = None
+                self._editing_plan = False
+                self.setEnabled(True)
+                self._generation_future = None
+                self._update_lock_controls()
+            if self._generation_progress is not None:
+                self.logger.info("Generación asíncrona finalizada | %s", self._generation_progress.snapshot())
+        if error is not None:
+            QMessageBox.warning(self, "HEMOS DECIDIDO", str(error))
+
+    def closeEvent(self, event):
+        if self._generation_future is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def display_plan(self, plan: WeeklyPlan):
         self.active_plan=plan
@@ -2319,7 +2370,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 06 BUILD 01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 06 FIX01")
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
