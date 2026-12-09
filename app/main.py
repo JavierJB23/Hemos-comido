@@ -23,7 +23,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 06 FIX01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 07 BUILD01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -70,11 +70,15 @@ def run() -> int:
         )
 
         window = MainWindow(repository, import_service, planning_service, shopping_service, logger)
+        from .peer_sync import SyncStore
+        from .peer_sync_ui import SyncController
+        window.sync_controller = SyncController(window, SyncStore(path, logger), logger)
         window.show()
         window.start_fade_in()
         try:
             return app.exec()
         finally:
+            window.sync_controller.close()
             window.library_page.close_mobile()
     except Exception as exc:
         logger.exception("No se pudo iniciar la aplicación: %s", exc)

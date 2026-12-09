@@ -927,6 +927,7 @@ class HomePage(QWidget):
     monthly_requested = Signal()
     library_requested = Signal()
     exit_requested = Signal()
+    connect_requested = Signal()
 
     # Coordinates refer to the approved 1672x941 Portada.png composition.
     SOURCE_WIDTH = 1672.0
@@ -951,6 +952,10 @@ class HomePage(QWidget):
         self.monthly_button = self._button("MENSUAL")
         self.library_button = self._button("HEMOS PENSADO", compact=True)
         self.exit_button = self._button("HEMOS ACABADO", compact=True)
+        self.sync_button = QPushButton("HEMOS CONECTADO", self)
+        self.sync_button.setAccessibleName("HEMOS CONECTADO")
+        self.sync_button.setStyleSheet(SOFT_BUTTON_STYLE+"QPushButton {font-size:11px;padding:5px 10px;border-radius:12px;}")
+        self.sync_button.clicked.connect(lambda: self.connect_requested.emit())
         self.biweekly_button.clicked.connect(lambda: self.biweekly_requested.emit())
         self.monthly_button.clicked.connect(lambda: self.monthly_requested.emit())
 
@@ -1065,6 +1070,7 @@ class HomePage(QWidget):
             rect = QRect(0, 0, target_w, target_h)
             rect.moveCenter(container.center())
             button.setGeometry(rect)
+        self.sync_button.setGeometry(max(12,self.width()-330),12,min(318,self.width()-24),32)
 
 
 class DayCard(QFrame):
@@ -1415,10 +1421,19 @@ class WeeklyPage(BackgroundImagePage):
         self.prev_page = QPushButton("←"); self.next_page = QPushButton("→")
         self.prev_page.setToolTip("Semana anterior"); self.next_page.setToolTip("Semana siguiente")
         self.page_label = QLabel(""); self.page_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.page_label.setStyleSheet(f"color:{OLIVE};background:transparent;font-weight:650;")
+        label_font=self.page_label.font(); label_font.setBold(True); self.page_label.setFont(label_font)
+        self.page_label.setStyleSheet(f"color:{OLIVE};background:transparent;font-weight:bold;")
         self.page_buttons = [QPushButton(str(i+1)) for i in range(5)]
         for b in [self.prev_page,self.next_page,*self.page_buttons]:
-            b.setStyleSheet(SOFT_BUTTON_STYLE+"QPushButton {padding:4px 9px;min-height:22px;}")
+            b.setFixedSize(34,32)
+            b.setStyleSheet(SOFT_BUTTON_STYLE+f"""
+                QPushButton {{padding:0px;min-height:0px;border-radius:8px;color:{OLIVE};font-weight:bold;}}
+                QPushButton:hover {{background:#eee3d2;border:1px solid {TERRACOTTA};color:{OLIVE};}}
+                QPushButton:checked {{background:{OLIVE};color:#ffffff;border:1px solid {OLIVE};font-weight:bold;}}
+                QPushButton:checked:hover {{background:{OLIVE_HOVER};color:#ffffff;}}
+                QPushButton:focus {{border:2px solid {TERRACOTTA};}}
+                QPushButton:disabled {{background:#eee9df;color:#a6a194;border:1px solid #ded2c2;}}
+            """)
         self.prev_page.clicked.connect(lambda: self.set_page(self.page_index-1))
         self.next_page.clicked.connect(lambda: self.set_page(self.page_index+1))
         nav.addWidget(self.prev_page); nav.addWidget(self.page_label); nav.addWidget(self.next_page)
@@ -1943,6 +1958,7 @@ class PantryPage(BackgroundImagePage):
         self.requirements: tuple[ShoppingRequirement, ...] = ()
         self.quantity_inputs: dict[str, QLineEdit] = {}
         self.pantry_inputs: dict[str, QComboBox] = {}
+        self.sync_dirty = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(30, 22, 30, 24)
@@ -2036,6 +2052,7 @@ class PantryPage(BackgroundImagePage):
             QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo cargar el almacenado del plan.\n\n{exc}")
             return
         self.requirements = requirements
+        self.sync_dirty = False
         self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
         end = plan.end_date
         self.subtitle.setText(
@@ -2080,6 +2097,7 @@ class PantryPage(BackgroundImagePage):
                 combo.setMinimumHeight(36)
                 combo.setCurrentIndex(1 if stored.get(requirement.key, PantryEntry(requirement.key, RequirementKind.PANTRY)).have else 0)
                 self.pantry_inputs[requirement.key] = combo
+                combo.currentIndexChanged.connect(lambda *_: setattr(self,"sync_dirty",True))
                 layout.addWidget(combo, 0, 3, 1, 2)
             elif requirement.kind == RequirementKind.QUANTIFIED:
                 required_text = decimal_text_es(requirement.required_quantity or Decimal("0"))
@@ -2108,6 +2126,7 @@ class PantryPage(BackgroundImagePage):
                 if existing is not None and existing.available_quantity not in (None, Decimal("0")):
                     edit.setText(decimal_text_es(existing.available_quantity))
                 self.quantity_inputs[requirement.key] = edit
+                edit.textChanged.connect(lambda *_: setattr(self,"sync_dirty",True))
                 layout.addWidget(edit, 0, 3)
                 unit = QLabel(requirement.unit or "")
                 unit.setMinimumWidth(62)
@@ -2144,6 +2163,7 @@ class PantryPage(BackgroundImagePage):
                         )
                     )
             self.shopping_service.save_pantry(entries)
+            self.sync_dirty = False
             QMessageBox.information(self, "HEMOS ALMACENADO", "Lo que tenemos en casa se ha guardado para este plan.")
         except ValueError as exc:
             QMessageBox.warning(self, "HEMOS ALMACENADO", str(exc))
@@ -2195,6 +2215,7 @@ class ShoppingListPage(BackgroundImagePage):
         self.setObjectName("ShoppingListPage")
         self.export_snapshot = None
         self.export_item_keys = ()
+        self.sync_store = None
         self.mobile_indicator = None
 
         root = QVBoxLayout(self)
@@ -2305,7 +2326,14 @@ class ShoppingListPage(BackgroundImagePage):
             return
         from .shopping_export import export_list
         try:
-            self.export_snapshot = export_list(plan, shopping_list)
+            recipe_keys=None
+            if self.sync_store is not None:
+                try:
+                    if self.sync_store.enabled(): recipe_keys=self.sync_store.export_recipe_ids()
+                except Exception as exc:
+                    # A sync metadata error must not disable the validated local QR.
+                    self.logger.warning("Identidad de compra compartida no disponible (%s); QR local",type(exc).__name__)
+            self.export_snapshot = export_list(plan, shopping_list, recipe_keys=recipe_keys)
             self.export_item_keys = tuple(item.key for item in shopping_list.items)
             self.send_mobile_button.setEnabled(bool(shopping_list.items))
         except (ValueError, TypeError, OverflowError):
@@ -2370,7 +2398,8 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 06 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 07 BUILD01")
+        self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
             self.setWindowIcon(icon)
@@ -2482,6 +2511,8 @@ class MainWindow(QMainWindow):
         self.library_page.choose_excel()
 
     def closeEvent(self, event):
+        if self.sync_controller is not None and self.sync_controller.applying:
+            event.ignore(); return
         if self.weekly_page._generation_future is not None:
             event.ignore(); return
         controller = self.library_page.mobile_controller
