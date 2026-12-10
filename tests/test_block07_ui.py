@@ -216,8 +216,15 @@ class PeerUiTests(unittest.TestCase):
         self.assertEqual(ca.stats['presence_changes'],stats['presence_changes']);self.assertEqual([x.styleSheet() for x in dots],styles)
         for open_page in (a.show_home,lambda:a.show_period('weekly'),lambda:a.show_period('biweekly'),lambda:a.show_period('monthly'),a.show_library,a.show_pantry,a.show_shopping):
             open_page();self.app.processEvents();self.assertTrue(ca.presence_panel.isVisible());self.assertEqual(tuple(ca.presence_panel.dots),dots)
-            self.assertLessEqual(ca.presence_panel.mapToGlobal(QPoint(0,ca.presence_panel.height())).y(),a.stack.mapToGlobal(QPoint(0,0)).y())
+            page=a.stack.currentWidget()
+            self.assertTrue(page.isAncestorOf(ca.presence_panel))
+            origin=ca.presence_panel.mapTo(page,QPoint(0,0))
+            from PySide6.QtCore import QRect
+            self.assertTrue(page.rect().contains(QRect(origin,ca.presence_panel.size())))
+            self.assertIsNone(a.menuWidget())
         a.show_period('monthly');a.resize(700,500);self.app.processEvents();self.assertTrue(ca.presence_panel.isVisible())
+        page=a.weekly_page;self.assertTrue(page.isAncestorOf(ca.presence_panel));self.assertTrue(page.rect().contains(QRect(ca.presence_panel.mapTo(page,QPoint(0,0)),ca.presence_panel.size())))
+        self.assertFalse(QRect(ca.presence_panel.mapTo(page,QPoint(0,0)),ca.presence_panel.size()).intersects(QRect(page.lock_actions.mapTo(page,QPoint(0,0)),page.lock_actions.size())))
         self.until(lambda:cb.future is None);cb._execute_action(('pause',None));self.until(lambda:cb.presence_panel.values[0]==('Alba',False))
         self.until(lambda:ca.presence_panel.values[1]==('Alba',False),timeout=14)
         self.until(lambda:cb.future is None);cb._execute_action(('resume',None))
@@ -262,3 +269,15 @@ class PeerUiTests(unittest.TestCase):
         p.back_button.setFocus();self.app.processEvents()
         self.until(lambda:ca._status==cb._status=='Sincronizado' and b.shopping_service.load_active_context()[2]['ingredient:tomate:mass'].available_quantity==Decimal('500.5'))
         self.assertEqual(b.shopping_service.load_active_context()[2][key].available_quantity,Decimal(12));self.assertEqual(a.shopping_service.load_active_context()[2][key].available_quantity,Decimal(12));self.assertIs(p.quantity_inputs[key],field);self.assertEqual(field.text(),'12')
+
+    def test_manual_recipe_appears_remotely_without_losing_selection(self):
+        from app.recipe_library_service import RecipeLibraryService
+        from test_block08 import draft
+        from PySide6.QtCore import Qt
+        a,b,ca,cb=self.pair();b.show_library();lib=b.library_page;table=lib.tables[C]
+        table.selectRow(0);selected=lib.selected_recipe_id();self.assertIsNotNone(selected)
+        rid=RecipeLibraryService(a.repository).create(draft(C,'Receta manual sincronizada'))
+        self.until(lambda:b.repository.find_recipe_id(C,'receta manual sincronizada') is not None and cb._status=='Sincronizado')
+        br=b.repository.find_recipe_id(C,'receta manual sincronizada');self.assertEqual(lib.selected_recipe_id(),selected)
+        self.assertTrue(any(table.item(i,0).data(Qt.ItemDataRole.UserRole)==br for i in range(table.rowCount())))
+        self.assertEqual(a.repository.note_for(rid),b.repository.note_for(br))
