@@ -176,7 +176,10 @@ class PeerUiTests(unittest.TestCase):
         rr=a.repository.list_recipes(C)[0];br=b.repository.find_recipe_id(C,rr['name'].casefold());self.assertIsNotNone(br)
         with patch.object(p,'sync_plan',wraps=p.sync_plan) as refresh:
             a.repository.save_note(rr['id'],RecipeNote('<p><b>Remoto</b></p>','html'))
-            self.until(lambda:'Remoto' in b.repository.note_for(br).content);self.assertEqual(refresh.call_count,0)
+            def remote_note_received():
+                note=b.repository.note_for(br)
+                return note is not None and 'Remoto' in note.content
+            self.until(remote_note_received);self.assertEqual(refresh.call_count,0)
         b.show_library();lib=b.library_page;table=lib.tabs.currentWidget()
         for i in range(table.rowCount()):
             if table.item(i,0).data(Qt.ItemDataRole.UserRole)==br:table.selectRow(i);break
