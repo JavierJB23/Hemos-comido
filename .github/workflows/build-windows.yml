@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK08_FIX01)"
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK09_BUILD01)"
         required: true
-        default: "HEMOS_COMIDO_BLOCK08_FIX01"
+        default: "HEMOS_COMIDO_BLOCK09_BUILD01"
         type: string
 
 permissions:
@@ -88,7 +88,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $langs -notcontains 'spa' -or $langs -notcontains 'eng') { throw "Faltan modelos OCR" }
           $langs
 
-      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–08 FIX01)
+      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–09 BUILD01)
         shell: pwsh
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
