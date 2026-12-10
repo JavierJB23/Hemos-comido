@@ -1,5 +1,4 @@
-HEMOS COMIDO v0.1 — BLOCK 07 — BUILD 01
-Base directa: BLOCK 06 FIX01 STABLE, validado por el usuario.
-CHECKPOINT A revisado: sincronización local entre iguales, sin nube ni anfitrión permanente. CHECKPOINT B: intercambio autenticado cifrado e incremental de revisiones, conflictos, copias, conexión automática y retoques de navegación.
-SQLite funcional v6 conservado; tablas auxiliares protocolo 1 únicamente al activar sincronización. QR HCQ2 y web intactos. Motor nutricional, importadores y QR de recetas intactos.
-Dependencia nueva cryptography 46.0.4; workflow y spec sin cambios. No implementar deporte ni sincronización móvil. No declarar STABLE antes de validación física de los dos PCs.
+HEMOS COMIDO v0.1 — BLOCK 07 — FIX01
+Base directa: BLOCK 07 BUILD01 validado en dos Windows e iPhones, pendiente de fluidez.
+Sincronización transparente, fluidez de interfaz e indicadores de presencia. Red entre iguales intacta. Recepción de revisiones en worker, commit funcional serializado con interfaz en punto seguro. Sin bloqueo global de stack ni actualizaciones visuales en reposo. Presencia autenticada y nombres configurables.
+SQLite funcional v6 y protocolo 1 conservados; solo claves adicionales de metadatos cuando vinculado. Compatibilidad mixta BUILD01/FIX01. Sin cambios en credenciales ni nueva vinculación. QR HCQ2 y web intactos. Sin nuevas dependencias. No declarar STABLE antes de validar ambos Windows.

@@ -1,6 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 07 — BUILD 01
-Nombre de build: HEMOS_COMIDO_BLOCK07_BUILD01
-493 pruebas de BLOCK 06 FIX01 conservadas. 30 nuevas de sincronización real SQLite/TCP y criptografía y 5 nuevas Qt. Total previsto 528: 351 no gráficas y 177 Qt/branding.
-Se actualiza únicamente expectativa de identificación de versión en test_ui.py. No se omiten pruebas ni se cambia el workflow.
-Sincronización: altas/ediciones/eliminaciones, identificadores globales, notas, plan, candados, sustituciones, stock, conflicto, desconexión, recuperación, aislamiento, revisión y transacción; regresión QR HCQ2. Qt: modo local, navegación seleccionada y negrita, aplicación de datos en dos ventanas y protección del formulario no guardado.
-Pruebas Qt y empaquetado pendientes del runner Windows. No declarar BLOCK 07 STABLE hasta prueba real en los dos ordenadores.
+HEMOS COMIDO v0.1 — BLOCK 07 — FIX01
+Nombre de build: HEMOS_COMIDO_BLOCK07_FIX01
+528 pruebas de BUILD01 conservadas. 21 nuevas: 10 no gráficas y 11 Qt. Total previsto 549: 361 no gráficas y 188 Qt/branding.
+Única expectativa previa modificada: identificación de versión en test_ui.py. No se omiten pruebas ni se cambia workflow.
+Regresión: reposo TCP, validación/persistencia de historial pendiente, ancestros, paquetes nuevos, cambios por ámbito, seguridad, bloqueo SQLite breve, presencia autenticada y caducidad, nombres persistentes, compatibilidad de transporte. Qt: instrumentación de EnabledChange y actualizaciones durante ciclos reales, interacción press/release, escritura y cursor, cantidades, HTML, navegación, actualizaciones parciales, geometría y presencia.
+Pendientes Qt, empaquetado y comprobación física Windows. No declarar STABLE antes de prueba en los dos equipos.
