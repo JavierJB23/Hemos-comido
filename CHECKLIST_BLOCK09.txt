@@ -1,0 +1,72 @@
+HEMOS COMIDO BLOCK 09 BUILD01 — Validación manual en ambos Windows
+# 61. VALIDACIÓN MANUAL PREVISTA
+
+Cuando compile el ejecutable Windows, comprobaré:
+
+## EMOTICONOS
+
+[ ] 1. Puedo introducir emoticonos mediante el selector de Windows.
+[ ] 2. Puedo copiar y pegar emoticonos.
+[ ] 3. Puedo guardar una receta con emoticonos.
+[ ] 4. Puedo editar su nombre.
+[ ] 5. Se conserva al cerrar y abrir.
+[ ] 6. Aparece correctamente en la biblioteca.
+[ ] 7. Aparece correctamente en los post-it.
+[ ] 8. Se sincroniza al otro ordenador.
+[ ] 9. Puedo introducir emoticonos en HEMOS CONECTADO.
+[ ] 10. Los nombres se muestran correctamente en ambos equipos.
+
+## CATEGORÍAS
+
+[ ] 11. Puedo seleccionar COMIDA Y CENA en HEMOS REDACTADO.
+[ ] 12. Puedo convertir una receta existente en COMIDA Y CENA.
+[ ] 13. La receta aparece en ambas pestañas.
+[ ] 14. Sigue siendo una única receta.
+[ ] 15. Los contadores son correctos.
+[ ] 16. Editar desde una pestaña modifica también la otra.
+[ ] 17. Puedo importar recetas como COMIDA Y CENA desde PC.
+[ ] 18. Puedo importar recetas como COMIDA Y CENA desde móvil.
+[ ] 19. Las recetas anteriores conservan sus categorías.
+[ ] 20. No se crean duplicados innecesarios.
+[ ] 21. Se mantienen las protecciones del plan activo.
+
+## PLANIFICACIÓN
+
+[ ] 22. SEMANAL funciona correctamente.
+[ ] 23. BISEMANAL funciona correctamente.
+[ ] 24. MENSUAL funciona correctamente.
+[ ] 25. Las recetas compartidas pueden aparecer como comida.
+[ ] 26. Las recetas compartidas pueden aparecer como cena.
+[ ] 27. Nunca aparece la misma receta como comida y cena del mismo día.
+[ ] 28. Las repeticiones en días distintos siguen siendo posibles.
+[ ] 29. El refresco individual respeta la nueva restricción.
+[ ] 30. La regeneración parcial respeta los bloqueos.
+[ ] 31. El generador mantiene la variedad.
+[ ] 32. Los menús se generan con normalidad y sin esperas excesivas.
+
+## ALMACENADO Y COMPRA
+
+[ ] 33. Las cantidades se calculan correctamente.
+[ ] 34. Una receta compartida no se contabiliza dos veces por su categoría.
+[ ] 35. Las apariciones reales repetidas sí se contabilizan.
+[ ] 36. Se conservan las existencias.
+[ ] 37. La compra es correcta.
+[ ] 38. El QR único funciona.
+[ ] 39. La aplicación móvil actual sigue funcionando.
+
+## SINCRONIZACIÓN Y COMPATIBILIDAD
+
+[ ] 40. Ambos ordenadores conservan su vinculación.
+[ ] 41. No se han perdido recetas.
+[ ] 42. No se han perdido anotaciones.
+[ ] 43. No se ha perdido el plan anterior.
+[ ] 44. No se han perdido bloqueos.
+[ ] 45. No se ha perdido el almacenado.
+[ ] 46. Las nuevas categorías se sincronizan.
+[ ] 47. Los emoticonos se sincronizan.
+[ ] 48. Cada ordenador funciona independientemente.
+[ ] 49. No reaparecen los parpadeos.
+[ ] 50. No existen regresiones visuales o funcionales.
+
+---
+

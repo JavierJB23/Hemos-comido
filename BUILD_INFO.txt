@@ -1,6 +1,9 @@
-HEMOS COMIDO v0.1 — BLOCK 08 — FIX01
-Base directa: HEMOS COMIDO v0.1 — BLOCK 08 — BUILD01 (ZIP fuente aportado y validado por el usuario).
-HOME: retirada exclusiva del acceso directo a HEMOS REDACTADO y recuperación de los tamaños/centros de los cinco botones originales. Presencia integrada intacta; HEMOS REDACTADO continúa en la biblioteca.
-Ingredientes: apertura inmediata del editor en la nueva fila, confirmación explícita de la edición activa antes de añadir/eliminar/guardar; aplicada también a HEMOS EDITADO y revisión de importaciones mediante el mismo editor compartido. Foco inicial manual en Nombre.
-Diálogos propios: botones españoles explícitos, sin depender de un traductor de Qt. No por defecto y Escape seguro en preguntas destructivas. Los selectores nativos de archivos siguen perteneciendo a Windows.
-SQLite v6, protocolo local, scoring, HCQ2, recursos visuales y dependencias sin cambios. 368 pruebas no gráficas pasadas; 198 Qt/branding pendientes por ausencia de PySide6. No declarar STABLE antes de GitHub Actions y validación Windows.
+HEMOS COMIDO v0.1 — BLOCK 09 — BUILD01
+Base: BLOCK 08 FIX01 STABLE = ZIP FULL_SOURCE + último parche Qt (tests/test_block08_ui.py). Validado en Windows por el usuario antes de comenzar este bloque.
+Receta compartida: MealType.SHARED = COMIDA Y CENA. Un registro, una identidad. Tres pestañas. Slots exclusivamente COMIDA/CENA.
+SQLite v7: ampliación del CHECK de recipes, copia pre-v7, transacción, conservación de filas, secuencia, relaciones y metadatos de sincronización.
+Planificación: elegibilidad común, construcción conjunta cuando hay pools solapados, restricción estricta de no repetir identidad en una fecha, validación en persistencia y sincronización. Scoring nutricional sin cambios.
+Unicode: se conservan nombres visibles, ZWJ, selectores de variación y tonos. Clave de coincidencia decorativa separada; sin fusiones silenciosas. Fuente Nunito Sans, fallback emoji de sistema cuando disponible.
+Sincronización: saludo TCP HC7SYNC2 incompatible con BLOCK 08; formato de revisiones v1, claves, vinculación y hashes históricos intactos. Actualizar ambos PC cerrados. No reutilizar el ejecutable anterior con una base v7.
+HCQ2, PWA, OCR, assets, requisitos y límite de GitHub (30 min) intactos. BLOCK 10 excluido.
+Pendiente: todas las pruebas Qt/branding y validación real Windows + dos PC. No declarar STABLE antes de superarlas.

@@ -1,9 +1,9 @@
-HEMOS COMIDO v0.1 — BLOCK 08 — FIX01
-Aplicar el ZIP acumulativo sobre BLOCK 08 BUILD01. El proyecto completo también incluye todos los bloques anteriores. No actualizar web ni iPhones.
-Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK08_FIX01.
-Cerrar ambos programas, respaldar PRIVADAMENTE %LOCALAPPDATA%\HemosComido por separado. Descomprimir portable nuevo sin borrar datos. No crear hogar ni vincular de nuevo. Mantener una sola instancia por PC.
-Dentro de HEMOS PENSADO pulsar HEMOS REDACTADO; introducir nombre, categoría, kcal opcionales, ingredientes y preparación. Al pulsar + Ingrediente, escribir inmediatamente y avanzar con Tab / Mayús+Tab. Guardar durante la edición de una celda. Añadir/eliminar filas; las filas totalmente vacías se omiten, las incompletas se validan. Si la cantidad es textual, dejar la unidad vacía o repetir el mismo texto. Guardar; comprobar selección, persistencia, HEMOS EDITADO y protección de recetas activas. Un nombre repetido en la misma categoría no se sobrescribe. DULCES se conservan en biblioteca, no se incorporan a comidas/cenas automáticamente.
-Comprobar el recuadro de presencia integrado en todas las pantallas, con dos nombres y puntos, sin franja, sin parpadeos y con conexión/desconexión. A ancho reducido se recoloca dentro de la cabecera semanal. El recuadro abre HEMOS CONECTADO.
-Verificar sincronización de recetas manuales desde ambos equipos, cambios HTML, existencias, compra y QR. Probar importaciones PC/móvil. Mantener checklist previo de fluidez. No declarar STABLE hasta validación real de ambos Windows.
-
-HOME: cinco botones originales más acceso de conexión; al vincular, presencia integrada. Confirmaciones propias: Sí / No, Aceptar, Cancelar, Cerrar según acción; No por defecto en operaciones destructivas. Escape y X no deben ejecutar la operación. Los selectores nativos de archivos pertenecen a Windows.
+HEMOS COMIDO — BLOCK 09 BUILD01
+Batería heredada del checkpoint exacto BLOCK 08 FIX01 + parche Qt: 567 pruebas (368 no gráficas + 199 Qt/branding).
+Nuevas: 22 (18 no gráficas, 4 Qt). Total previsto 589: 386 no gráficas y 203 Qt/branding.
+Ejecutar en CI: python -m unittest discover -s tests -p "test_*.py" -v.
+El workflow no ignora fallos. Las pruebas Qt nuevas reutilizan el watchdog modal de BLOCK08 y no sustituyen los servicios reales.
+TEST_DATA/block09/a.sql y b.sql: volcados de dos bases v6 sintéticas creadas con el código exacto del checkpoint anterior, enlazadas mediante TCP cifrado real. Los identificadores y credenciales de esos fixtures son ficticios, de prueba local, no son datos ni credenciales del usuario y no deben usarse en ningún hogar real. Las bases se recrean en carpetas temporales.
+Se conservan los tests de regresión; adaptaciones limitadas a versión del esquema, título, tres pestañas frente a cuatro categorías y posición de DULCES en el selector.
+Pruebas de BLOCK09: identidad compartida, conversiones, Unicode y control de nombres, duplicados, importaciones TXT/Excel/HTTP móvil, migración, planificación, bloqueos, refresco, compra/HCQ2, TCP, conflicto, rechazo de versión, Qt (pendientes de ejecución).
+Validación Windows: utilizar el checklist independiente y comprobar los dos ordenadores, sin adelantar BLOCK10.

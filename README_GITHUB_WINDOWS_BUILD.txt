@@ -1,42 +1,11 @@
-HEMOS COMIDO — PIPELINE WINDOWS (GitHub Actions)
-================================================
+HEMOS COMIDO — BLOCK 09 BUILD01 — Windows portable
 
-El pipeline existente se reutiliza para BLOCK 08 FIX01. No requiere instalar Python,
-PySide6, SQLite ni PyInstaller en el PC del usuario final.
-
-Versiones fijadas:
-- Runner: windows-2025 x64
-- Python: 3.12.10
-- pip: 26.2.1
-- PySide6: 6.9.2
-- PyInstaller: 6.22.2
-- pyinstaller-hooks-contrib: 2026.7
-
-BUILD ACTUAL DE TESTING
------------------------
-Al lanzar manualmente Actions -> Build Windows portable -> Run workflow,
-introducir exactamente:
-
-HEMOS_COMIDO_BLOCK08_FIX01
-
-Salida esperada en Artifacts:
-HEMOS_COMIDO_BLOCK08_FIX01.zip
-HEMOS_COMIDO_BLOCK08_FIX01.zip.sha256.txt
-
-El ZIP contiene:
-- Hemos Comido.exe
-- runtime necesario de PyInstaller
-- recurso visual assets/Portada.png empaquetado por PyInstaller
-
-NO contiene:
-- hemos_comido.sqlite3
-- block01_latest.log
-- Excel de pruebas
-
-Los datos persistentes se crean/leen en:
-%LOCALAPPDATA%\HemosComido
-
-IMPORTANTE
-----------
-La existencia del artifact no valida BLOCK 08 FIX01. Solo queda validado tras ejecutar
-Hemos Comido.exe en Windows y completar la prueba manual aprobada.
+1. Con ambos programas cerrados, copia PRIVADAMENTE la carpeta completa %LOCALAPPDATA%\HemosComido de cada PC a una ubicación segura distinta. No subas esos respaldos a GitHub.
+2. Descarga el ZIP de reemplazo acumulativo y conserva las rutas, incluida .github/workflows/build-windows.yml. Sube solo los archivos de ese ZIP al repositorio, reemplazando los existentes. No borres otros archivos. El informe/listado exterior es para ti.
+3. GitHub > Actions > Build Windows portable > Run workflow > main. Nombre HEMOS_COMIDO_BLOCK09_BUILD01. No uses Re-run jobs de un commit anterior.
+4. La compilación exige que todas las pruebas pasen. El límite sigue siendo 30 minutos. Si falla, consulta el primer error del registro de pruebas y no instales una versión parcial.
+5. Descarga HEMOS_COMIDO_BLOCK09_BUILD01.zip desde Artifacts, descomprime el portable en cada PC. No mezcles archivos de dos distribuciones. Conserva el portable BLOCK08 aparte, sin ejecutarlo sobre una base v7.
+6. Con ambos PC ya actualizados, abre primero uno y verifica recetas, plan, bloqueos y existencias. Después abre el segundo. La migración crea una copia pre-v7 en cada PC. No recrees el hogar ni vuelvas a vincular.
+7. Si algo falla, cierra ambos y guarda sus datos actuales aparte antes de considerar restaurar los respaldos previos junto con los portables anteriores. No mezcles una base v6 y otra v7 con programas antiguos, ni sustituyas automáticamente datos con cambios posteriores.
+8. Completa el checklist manual de 50 puntos. El selector Windows+punto y la representación real de emojis requieren validación en Windows.
+No se requiere instalar Python, usar terminal, actualizar GitHub Pages ni la PWA.
