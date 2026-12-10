@@ -227,6 +227,103 @@ class PeerSyncTests(unittest.TestCase):
         self.eb.close();pause_pairing(self.sb);self.assertTrue(is_paused(self.sb));self.add(self.rb,S,134);self.gb.generate_and_persist(START+timedelta(days=2),55,period_type='biweekly');resume_pairing(self.sb);self.assertFalse(is_paused(self.sb));self.eb.start();self.sync();self.assertEqual(self.pa.load_active().period_type,'biweekly')
 
 
+    def test_idle_stage_exchange_is_stable_across_real_polls(self):
+        a_head,b_head=self.sa.capture(),self.sb.capture();a_hist,b_hist=self.sa.manifest(),self.sb.manifest()
+        for _ in range(12):
+            for store,endpoint,other in ((self.sa,self.ea,self.eb),(self.sb,self.eb,self.ea)):
+                packet=endpoint.pull('127.0.0.1',other.port)
+                self.assertEqual(packet['revisions'],[])
+                local,confirmed,needs=store.stage_exchange(packet)
+                self.assertEqual(local,confirmed);self.assertFalse(needs)
+        self.assertEqual(self.sa.capture(),a_head);self.assertEqual(self.sb.capture(),b_head)
+        self.assertEqual(self.sa.manifest(),a_hist);self.assertEqual(self.sb.manifest(),b_hist)
+        self.integrity()
+
+    def test_stage_older_head_and_persist_received_history_without_applying(self):
+        self.add(self.ra,C,300);packet=self.eb.pull('127.0.0.1',self.ea.port)
+        local,confirmed,needs=self.sb.stage_exchange(packet)
+        self.assertTrue(needs);self.assertIn(packet['head'],self.sb.manifest())
+        self.assertIsNone(self.rid(self.rb,C,300));self.assertNotEqual(local,packet['head'])
+        # Reopening preserves history even while a UI form is dirty.
+        reopened=SyncStore(self.b);self.assertIn(packet['head'],reopened.manifest())
+        self.assertIsNone(self.rid(self.rb,C,300));self.assertTrue(reopened.stage_exchange(self.eb.pull('127.0.0.1',self.ea.port))[2])
+        result=reopened.reconcile({'head':packet['head'],'revisions':[]});self.assertTrue(result['changed'])
+        self.add(self.rb,D,301);head=self.sb.capture()
+        stale=self.eb.pull('127.0.0.1',self.ea.port);self.assertFalse(self.sb.stage_exchange(stale)[2]);self.assertEqual(self.sb.capture(),head)
+        self.sync();self.assertIsNotNone(self.rid(self.ra,D,301));self.integrity()
+
+    def test_stage_newer_packet_supersedes_deferred_packet(self):
+        self.add(self.ra,C,310);old=self.eb.pull('127.0.0.1',self.ea.port);self.sb.stage_exchange(old)
+        self.add(self.ra,D,311);fresh=self.eb.pull('127.0.0.1',self.ea.port);self.assertNotEqual(old['head'],fresh['head'])
+        self.sb.stage_exchange(fresh);self.add(self.rb,S,312)
+        r=self.sb.reconcile({'head':fresh['head'],'revisions':[]});self.assertTrue(r['changed']);self.sync()
+        for repo in (self.ra,self.rb):
+            self.assertIsNotNone(self.rid(repo,C,310));self.assertIsNotNone(self.rid(repo,D,311));self.assertIsNotNone(self.rid(repo,S,312))
+
+    def test_functional_change_classification_uses_local_ids(self):
+        self.ga.set_locked(START,C,True);r=self.sb.reconcile(self.eb.pull('127.0.0.1',self.ea.port))
+        self.assertEqual(r['changes'],dict(detail_ids=set(),note_ids=set(),plan=True,shopping=False))
+        self.sync();rid=self.rid(self.ra,S,0);self.ra.save_note(rid,RecipeNote('<p><b>Texto remoto</b></p>','html'))
+        r=self.sb.reconcile(self.eb.pull('127.0.0.1',self.ea.port));self.assertEqual(r['changes'],dict(detail_ids=set(),note_ids={self.rid(self.rb,S,0)},plan=False,shopping=False))
+        self.sync();self.add(self.ra,C,320);r=self.sb.reconcile(self.eb.pull('127.0.0.1',self.ea.port));self.assertEqual(r['changes'],dict(detail_ids={self.rid(self.rb,C,320)},note_ids=set(),plan=False,shopping=False))
+        self.sync();self.sha.save_pantry([PantryEntry('ingredient:huevos:count',RequirementKind.QUANTIFIED,Decimal(5),unit='unidades')]);r=self.sb.reconcile(self.eb.pull('127.0.0.1',self.ea.port));self.assertTrue(r['changes']['shopping']);self.assertFalse(r['changes']['plan'])
+
+    def test_presence_names_persist_without_functional_revision(self):
+        from app.peer_transport import read_names,clean_name
+        a_head,b_head=self.sa.capture(),self.sb.capture();hist=self.sa.manifest();pair_before=load_pairing(self.sa);device_before=self.sa.device();peer_before=self.sa.peer()
+        self.ea.set_name('Javier');self.eb.set_name('Alba');self.eb.pull('127.0.0.1',self.ea.port)
+        self.assertEqual(self.ea.presence(),('Javier','Alba',True));self.assertEqual(self.eb.presence(),('Alba','Javier',True))
+        self.assertEqual(read_names(SyncStore(self.a)),('Javier','Alba'));self.assertEqual(read_names(SyncStore(self.b)),('Alba','Javier'))
+        self.eb.set_name('Alba nueva');self.ea.pull('127.0.0.1',self.eb.port);self.assertEqual(self.ea.presence()[1],'Alba nueva')
+        self.assertEqual(self.sa.capture(),a_head);self.assertEqual(self.sb.capture(),b_head);self.assertEqual(self.sa.manifest(),hist)
+        self.assertEqual(load_pairing(self.sa),pair_before);self.assertEqual(self.sa.device(),device_before);self.assertEqual(self.sa.peer(),peer_before)
+        for bad in ('x'*33,'a\nb','\x00',None):
+            with self.assertRaises(ValueError):clean_name(bad)
+
+    def test_presence_expires_without_authentication_and_recovers(self):
+        from app.peer_transport import PRESENCE_TIMEOUT
+        self.eb.pull('127.0.0.1',self.ea.port);last=self.eb._last_contact
+        self.assertTrue(self.eb.presence(now=last+PRESENCE_TIMEOUT-.1)[2]);self.assertFalse(self.eb.presence(now=last+PRESENCE_TIMEOUT+.1)[2])
+        # A fresh signed discovery advertisement is still not authenticated TCP contact.
+        self.assertTrue(self.eb.receive_advertisement(self.ea.advertisement(),'127.0.0.1'))
+        self.assertEqual(self.eb._last_contact,last);self.assertFalse(self.eb.presence(now=last+PRESENCE_TIMEOUT+.1)[2])
+        self.ea.close();self.assertFalse(self.ea.available());self.assertFalse(self.ea.presence()[2]);self.ea.start()
+        self.eb.pull('127.0.0.1',self.ea.port);self.assertTrue(self.eb.presence()[2]);self.assertTrue(self.ea.available())
+
+    def test_presence_stays_green_during_pending_and_conflicting_data(self):
+        self.ea.set_name('Uno');self.eb.set_name('Dos');self.edit(self.ra,S,0,'Mi versión');self.edit(self.rb,S,0,'Su versión')
+        packet=self.eb.pull('127.0.0.1',self.ea.port);self.assertTrue(self.sb.stage_exchange(packet)[2]);self.assertTrue(self.eb.presence()[2])
+        with self.assertRaises(SyncConflict):self.sb.reconcile({'head':packet['head'],'revisions':[]})
+        self.assertTrue(self.ea.presence()[2]);self.assertTrue(self.eb.presence()[2]);self.assertEqual(self.eb.presence()[1],'Uno')
+
+    def test_mixed_build01_wire_shape_keeps_pairing_and_data(self):
+        # Negotiate the original strict message fields in both directions.
+        self.ea.presence_capable=False;self.eb.set_name('Nuevo');pair_before=load_pairing(self.sa)
+        self.add(self.ra,C,330);self.sync();self.assertIsNotNone(self.rid(self.rb,C,330))
+        self.add(self.rb,D,331);self.sync();self.assertIsNotNone(self.rid(self.ra,D,331))
+        self.assertEqual(load_pairing(self.sa),pair_before);self.assertEqual(self.sa.peer(),self.sb.device());self.assertTrue(self.eb.presence()[2])
+        self.assertEqual(self.ea.presence()[1],'');self.ea.presence_capable=True;self.ea.set_name('Actualizado');self.sync()
+        self.assertEqual(self.ea.presence()[1],'Nuevo');self.assertEqual(self.eb.presence()[1],'Actualizado')
+
+    def test_short_apply_lock_timeout_keeps_history_and_local_data(self):
+        self.add(self.ra,C,340);packet=self.eb.pull('127.0.0.1',self.ea.port);self.sb.stage_exchange(packet)
+        with self.sb.transaction():
+            started=time.monotonic()
+            with self.assertRaises(sqlite3.OperationalError):self.sb.reconcile({'head':packet['head'],'revisions':[]},timeout=.05)
+            self.assertLess(time.monotonic()-started,1)
+        self.assertIsNone(self.rid(self.rb,C,340));self.assertIn(packet['head'],self.sb.manifest());self.sync();self.assertIsNotNone(self.rid(self.rb,C,340))
+
+
+    def test_stage_rejects_tampered_revision_and_rolls_back_history(self):
+        from copy import deepcopy
+        self.add(self.ra,C,350);packet=self.eb.pull('127.0.0.1',self.ea.port)
+        before=self.sb.capture();hist=self.sb.manifest();bad=deepcopy(packet)
+        bad['revisions'][-1]['body']['version']=999
+        with self.assertRaises(ValueError):self.sb.stage_exchange(bad)
+        self.assertEqual(self.sb.capture(),before);self.assertEqual(self.sb.manifest(),hist);self.assertIsNone(self.rid(self.rb,C,350))
+        self.assertTrue(self.sb.stage_exchange(packet)[2]);self.sync();self.assertIsNotNone(self.rid(self.rb,C,350));self.integrity()
+
+
 class InitialLibrariesTests(unittest.TestCase):
     def test_initial_two_nonempty_libraries_merge_real_tcp(self):
         with tempfile.TemporaryDirectory() as d:
