@@ -124,7 +124,7 @@ def validate_state(state):
 class SyncConflict(ValueError):
     def __init__(self, conflicts, heads=None, changed=False):
         super().__init__('Hay cambios incompatibles que requieren una decisión.')
-        self.conflicts=tuple(conflicts); self.heads=heads; self.changed=changed
+        self.conflicts=tuple(conflicts); self.heads=heads; self.changed=changed; self.changes=None
 
 
 def compatible_stock_keys(state):
@@ -270,8 +270,8 @@ class SyncStore:
         self.path=Path(path); self.logger=logger or logging.getLogger(__name__)
 
     @contextmanager
-    def transaction(self, write=True):
-        with closing(sqlite3.connect(self.path,timeout=5)) as c:
+    def transaction(self, write=True, timeout=5):
+        with closing(sqlite3.connect(self.path,timeout=timeout)) as c:
             c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON')
             c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
             try:
@@ -442,12 +442,44 @@ class SyncStore:
         if len(bases)!=1: raise SyncConflict(['Historiales con varias fusiones incompatibles; conservar copias y revisar antes de continuar'])
         return next(iter(bases))
 
-    def reconcile(self,bundle,prefer=None,expected_heads=None):
+    def stage_exchange(self,bundle):
+        """Worker-only receipt: validate and persist history, never apply remote functional data.
+
+        Capture latest local writes and acknowledge only an equal current head.
+        An already-known ancestor needs no reconciliation or UI work.
+        """
+        fields(bundle,('head','revisions'));require(valid_hash(bundle['head']) and isinstance(bundle['revisions'],list))
+        with self.transaction() as c:
+            local,_=self._capture(c)
+            if bundle['head']==local and not bundle['revisions']:
+                remote=local
+            else:remote=self._ingest(c,bundle)
+            confirmed=self._get(c,'confirmed',ROOT)
+            if remote==local:
+                if confirmed!=local:self._set(c,'confirmed',local)
+                return local,local,False
+            return local,confirmed,remote not in self._ancestry(c,local)
+
+    def _describe_changes(self,c,before,after):
+        old,new=before['recipes'],after['recipes']
+        ids={r['global_id']:r['local_id'] for r in c.execute('SELECT * FROM hc_sync_identity')}
+        changed={k for k in old.keys()|new.keys() if old.get(k)!=new.get(k)}
+        detail={k for k in changed if k not in old or k not in new or any(old[k][f]!=new[k][f] for f in ('core','ingredients'))}
+        notes=changed-detail | {k for k in changed if k in old and k in new and old[k]['note']!=new[k]['note']}
+        before_plan,after_plan=before['plan'],after['plan']
+        used={slot['recipe'] for p in (before_plan,after_plan) if p for slot in p['slots'].values()}
+        plan_view=lambda p:None if p is None else (p['header'],p['slots'])
+        shop_view=lambda p:None if p is None else (p['header'],{k:{f:v for f,v in slot.items() if f!='locked'} for k,slot in p['slots'].items()},p['stock'])
+        return dict(detail_ids={ids[k] for k in detail},note_ids={ids[k] for k in notes},
+                    plan=plan_view(before_plan)!=plan_view(after_plan) or bool(detail&used),
+                    shopping=shop_view(before_plan)!=shop_view(after_plan) or bool(detail&used))
+
+    def reconcile(self,bundle,prefer=None,expected_heads=None,*,timeout=5,confirm_equal=False):
         """Capture any latest local committed changes, ingest and atomically apply.
         On a conflict, imported history stays available but functional data is untouched.
         """
         conflict=None; result=None
-        with self.transaction() as c:
+        with self.transaction(timeout=timeout) as c:
             local,ls=self._capture(c); remote=self._ingest(c,bundle)
             heads=(local,remote)
             if expected_heads is not None and heads!=tuple(expected_heads):
@@ -480,6 +512,11 @@ class SyncStore:
                         except (SyncConflict,ValueError,TypeError,KeyError,sqlite3.IntegrityError):
                             pass  # original conflict retained; savepoint protected data
                     conflict=SyncConflict(exc.conflicts,heads,partial)
+                    if partial:conflict.changes=self._describe_changes(c,ls,candidate)
+                if result is not None and result["changed"]:
+                    result["changes"]=self._describe_changes(c,ls,rs if local in ra else merged)
+                if confirm_equal and result is not None and result["head"]==result["peer_head"] and self._get(c,"confirmed",ROOT)!=result["head"]:
+                    self._set(c,"confirmed",result["head"])
         if conflict: raise conflict
         return result
 
@@ -553,7 +590,7 @@ class SyncStore:
 
     def confirm(self,head):
         with self.transaction() as c:
-            if self._get(c,'head')==head: self._set(c,'confirmed',head)
+            if self._get(c,'head')==head and self._get(c,'confirmed',ROOT)!=head: self._set(c,'confirmed',head)
 
     def conflict_states(self,heads):
         with self.transaction(False) as c: return tuple(self._state(c,h) for h in heads)

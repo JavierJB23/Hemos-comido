@@ -33,6 +33,27 @@ MAGIC=b'HC7SYNC1'
 DOMAIN=b'HemosComido peer protocol v1\0'
 MAX_REQUEST=2*1024*1024
 SOCKET_TIMEOUT=3.0
+PRESENCE_MAGIC=b"HC7PRES1"
+PRESENCE_TIMEOUT=8.0
+
+def clean_name(value):
+    require(isinstance(value,str) and len(value)<=32 and all(ch.isprintable() for ch in value),"Nombre de ordenador no válido")
+    return value.strip()
+
+def read_names(store):
+    if not store.enabled():return "",""
+    with store.transaction(False) as c:
+        local=store._get(c,"display_name","")
+        peer=store._get(c,"peer","")
+        remote=store._get(c,"peer_name","") if peer and store._get(c,"peer_name_device","")==peer else ""
+    return clean_name(local),clean_name(remote)
+
+def save_name(store,value):
+    value=clean_name(value)
+    with store.transaction() as c:
+        if store._get(c,"display_name","")!=value:store._set(c,"display_name",value)
+    return value
+
 
 
 @dataclass(frozen=True, repr=False)
@@ -77,7 +98,7 @@ def set_pairing(store,pairing,*,creator=False,replace=False):
         # A previously synchronized data set must not silently join another home.
         previous=store._get(c,'house')
         require(previous is None or previous==pairing.house,'Este ordenador pertenece a otro hogar. Conservar su copia local y revisar antes de vincular.')
-        store._set(c,'house',pairing.house);store._set(c,'pairing',pairing.code());store._set(c,'peer','');store._set(c,'peer_public','');store._set(c,'paused','0');store._set(c,'last_peer','')
+        store._set(c,'house',pairing.house);store._set(c,'pairing',pairing.code());store._set(c,'peer','');store._set(c,'peer_public','');store._set(c,'paused','0');store._set(c,'last_peer','');store._set(c,'peer_name','');store._set(c,'peer_name_device','')
 
 
 def pause_pairing(store):
@@ -179,28 +200,74 @@ class _Handler(socketserver.BaseRequestHandler):
     def handle(self):
         o=self.server.owner;s=self.request
         s.settimeout(SOCKET_TIMEOUT)
-        challenge=secrets.token_bytes(32);s.sendall(MAGIC+challenge)
+        challenge=PRESENCE_MAGIC+secrets.token_bytes(24) if o.presence_capable else secrets.token_bytes(32);s.sendall(MAGIC+challenge)
         req=verify_signed(o.pairing,challenge,b'request',unseal(o.pairing,challenge,b'request',read_frame(s,MAX_REQUEST)))
-        fields(req,('device','target','have','port','public'));require(valid_uuid(req['device']) and req['device']!=o.device)
+        extended=o.presence_capable and 'name' in req
+        fields(req,('device','target','have','port','public')+ (('name',) if extended else ()));require(valid_uuid(req['device']) and req['device']!=o.device)
+        name=clean_name(req['name']) if extended else None
         require(type(req['port']) is int and 1<=req['port']<=65535)
         require(req['target'] in ('',o.device),'El destinatario no coincide')
         o.store.authorize_peer(req['device'],req['public'])
         o.remember(req['device'],self.client_address[0],req['port'])
         o.store.capture()
-        value=signed(o.pairing,o.signer,challenge,b'response',dict(device=o.device,bundle=o.store.bundle(req['have'])))
+        body=dict(device=o.device,bundle=o.store.bundle(req['have']))
+        if extended:body['name']=o.local_name()
+        value=signed(o.pairing,o.signer,challenge,b'response',body)
         send_frame(s,seal(o.pairing,challenge,b'response',value),MAX_BYTES+4096)
+        o.authenticated_contact(req['device'],name)
 
 
 class PeerEndpoint:
-    def __init__(self,store:SyncStore,pairing:Pairing,logger=None,*,host='0.0.0.0',port=TCP_PORT,discovery=True):
+    def __init__(self,store:SyncStore,pairing:Pairing,logger=None,*,host='0.0.0.0',port=TCP_PORT,discovery=True,presence_capable=True):
         self.store=store; self.pairing=pairing; self.device=store.device(); self.signer=device_signer(store); self.logger=logger or logging.getLogger(__name__)
         self.host=host;self.port=port;self.discovery=discovery;self.server=None;self.thread=None;self.udp=None;self.discovery_thread=None
         self.stop_event=threading.Event();self.lock=threading.Lock();self._peers={}
         self.discovery_error=False
+        self.presence_capable=presence_capable
+        self._local_name,self._remote_name=read_names(store);self._last_contact=None
+        self._name_lock=threading.Lock();self._network_available=True
+
+    def local_name(self):
+        with self.lock:return self._local_name
+
+    def set_name(self,value):
+        value=save_name(self.store,value)
+        with self.lock:self._local_name=value
+
+    def authenticated_contact(self,device,name):
+        # Called only after signature, pinned identity and encrypted exchange succeeded.
+        # Do not hold the presence-reader lock while waiting for SQLite.
+        with self._name_lock:
+            with self.lock:changed=name is not None and name!=self._remote_name
+            if changed:
+                with self.store.transaction() as c:
+                    require(self.store._get(c,"peer","")==device,"Dispositivo no vinculado")
+                    self.store._set(c,"peer_name",name);self.store._set(c,"peer_name_device",device)
+            with self.lock:
+                if changed:self._remote_name=name
+                self._last_contact=time.monotonic();self._network_available=True
+
+    def check_network(self):
+        if self.host.startswith('127.'):return
+        try:
+            from .mobile_transfer import local_ipv4
+            hint=local_ipv4()
+        except Exception:hint=''
+        with self.lock:self.local_hint=hint;self._network_available=bool(hint)
+
+    def available(self):
+        with self.lock:return self.server is not None and not self.stop_event.is_set() and self._network_available
+
+    def presence(self,now=None):
+        with self.lock:
+            now=time.monotonic() if now is None else now
+            return self._local_name,self._remote_name,bool(self.server is not None and not self.stop_event.is_set() and self._last_contact is not None and now-self._last_contact<PRESENCE_TIMEOUT)
 
     def start(self):
         if self.server is not None: return
-        self.stop_event.clear();self.server=_Server((self.host,self.port),self);self.port=self.server.server_address[1]
+        self.stop_event.clear()
+        with self.lock:self._last_contact=None
+        self.server=_Server((self.host,self.port),self);self.port=self.server.server_address[1]
         self.thread=threading.Thread(target=self.server.serve_forever,kwargs={'poll_interval':0.1},name='hc-peer-tcp',daemon=True);self.thread.start()
         if self.discovery:
             try:
@@ -273,13 +340,19 @@ class PeerEndpoint:
         with socket.create_connection((ip,port),timeout=SOCKET_TIMEOUT) as s:
             hello=read_exact(s,len(MAGIC)+32);require(hello.startswith(MAGIC),'Servicio incompatible')
             challenge=hello[len(MAGIC):]
-            req=signed(self.pairing,self.signer,challenge,b'request',dict(device=self.device,target=target or pinned,have=self.store.manifest(),port=self.port))
+            extended=self.presence_capable and challenge.startswith(PRESENCE_MAGIC)
+            body=dict(device=self.device,target=target or pinned,have=self.store.manifest(),port=self.port)
+            if extended:body['name']=self.local_name()
+            req=signed(self.pairing,self.signer,challenge,b'request',body)
             send_frame(s,seal(self.pairing,challenge,b'request',req),MAX_REQUEST)
             result=verify_signed(self.pairing,challenge,b'response',unseal(self.pairing,challenge,b'response',read_frame(s,MAX_BYTES+4096)))
-            fields(result,('device','bundle','public'));d=result['device'];require(valid_uuid(d) and d!=self.device)
+            fields(result,('device','bundle','public')+(('name',) if extended else ()));d=result['device'];require(valid_uuid(d) and d!=self.device)
+            name=clean_name(result['name']) if extended else None
+            fields(result['bundle'],('head','revisions'));require(valid_hash(result['bundle']['head']) and isinstance(result['bundle']['revisions'],list))
             require(not (target or pinned) or d==(target or pinned),'Dispositivo distinto al vinculado')
             self.store.authorize_peer(d,result['public'])
             self.remember(d,ip,port)
+            self.authenticated_contact(d,name)
             return result['bundle']
 
     def close(self):

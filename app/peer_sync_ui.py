@@ -9,19 +9,21 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
 import logging
+import sqlite3
 import time
 
-from PySide6.QtCore import QObject, QTimer, Qt
+from PySide6.QtCore import QObject, QTimer, Qt, QEvent, QSignalBlocker
 from PySide6.QtWidgets import (QApplication,QDialog,QHBoxLayout,QVBoxLayout,QLabel,
-    QLineEdit,QTextBrowser,QPushButton,QMessageBox,QInputDialog)
+    QLineEdit,QTextBrowser,QPushButton,QMessageBox,QInputDialog,QWidget,QComboBox)
 from .peer_sync import SyncStore, SyncConflict
 from .peer_transport import (Pairing,PeerEndpoint,load_pairing,set_pairing,is_paused,
-                            pause_pairing,resume_pairing)
-from .ui import SOFT_BUTTON_STYLE, PRIMARY_BUTTON_STYLE, OLIVE, CREAM, TEXT
+                            pause_pairing,resume_pairing,read_names,save_name,clean_name)
+from .ui import SOFT_BUTTON_STYLE, PRIMARY_BUTTON_STYLE, OLIVE, CREAM, TEXT, _display_number, _qdate
+from .models import MealType
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 07 BUILD01'
+TITLE='Hemos Comido — v0.1 BLOCK 07 FIX01'
 
 
 def _summary(state, gids=None, include_plan=True):
@@ -55,16 +57,54 @@ def _summary(state, gids=None, include_plan=True):
     return ''.join(out) or '<p>Sin diferencias de biblioteca.</p>'
 
 
+class PresencePanel(QWidget):
+    """Fixed top strip, outside every page's controls. Mutate only changed values."""
+    def __init__(self,window,open_dialog):
+        super().__init__(window);self.setObjectName('PeerPresenceStrip');self.setFixedHeight(46)
+        self.setStyleSheet('QWidget#PeerPresenceStrip {background:#f7f1e7;}')
+        layout=QHBoxLayout(self);layout.setContentsMargins(8,2,14,2);layout.addStretch()
+        self.button=QPushButton(self);self.button.setObjectName('PeerPresencePanel');self.button.setFixedSize(174,42)
+        self.button.setStyleSheet('QPushButton#PeerPresencePanel {background:#fffaf2;border:1px solid #ded2c2;border-radius:8px;} QPushButton#PeerPresencePanel:hover {border-color:#879476;}')
+        self.button.clicked.connect(open_dialog);self.button.setAccessibleName('HEMOS CONECTADO')
+        col=QVBoxLayout(self.button);col.setContentsMargins(10,2,9,2);col.setSpacing(0)
+        self.names=[];self.dots=[];self.values=[None,None];self.tip=None
+        for _ in range(2):
+            row=QHBoxLayout();row.setContentsMargins(0,0,0,0);row.setSpacing(5)
+            label=QLabel();label.setTextFormat(Qt.TextFormat.PlainText);label.setStyleSheet('color:#4d563c;font-size:12px;background:transparent;');label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            dot=QLabel('●');dot.setFixedWidth(14);dot.setAlignment(Qt.AlignmentFlag.AlignCenter);dot.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            row.addWidget(label,1);row.addWidget(dot);col.addLayout(row);self.names.append(label);self.dots.append(dot)
+        layout.addWidget(self.button);window.setMenuWidget(self);self.hide()
+
+    def render(self,linked,local,remote,local_on,remote_on,status):
+        if self.isHidden()==linked:self.setVisible(linked)
+        for i,(name,on) in enumerate(((local or 'Este PC',local_on),(remote or 'Otro PC',remote_on))):
+            old=self.values[i]
+            if old is None or old[0]!=name:
+                self.names[i].setText(self.names[i].fontMetrics().elidedText(name,Qt.TextElideMode.ElideRight,125))
+            if old is None or old[1]!=on:
+                self.dots[i].setStyleSheet('font-size:13px;background:transparent;color:'+('#56846a' if on else '#bd514a'))
+            self.values[i]=(name,on)
+        tip=f'{local or "Este PC"}: {"disponible" if local_on else "no disponible"}\n{remote or "Otro PC"}: {"disponible" if remote_on else "no disponible"}\n{status}'
+        if tip!=self.tip:self.button.setToolTip(tip);self.tip=tip
+
+
 class SyncController(QObject):
     def __init__(self,window,store:SyncStore,logger=None,*,endpoint_factory=PeerEndpoint):
         super().__init__(window);self.window=window;self.store=store;self.logger=logger or logging.getLogger(__name__)
         self.endpoint_factory=endpoint_factory;self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='hc-sync')
-        self.endpoint=None;self.pairing=None;self.future=None;self.task=None;self.pending=None;self.conflict=None
+        self.endpoint=None;self.pairing=None;self.future=None;self.task=None;self.pending=None;self.conflict=None;self._resolution=None;self._queued_action=None;self._action_in_progress=False
         self.metadata_error=False
         try:self.pairing=load_pairing(store);paused=bool(self.pairing and is_paused(store))
         except Exception as exc:
             self.metadata_error=True;paused=False;self.logger.warning('Metadatos de sincronización no disponibles (%s); modo local',type(exc).__name__)
-        self.applying=False;self.closed=False;self.dialog_open=False;self.next_sync=0.;self.retry_delay=2.;self._status='Modo local';self._show_invitation=False
+        self.applying=False;self.closed=False;self.dialog_open=False;self.next_sync=0.;self.retry_delay=2.;self._status=None;self._show_invitation=False
+        self.stats=dict(checks=0,reconciles=0,refreshes=0,status_changes=0,presence_changes=0)
+        self._presence_key=None;self._names=('', '');self._pressed=False;self._last_input=0.
+        if self.pairing and not self.metadata_error:
+            try:self._names=read_names(store)
+            except Exception:self.logger.warning('No se pudieron leer los nombres de presencia')
+        self.presence_panel=PresencePanel(window,self.open_dialog)
+        QApplication.instance().installEventFilter(self)
         self.timer=QTimer(self);self.timer.setInterval(150);self.timer.timeout.connect(self.tick);self.timer.start()
         window.home_page.connect_requested.connect(self.open_dialog)
         window.shopping_page.sync_store=None if self.metadata_error else store
@@ -73,10 +113,33 @@ class SyncController(QObject):
         elif self.pairing:self._set_status('Sincronización pausada')
 
     def _set_status(self,status):
-        self._status=status
-        self.window.home_page.sync_button.setText('HEMOS CONECTADO' if status=='Modo local' else 'HEMOS CONECTADO · '+('Pendiente' if len(status)>29 else status))
+        if status==self._status:return
+        self._status=status;self.stats['status_changes']+=1
+        # Stable title and button geometry. Presence is independent of data status.
         self.window.home_page.sync_button.setToolTip(status)
-        self.window.setWindowTitle(TITLE if status=='Modo local' else TITLE+' · '+status)
+
+    def _update_presence(self):
+        local_on=self.endpoint is not None and self.endpoint.available()
+        if self.endpoint is not None:
+            local,remote,remote_on=self.endpoint.presence();self._names=local,remote
+        else:local,remote=self._names;remote_on=False
+        key=(bool(self.pairing),local,remote,local_on,remote_on,self._status or '')
+        if key!=self._presence_key:
+            if self._presence_key is None or key[:5]!=self._presence_key[:5]:
+                self.stats['presence_changes']+=1
+                self.logger.info('Presencia local=%s remoto=%s',local_on,remote_on)
+            self.presence_panel.render(*key);self._presence_key=key
+
+    def eventFilter(self,obj,event):
+        # Do not replace a control between press and release (including Qt test events).
+        kind=event.type()
+        if isinstance(obj,QWidget) and (obj is self.window or self.window.isAncestorOf(obj)):
+            if kind==QEvent.Type.MouseButtonPress:self._pressed=True
+            elif kind==QEvent.Type.MouseButtonRelease:self._pressed=False
+            elif kind in (QEvent.Type.KeyPress,QEvent.Type.InputMethod):self._last_input=time.monotonic()
+        if kind==QEvent.Type.WindowDeactivate and obj is self.window:self._pressed=False
+        if kind==QEvent.Type.UngrabMouse and isinstance(obj,QWidget) and self.window.isAncestorOf(obj):self._pressed=False
+        return False
 
     def _submit(self,task,fn):
         if self.future is not None or self.closed:return False
@@ -84,42 +147,39 @@ class SyncController(QObject):
 
     def _make_endpoint(self,pair):
         endpoint=self.endpoint_factory(self.store,pair,self.logger)
-        endpoint.start()
-        try:
-            from .mobile_transfer import local_ipv4
-            endpoint.local_hint=local_ipv4()
-        except Exception:endpoint.local_hint=''
+        endpoint.start();endpoint.check_network()
         return endpoint
 
     def _start(self,pair):
         self._set_status('Buscando otro ordenador…');self._submit('start',lambda:self._make_endpoint(pair))
 
     def _configure(self,pair,creator=False,replace=False,show_code=False):
-        old=self.endpoint; self.endpoint=None;self.pending=None;self.conflict=None;self._show_invitation=show_code
+        old=self.endpoint; self.endpoint=None;self.pending=None;self.conflict=None;self._resolution=None;self._show_invitation=show_code
         def work():
             if old:old.close()
             if replace:self.store.backup()
             set_pairing(self.store,pair,creator=creator,replace=replace)
             return self._make_endpoint(pair)
-        self.pairing=pair;self._set_status('Preparando conexión…');self._submit('start',work)
+        self.pairing=pair;self._names=(self._names[0],'');self._set_status('Preparando conexión…');self._submit('start',work)
 
     def _fetch(self):
         e=self.endpoint;head=self.store.capture();confirmed=self.store.confirmation()
         candidate=e.candidate() or e.last_peer()
-        if not candidate:return head,confirmed,None
+        if not candidate:
+            e.check_network();return head,confirmed,None,False
         device,ip,port=candidate
         try:
             packet=e.pull(ip,port,device)
-            if packet['head']==head and not packet['revisions']:
-                current=self.store.capture()
-                if current==head:self.store.confirm(head);confirmed=head
-                head=current
-            return head,confirmed,packet
+            # Persist validated remote history on the worker, even with an active
+            # draft. Functional data are never applied by this phase.
+            head,confirmed,needs=self.store.stage_exchange(packet)
+            return head,confirmed,{'head':packet['head'],'revisions':[]},needs
         except (OSError,ConnectionError,TimeoutError) as exc:
-            self.logger.debug('Sin conexión con el otro PC (%s)',type(exc).__name__);return head,confirmed,None
+            e.check_network();self.logger.debug('Sin conexión con el otro PC (%s)',type(exc).__name__);return head,confirmed,None,False
 
     def _safe(self):
         w=self.window;lib=w.library_page;weekly=w.weekly_page
+        if self._pressed or QApplication.mouseButtons()!=Qt.MouseButton.NoButton or time.monotonic()-self._last_input<.35:return False
         if self.dialog_open or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:return False
         if weekly._editing_plan or weekly._generation_future is not None:return False
         if lib.mobile_controller is not None and lib.mobile_controller.delivering:return False
@@ -128,7 +188,10 @@ class SyncController(QObject):
             if status.get('active') or status.get('processing') or status.get('count'):return False
         if lib.notes_controller.store.pending:return False
         current=w.stack.currentWidget()
-        if current is w.pantry_page and current.sync_dirty:return False  # never overwrite an unsaved stock form
+        if current is w.pantry_page:
+            if current.sync_dirty:return False
+            focus=QApplication.focusWidget()
+            if isinstance(focus,(QLineEdit,QComboBox)) and current.isAncestorOf(focus):return False
         if current is lib:
             focus=QApplication.focusWidget()
             if focus is not None and (focus is lib.notes_preview or lib.notes_preview.isAncestorOf(focus)):return False
@@ -136,47 +199,81 @@ class SyncController(QObject):
 
     def _apply(self,packet,prefer=None,heads=None):
         if not self._safe():return False
-        self.applying=True;self.window.stack.setEnabled(False);self._set_status('Sincronizando…')
-        def work():
+        # Only an actual reconciliation reaches this path. Serialize the commit and
+        # view update on Qt, without processing nested events or disabling the stack.
+        # Network and idle capture remain on the worker. A local UI write cannot
+        # interleave between the SQLite commit and the corresponding view refresh.
+        self.applying=True;self.pending=None;self.stats['reconciles']+=1;started=time.monotonic()
+        try:
             if prefer:self.store.backup()
-            r=self.store.reconcile(packet,prefer,heads)
-            if r['head']==r['peer_head']:self.store.confirm(r['head'])
-            return r
-        if not self._submit('apply',work):
-            self.applying=False;self.window.stack.setEnabled(True);return False
-        self.pending=None;return True
+            r=self.store.reconcile(packet,prefer,heads,timeout=.15,confirm_equal=True)
+            self.conflict=None
+            if r['changed']:self._refresh_safely(r.get('changes'))
+            self._set_status('Sincronizado' if r['head']==r['peer_head'] else 'Cambios pendientes de confirmar')
+            self.next_sync=time.monotonic()+1.
+        except SyncConflict as exc:
+            self.conflict=exc
+            if exc.changed:self._refresh_safely(exc.changes)
+            self._set_status('Cambios en conflicto');self.next_sync=time.monotonic()+2.
+        except sqlite3.OperationalError as exc:
+            if 'locked' in str(exc).lower() or 'busy' in str(exc).lower():
+                self.pending=packet;self._set_status('Cambios recibidos · pendientes de aplicar');self.next_sync=time.monotonic()+2.
+                return False
+            self.logger.warning('Sincronización local no completada (OperationalError)');self._set_status('No se ha podido sincronizar');self.next_sync=time.monotonic()+2.
+        except Exception as exc:
+            self.logger.warning('Sincronización local no completada (%s)',type(exc).__name__)
+            self._set_status('No se ha podido sincronizar');self.next_sync=time.monotonic()+2.
+        finally:
+            self.applying=False
+            self.logger.info('Reconciliación local %.1f ms; contadores %s',(time.monotonic()-started)*1000,self.stats)
+        return True
 
-    def _refresh_view(self):
-        w=self.window;current=w.stack.currentWidget()
-        if current is w.weekly_page:
-            page=w.weekly_page;old=page.current_plan;plan=w.planning_service.load_active()
-            if plan is None:page.enter(page.period_type)
-            elif old is None or old.period_key!=plan.period_key:
-                page.page_index=0
-                page.enter(page.period_type)
-            else:page.display_plan(plan)
-        elif current is w.library_page:
-            lib=w.library_page;rid=lib.selected_recipe_id();tab=lib.tabs.currentIndex();lib.refresh_library();lib.tabs.setCurrentIndex(tab)
-            if rid is not None:
-                table=lib.tabs.currentWidget()
-                for i in range(table.rowCount()):
-                    if table.item(i,0).data(Qt.ItemDataRole.UserRole)==rid:table.selectRow(i);break
-        elif current is w.pantry_page:
-            if w.planning_service.load_active() is None:w.show_home()
-            else:w.pantry_page.enter()
-        elif current is w.shopping_page:
-            if w.planning_service.load_active() is None:w.show_home()
-            else:w.shopping_page.enter()
+    def _refresh_view(self,changes=None):
+        w=self.window;current=w.stack.currentWidget();changes=changes or dict(plan=True,shopping=True,detail_ids=None,note_ids=None)
+        if current is w.weekly_page and changes['plan']:
+            return current.sync_plan(w.planning_service.load_active())
+        if current is w.library_page:
+            lib=current;rid=lib.selected_recipe_id();detail=changes['detail_ids'];notes=changes['note_ids'];updated=False
+            if detail is None or detail:
+                for idx,kind in enumerate(MealType):
+                    table=lib.tables[kind];rows=lib.repository.list_recipes(kind)
+                    before=[(table.item(i,0).data(Qt.ItemDataRole.UserRole),table.item(i,0).text(),table.item(i,1).text(),table.item(i,2).text()) for i in range(table.rowCount())]
+                    after=[(r['id'],r['name'],_display_number(r['kcal']),str(r['ingredient_count'])) for r in rows]
+                    if before==after:continue
+                    selected=table.selected_recipe_id();scroll=table.verticalScrollBar().value();horizontal=table.horizontalScrollBar().value()
+                    blocker=QSignalBlocker(table)
+                    table.populate(rows)
+                    for i,r in enumerate(rows):
+                        if r['id']==selected:table.selectRow(i);break
+                    del blocker
+                    table.verticalScrollBar().setValue(scroll);table.horizontalScrollBar().setValue(horizontal)
+                    tab_text=f'{kind.value} ({len(rows)})'
+                    if lib.tabs.tabText(idx)!=tab_text:lib.tabs.setTabText(idx,tab_text)
+                    updated=True
+            new_id=lib.selected_recipe_id()
+            if new_id!=rid or (rid is not None and (detail is None or rid in detail)):
+                lib.show_selected_recipe();updated=True
+            if new_id is not None and new_id==rid and (notes is None or rid in notes):
+                lib.notes_controller.reload();updated=True
+            return updated
+        if current in (w.pantry_page,w.shopping_page) and changes['shopping']:
+            if w.planning_service.load_active() is None:w.show_home();return True
+            return current.sync_refresh()
+        return False
 
-    def _refresh_safely(self):
-        try:self._refresh_view()
+    def _refresh_safely(self,changes=None):
+        try:
+            if self._refresh_view(changes):
+                self.stats['refreshes']+=1
+                if changes:self.logger.info('Actualización visual: plan=%s compra=%s detalles=%d notas=%d',changes['plan'],changes['shopping'],len(changes['detail_ids']),len(changes['note_ids']))
         except Exception as exc:
             self.logger.warning('Datos sincronizados, no se pudo refrescar la vista (%s)',type(exc).__name__)
-            # Data are already committed. Leave the old form rather than edit it.
+            # Never leave an editable stale form after an unexpected refresh failure.
             self.window._normal_window_limits();self.window.stack.setCurrentWidget(self.window.home_page)
 
     def tick(self):
-        if self.closed:return
+        if self.closed or self.applying:return
+        self._update_presence()  # independent of network tasks or data conflicts
         if self.future is not None:
             if not self.future.done():return
             future,task=self.future,self.task;self.future=None;self.task=None
@@ -190,45 +287,41 @@ class SyncController(QObject):
                 elif task=='backup':self._set_status('Copia de seguridad creada')
                 elif task=='address':self.next_sync=0
                 elif task=='fetch':
-                    local,confirmed,packet=result
+                    local,confirmed,packet,needs=result;self.stats['checks']+=1
+                    if self.stats['checks']%30==0:self.logger.info('Sincronización periódica: %s',self.stats)
                     if packet is None:
-                        # Do not keep saying synchronized after loss of contact.
-                        self._set_status('Otro ordenador no disponible'+(' · Cambios pendientes' if local!=confirmed else ''))
+                        self._set_status('Otro ordenador no disponible'+(' · Cambios pendientes' if local!=confirmed or self.pending is not None else ''))
                         self.next_sync=time.monotonic()+self.retry_delay;self.retry_delay=min(15.,self.retry_delay*1.5)
                     else:
                         self.retry_delay=2.;self.next_sync=time.monotonic()+2.
-                        # Identical confirmed head needs no UI interruption.
-                        if local==confirmed==packet['head'] and not packet['revisions']:
-                            self.pending=None;self.conflict=None;self._set_status('Sincronizado')
+                        if self._resolution is not None and tuple(self._resolution[1])!=(local,packet['head']):
+                            self._resolution=None;self.conflict=None
+                        if not needs:
+                            self.pending=None;self.conflict=None;self._resolution=None
+                            self._set_status('Sincronizado' if local==confirmed==packet['head'] else 'Cambios pendientes de confirmar')
                         else:
                             self.pending=packet
-                            if self.conflict is not None and self.conflict.heads==(local,packet['head']):
+                            if self._resolution is not None:
+                                prefer,heads=self._resolution
+                                if self._apply(packet,prefer,heads):self._resolution=None
+                            elif self.conflict is not None and self.conflict.heads==(local,packet['head']):
                                 self._set_status('Cambios en conflicto')
                             else:
                                 self.conflict=None
-                                if not self._safe():self._set_status('Cambios recibidos · pendientes de aplicar')
-                elif task=='apply':
-                    self.conflict=None
-                    if result['changed']:self._refresh_safely()
-                    self._set_status('Sincronizado' if result['head']==result['peer_head'] else 'Cambios pendientes de confirmar')
-                    self.next_sync=time.monotonic()+1.
-            except SyncConflict as exc:
-                self.conflict=exc
-                if exc.changed:self._refresh_safely()
-                self._set_status('Cambios en conflicto');self.next_sync=time.monotonic()+3.
+                                if not self._apply(packet):self._set_status('Cambios recibidos · pendientes de aplicar')
             except Exception as exc:
                 self.logger.warning('Sincronización local no completada (%s)',type(exc).__name__)
-                self._set_status('No se ha podido sincronizar');self.next_sync=time.monotonic()+10.
+                self._set_status('No se ha podido sincronizar');self.next_sync=time.monotonic()+2.
                 if task=='start':
                     try:self.pairing=load_pairing(self.store)
                     except Exception:self.metadata_error=True;self.pairing=None;self.window.shopping_page.sync_store=None
-            finally:
-                if task=='apply':self.applying=False;self.window.stack.setEnabled(True)
-        if self.future is not None or self.dialog_open or self.endpoint is None:return
-        if self.pending is not None and self.conflict is None and self._safe():
-            if self._apply(self.pending):return
-        if time.monotonic()>=self.next_sync:
-            self._submit('fetch',self._fetch)
+        if self.future is not None or self._action_in_progress:return
+        if self._queued_action is not None:
+            action=self._queued_action;self._queued_action=None;self._execute_action(action);return
+        if self.endpoint is None:return
+        # A deferred packet is never applied later as-is: the next fresh pull
+        # supplies the current remote head, and reconcile captures latest local data.
+        if time.monotonic()>=self.next_sync:self._submit('fetch',self._fetch)
 
     def _question(self,text):
         return QMessageBox.question(self.window,'HEMOS CONECTADO',text,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes
@@ -242,7 +335,7 @@ class SyncController(QObject):
         b=QPushButton(label);b.setStyleSheet(PRIMARY_BUTTON_STYLE if primary else SOFT_BUTTON_STYLE);b.clicked.connect(fn);layout.addWidget(b);return b
 
     def open_dialog(self):
-        if self.closed or self.dialog_open or self.applying:return
+        if self.closed or self.dialog_open or self.applying or self._queued_action is not None or self._action_in_progress:return
         if self.metadata_error:
             QMessageBox.warning(self.window,'HEMOS CONECTADO','No se han podido leer los datos de vinculación. Puedes seguir utilizando HEMOS COMIDO localmente. Conserva una copia de tu carpeta de datos antes de intentar reparar la conexión.');return
         self.dialog_open=True;action=[None];d,l=self._dialog('HEMOS CONECTADO')
@@ -255,6 +348,7 @@ class SyncController(QObject):
             controls.append(self._button(l,'CREAR NUESTRO HOGAR',lambda:select('create'),True))
             controls.append(self._button(l,'VINCULAR ESTE ORDENADOR',lambda:select('join')))
         else:
+            controls.append(self._button(l,'IDENTIFICAR ESTE ORDENADOR',lambda:select('name')))
             if not self.store.peer():
                 label=QLabel('Copia este código privado en el otro ordenador. No lo compartas con terceros.');label.setWordWrap(True);l.addWidget(label)
                 code=QLineEdit(self.pairing.code());code.setReadOnly(True);l.addWidget(code)
@@ -274,14 +368,20 @@ class SyncController(QObject):
         self._button(l,'CERRAR',d.reject)
         timer=QTimer(d);timer.setInterval(150)
         def update():
-            status.setText(self._status)
-            for b in controls:b.setEnabled(self.future is None)
+            if status.text()!=self._status:status.setText(self._status)
+            for b in controls:
+                enabled=self.future is None or self.task=='fetch'
+                if b.isEnabled()!=enabled:b.setEnabled(enabled)
         timer.timeout.connect(update);update();timer.start()
         try:d.exec()
         finally:timer.stop();self.dialog_open=False;d.deleteLater()
-        if action[0] is None or self.future is not None:return
-        kind,_=action[0]
-        self.dialog_open=True
+        if action[0] is None:return
+        if self.future is not None:self._queued_action=action[0];return
+        self._execute_action(action[0])
+
+    def _execute_action(self,action):
+        kind,_=action
+        self._action_in_progress=True;self.dialog_open=True
         try:
             if kind=='create':
                 if self._question('¿Crear un hogar compartido con los datos de este ordenador? Se hará una copia de seguridad antes de vincular. Los datos no se enviarán hasta conectar un ordenador autorizado.'):
@@ -297,7 +397,7 @@ class SyncController(QObject):
                 if self._question('¿Reemplazar la invitación? El otro ordenador perderá el acceso hasta que introduzca el código nuevo. Todos tus datos locales se conservan.'):
                     self._configure(Pairing(self.pairing.house,Pairing.generate().secret),replace=True,show_code=True)
             elif kind=='pause':
-                old=self.endpoint;self.endpoint=None;self.pending=None;self.conflict=None
+                old=self.endpoint;self.endpoint=None;self.pending=None;self.conflict=None;self._resolution=None
                 def stop():
                     old.close();pause_pairing(self.store)
                 self._submit('stop',stop);self._set_status('Sincronización pausada')
@@ -311,11 +411,22 @@ class SyncController(QObject):
                     from .peer_transport import local_address
                     if not local_address(ip.strip()):QMessageBox.warning(self.window,'HEMOS CONECTADO','Introduce una dirección de red local válida.');return
                     self._submit('address',lambda:self.endpoint.set_manual_address(ip.strip()))
+            elif kind=='name':
+                self._action_in_progress=False  # naming does not replace the endpoint
+                value,ok=QInputDialog.getText(self.window,'Identificar este ordenador','Nombre (máximo 32 caracteres):',text=self._names[0])
+                if ok:
+                    try:
+                        value=clean_name(value)
+                        if self.endpoint:self.endpoint.set_name(value)
+                        else:save_name(self.store,value)
+                        self._names=(value,self._names[1]);self.next_sync=0
+                    except ValueError:QMessageBox.warning(self.window,'HEMOS CONECTADO','Introduce un nombre de hasta 32 caracteres, sin caracteres de control.')
+                    except sqlite3.Error:QMessageBox.warning(self.window,'HEMOS CONECTADO','No se ha podido guardar el nombre. Inténtalo de nuevo.')
             elif kind=='sync':self.next_sync=0
             elif kind=='backup':self._submit('backup',self.store.backup)
             elif kind=='conflict':
-                self.dialog_open=False;self.review_conflict()
-        finally:self.dialog_open=False
+                self._action_in_progress=False;self.dialog_open=False;self.review_conflict()
+        finally:self.dialog_open=False;self._action_in_progress=False
 
     def review_conflict(self):
         conflict=self.conflict
@@ -339,13 +450,13 @@ class SyncController(QObject):
         try:confirmed=bool(choice[0] and self._question('¿Confirmar esta resolución? Se creará una copia de seguridad. Si los datos cambian antes de aplicarla, se solicitará revisar otra vez.'))
         finally:self.dialog_open=False
         if confirmed:
-            # Imported remote revisions are already durable, so only its head is needed.
-            if self._apply({'head':conflict.heads[1],'revisions':[]},choice[0],conflict.heads):self.conflict=None
-            else:QMessageBox.information(self.window,'HEMOS CONECTADO','Cierra las ediciones pendientes y vuelve a revisar el conflicto.')
+            # Confirm both heads on a fresh authenticated round trip before committing.
+            self._resolution=(choice[0],conflict.heads);self.next_sync=0
 
     def close(self):
         if self.closed:return
-        self.closed=True;self.timer.stop()
+        self.closed=True;self.timer.stop();QApplication.instance().removeEventFilter(self)
+        self.logger.info("Contadores finales de sincronización %s",self.stats)
         # Called after Qt event loop. Finish real writes, do not abandon SQLite.
         self.executor.shutdown(wait=True,cancel_futures=False)
         if self.future is not None and self.task=='start':

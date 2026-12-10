@@ -1917,6 +1917,40 @@ class WeeklyPage(BackgroundImagePage):
             return
         super().closeEvent(event)
 
+    def sync_plan(self,plan):
+        """Apply a remote plan without rebuilding unchanged cards or moving the view."""
+        old=self.current_plan;previous=self.active_plan
+        if plan is None or old is None or old.period_key!=plan.period_key:
+            if old is None and (plan is None or plan.period_type!=self.period_type):
+                self.active_plan=plan
+                before=previous.period_key if previous else None
+                after=plan.period_key if plan else None
+                if before==after:return False
+                self._update_date_hint();return True
+            selected=self.date_edit.date();custom=old is not None and selected!=_qdate(old.start_date)
+            if plan is None or plan.period_type!=self.period_type:self.enter(self.period_type)
+            else:
+                self.page_index=0
+                if not custom:self.date_edit.setDate(_qdate(plan.start_date))
+                self.display_plan(plan)
+            return True
+        self.active_plan=self.current_plan=plan
+        before=old.by_day();after=plan.by_day();updated=False;names_changed=False
+        for i,card in enumerate(self.day_cards[:self._visible_days()]):
+            index=self.page_index*7+i
+            for kind,label in ((MealType.COMIDA,card.comida_label),(MealType.CENA,card.cena_label)):
+                a,b=before[index][kind],after[index][kind]
+                if a.is_locked!=b.is_locked:card.set_locked(kind,b.is_locked);updated=True
+                if a.recipe_name!=b.recipe_name:
+                    label.setText(b.recipe_name);names_changed=True;updated=True
+        if sum(x.is_locked for x in old.slots)!=sum(x.is_locked for x in plan.slots):
+            self._update_lock_controls();updated=True
+        if names_changed:self._schedule_cards()
+        if old.generation_seed!=plan.generation_seed:
+            self.plan_status.setText(f"Plan {PERIOD_LABELS[plan.period_type].lower()} activo · seed {plan.generation_seed}")
+            updated=True
+        return updated
+
     def display_plan(self, plan: WeeklyPlan):
         self.active_plan=plan
         if plan.period_type!=self.period_type:
@@ -1959,6 +1993,7 @@ class PantryPage(BackgroundImagePage):
         self.quantity_inputs: dict[str, QLineEdit] = {}
         self.pantry_inputs: dict[str, QComboBox] = {}
         self.sync_dirty = False
+        self._sync_context = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(30, 22, 30, 24)
@@ -2052,6 +2087,7 @@ class PantryPage(BackgroundImagePage):
             QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo cargar el almacenado del plan.\n\n{exc}")
             return
         self.requirements = requirements
+        self._sync_context=(plan.period_key,requirements,stored)
         self.sync_dirty = False
         self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
         end = plan.end_date
@@ -2142,6 +2178,28 @@ class PantryPage(BackgroundImagePage):
             self.rows_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
         self.rows_layout.addStretch(1)
 
+    def sync_refresh(self):
+        plan,requirements,stored=self.shopping_service.load_active_context()
+        context=(plan.period_key,requirements,stored)
+        old=self._sync_context
+        if old==context:return False
+        if old and old[:2]==context[:2]:
+            # Preserve the widgets and scroll for quantity-only remote edits.
+            from PySide6.QtCore import QSignalBlocker
+            for key,edit in self.quantity_inputs.items():
+                if old[2].get(key)==stored.get(key):continue
+                entry=stored.get(key);quantity=entry.available_quantity if entry else None
+                value=decimal_text_es(quantity) if quantity not in (None,Decimal('0')) else ''
+                if edit.text()!=value:
+                    blocker=QSignalBlocker(edit);edit.setText(value);del blocker
+            for key,combo in self.pantry_inputs.items():
+                index=int(bool(stored.get(key) and stored[key].have))
+                if combo.currentIndex()!=index:
+                    blocker=QSignalBlocker(combo);combo.setCurrentIndex(index);del blocker
+            self._sync_context=context;return True
+        scroll=self.scroll.verticalScrollBar().value();self.enter();self.scroll.verticalScrollBar().setValue(scroll)
+        return True
+
     def save(self):
         entries: list[PantryEntry] = []
         try:
@@ -2163,6 +2221,8 @@ class PantryPage(BackgroundImagePage):
                         )
                     )
             self.shopping_service.save_pantry(entries)
+            plan,requirements,stored=self.shopping_service.load_active_context()
+            self._sync_context=(plan.period_key,requirements,stored)
             self.sync_dirty = False
             QMessageBox.information(self, "HEMOS ALMACENADO", "Lo que tenemos en casa se ha guardado para este plan.")
         except ValueError as exc:
@@ -2312,18 +2372,8 @@ class ShoppingListPage(BackgroundImagePage):
         if self.export_snapshot is not None and self.export_snapshot.get('items'):
             self.mobile_requested.emit(self.export_snapshot)
 
-    def enter(self):
-        self.export_snapshot = None
-        self.export_item_keys = ()
-        self.transfer_status.hide()
-        self.send_mobile_button.setEnabled(False)
-        self._clear_rows()
-        try:
-            plan, shopping_list = self.shopping_service.build_active_shopping_list()
-        except Exception as exc:
-            self.logger.exception("No se pudo abrir HEMOS COMPRADO: %s", exc)
-            QMessageBox.critical(self, "HEMOS COMPRADO", f"No se pudo calcular la lista de la compra.\n\n{exc}")
-            return
+    def _prepare_export(self,plan,shopping_list):
+        self.export_snapshot=None;self.export_item_keys=();self.transfer_status.hide()
         from .shopping_export import export_list
         try:
             recipe_keys=None
@@ -2331,15 +2381,41 @@ class ShoppingListPage(BackgroundImagePage):
                 try:
                     if self.sync_store.enabled(): recipe_keys=self.sync_store.export_recipe_ids()
                 except Exception as exc:
-                    # A sync metadata error must not disable the validated local QR.
                     self.logger.warning("Identidad de compra compartida no disponible (%s); QR local",type(exc).__name__)
-            self.export_snapshot = export_list(plan, shopping_list, recipe_keys=recipe_keys)
-            self.export_item_keys = tuple(item.key for item in shopping_list.items)
-            self.send_mobile_button.setEnabled(bool(shopping_list.items))
-        except (ValueError, TypeError, OverflowError):
+            self.export_snapshot=export_list(plan,shopping_list,recipe_keys=recipe_keys)
+            self.export_item_keys=tuple(item.key for item in shopping_list.items)
+            if self.send_mobile_button.isEnabled()!=bool(shopping_list.items):self.send_mobile_button.setEnabled(bool(shopping_list.items))
+        except (ValueError,TypeError,OverflowError):
+            self.send_mobile_button.setEnabled(False)
             self.logger.warning("No se pudo preparar la lista móvil; la lista de compra sigue disponible")
             self.transfer_status.setText("No se ha podido preparar esta lista para el móvil.")
             self.transfer_status.show()
+
+    def sync_refresh(self):
+        plan,shopping_list=self.shopping_service.build_active_shopping_list()
+        context=(plan.period_key,shopping_list)
+        if getattr(self,'_sync_context',None)==context:
+            # The export is always generated again on send; retain visible rows.
+            # Update snapshot if plan identity changes, not for mere lock changes.
+            identity=(plan.period_key,plan.generation_seed,tuple(s.recipe_id for s in plan.slots))
+            if getattr(self,'_sync_export_identity',None)!=identity:
+                self._prepare_export(plan,shopping_list);self._sync_export_identity=identity
+            return False
+        scroll=self.scroll.verticalScrollBar().value();self.enter();self.scroll.verticalScrollBar().setValue(scroll)
+        return True
+
+    def enter(self):
+        self.export_snapshot=None;self.export_item_keys=();self.transfer_status.hide()
+        self.send_mobile_button.setEnabled(False);self._clear_rows()
+        try:
+            plan, shopping_list = self.shopping_service.build_active_shopping_list()
+        except Exception as exc:
+            self.logger.exception("No se pudo abrir HEMOS COMPRADO: %s", exc)
+            QMessageBox.critical(self, "HEMOS COMPRADO", f"No se pudo calcular la lista de la compra.\n\n{exc}")
+            return
+        self._sync_context=(plan.period_key,shopping_list)
+        self._sync_export_identity=(plan.period_key,plan.generation_seed,tuple(s.recipe_id for s in plan.slots))
+        self._prepare_export(plan,shopping_list)
         self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
         end = plan.end_date
         self.subtitle.setText(
@@ -2398,7 +2474,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 07 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 07 FIX01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
