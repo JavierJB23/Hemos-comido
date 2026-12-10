@@ -15,7 +15,20 @@ class RecipeLibraryService:
         note = self.repository.note_for(rid)
         return RecipeDraft('Biblioteca', r['name'], '' if r['kcal'] is None else str(r['kcal']), MealType(r['meal_type']),
             [IngredientDraft(i['name'], i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text']) for i in rows],
-            preparation=note.content if note else '', replace_preparation=True, allow_unitless=True, preparation_format=note.format if note else 'plain')
+            preparation=note.content if note else '', replace_preparation=True, allow_unitless=True, preparation_format=note.format if note else 'plain', allow_unquantified=True)
+
+    def create(self, draft):
+        """New recipe only: the existing import transaction saves the whole model.
+
+        The unique key in SQLite also guards against a concurrent duplicate.
+        Manual creation never overwrites an existing recipe.
+        """
+        draft = replace(draft, allow_unitless=True, allow_unquantified=True)
+        recipe = reviewed_recipe(draft)
+        if self.repository.find_recipe_id(recipe.meal_type, recipe.name_key) is not None:
+            raise ValueError('Ya existe una receta con ese nombre y categoría. Puedes abrirla en HEMOS EDITADO.')
+        self.repository.apply_import([recipe], [])
+        return self.repository.find_recipe_id(recipe.meal_type, recipe.name_key)
 
     def edit(self, rid, recipe):
         self.repository.edit_recipe(rid, replace(recipe, replace_preparation=True))

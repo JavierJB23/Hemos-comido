@@ -458,13 +458,26 @@ class RecipeLibraryPage(BackgroundImagePage):
         header.addWidget(brand)
         header.addStretch()
         self.mobile_header = header
+        self.presence_header = header
         self.import_button = QPushButton("HEMOS PENSADO")
         self.import_button.setAccessibleName("HEMOS PENSADO")
         self.import_button.setMinimumHeight(46)
         self.import_button.setStyleSheet(PRIMARY_BUTTON_STYLE)
         self.import_button.clicked.connect(self.choose_excel)
         header.addWidget(self.import_button)
+        self.manual_button = QPushButton("HEMOS REDACTADO")
+        self.manual_button.setAccessibleName("HEMOS REDACTADO")
+        self.manual_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.manual_button.setMinimumHeight(46)
+        self.manual_button.clicked.connect(self.create_manual)
+        header.addWidget(self.manual_button)
         main.addLayout(header)
+        self.mobile_session_host=QWidget()
+        self.mobile_session_row=QHBoxLayout(self.mobile_session_host)
+        self.mobile_session_row.setContentsMargins(0,0,0,0)
+        self.mobile_session_row.addStretch()
+        self.mobile_session_host.hide()
+        main.addWidget(self.mobile_session_host)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
@@ -720,8 +733,15 @@ class RecipeLibraryPage(BackgroundImagePage):
             self.mobile_service = MobileTransferService(self.logger)
             self.mobile_controller = DesktopSessionController(self.mobile_service, self._review_mobile_files, self)
             self.mobile_indicator = SessionIndicator(self.mobile_controller, self)
-            self.mobile_header.insertWidget(self.mobile_header.count()-1, self.mobile_indicator)
+            self.mobile_session_row.addWidget(self.mobile_indicator)
+            self.mobile_controller.changed.connect(self._show_mobile_session_row)
+            self._show_mobile_session_row(self.mobile_service.manager.status())
         return self.mobile_controller
+
+    def _show_mobile_session_row(self,status):
+        active=bool(status.get('active'))
+        if self.mobile_session_host.isHidden()==active:
+            self.mobile_session_host.setVisible(active)
 
     def _review_mobile_files(self, paths, interrupted):
         # Called on the Qt thread only, with an exclusive lease until the import returns.
@@ -879,6 +899,26 @@ class RecipeLibraryPage(BackgroundImagePage):
             self.ingredient_table.setItem(r, 2, QTableWidgetItem(ing["unit_normalized"] or "—"))
         self._schedule_detail_layout()
 
+    def create_manual(self):
+        if not self.flush_notes():return False
+        from .manual_recipe_ui import ManualRecipeDialog
+        dialog=ManualRecipeDialog(self.library_service,self if self.isVisible() else self.window())
+        try:
+            if self._import_exec(dialog)!=QDialog.DialogCode.Accepted:return False
+            rid=dialog.recipe_id
+            if rid is None:return False
+            data=self.repository.get_recipe(rid)
+            if data is None:return False
+            kind=MealType(data[0]['meal_type'])
+            self.refresh_library();self.tabs.setCurrentIndex(list(MealType).index(kind))
+            table=self.tables[kind]
+            for row in range(table.rowCount()):
+                if table.item(row,0).data(Qt.ItemDataRole.UserRole)==rid:
+                    table.selectRow(row);break
+            return True
+        finally:
+            dialog.deleteLater()
+
     def edit_selected(self):
         if not self.flush_notes(): return
         from .import_review_ui import RecipeReviewDialog
@@ -926,6 +966,7 @@ class HomePage(QWidget):
     biweekly_requested = Signal()
     monthly_requested = Signal()
     library_requested = Signal()
+    manual_requested = Signal()
     exit_requested = Signal()
     connect_requested = Signal()
 
@@ -951,6 +992,7 @@ class HomePage(QWidget):
         self.biweekly_button = self._button("BISEMANAL")
         self.monthly_button = self._button("MENSUAL")
         self.library_button = self._button("HEMOS PENSADO", compact=True)
+        self.manual_button = self._button("HEMOS REDACTADO", compact=True)
         self.exit_button = self._button("HEMOS ACABADO", compact=True)
         self.sync_button = QPushButton("HEMOS CONECTADO", self)
         self.sync_button.setAccessibleName("HEMOS CONECTADO")
@@ -961,6 +1003,7 @@ class HomePage(QWidget):
 
         self.weekly_button.clicked.connect(lambda: self.weekly_requested.emit())
         self.library_button.clicked.connect(lambda: self.library_requested.emit())
+        self.manual_button.clicked.connect(lambda: self.manual_requested.emit())
         self.exit_button.clicked.connect(lambda: self.exit_requested.emit())
         self._update_scaled_background()
         self._position_controls()
@@ -1070,7 +1113,22 @@ class HomePage(QWidget):
             rect = QRect(0, 0, target_w, target_h)
             rect.moveCenter(container.center())
             button.setGeometry(rect)
-        self.sync_button.setGeometry(max(12,self.width()-330),12,min(318,self.width()-24),32)
+        # Keep the approved background and the original two action centres.
+        # Insert the third action between them, using the available space.
+        left=self.library_button.geometry();right=self.exit_button.geometry()
+        centre=(left.center().x()+right.center().x())//2
+        distance=max(1,(right.center().x()-left.center().x())//2)
+        width=min(250,max(140,distance-12))
+        # Bound all three buttons to prevent overlaps at the minimum window size.
+        for control in (self.library_button,self.exit_button):
+            rect=control.geometry();c=rect.center();rect.setWidth(min(rect.width(),width));rect.moveCenter(c);control.setGeometry(rect)
+        self.manual_button.setGeometry(centre-width//2,left.y(),width,left.height())
+        for control in (self.library_button,self.manual_button,self.exit_button):
+            # font scales only on resize, not on sync ticks
+            size=12 if width<185 else 15 if width<220 else 17
+            style=control.styleSheet().split('/* compact actions */')[0]+f'/* compact actions */ QPushButton {{font-size:{size}px;padding:8px 6px;letter-spacing:0px;}}'
+            if control.styleSheet()!=style:control.setStyleSheet(style)
+        self.sync_button.setGeometry(max(12,self.width()-190),12,min(174,self.width()-24),32)
 
 
 class DayCard(QFrame):
@@ -1261,7 +1319,12 @@ class WeeklyPage(BackgroundImagePage):
             button.clicked.connect(lambda _=False, value=locked: self._edit_plan(lambda: self.planning_service.set_all_locked(value,expected=self.current_plan)))
             lock_row.addWidget(button)
         top.addWidget(self.lock_actions); self.lock_actions.hide()
+        self.presence_header=top
         root.addLayout(top)
+        # Only used at compact widths; remains inside the page background.
+        self.presence_overflow_host=QWidget()
+        self.presence_overflow=QHBoxLayout(self.presence_overflow_host);self.presence_overflow.setContentsMargins(0,0,0,0);self.presence_overflow.addStretch()
+        self.presence_overflow_host.hide();root.addWidget(self.presence_overflow_host)
 
         self.header_panel = QFrame()
         self.header_panel.setObjectName("WeeklyHeaderPanel")
@@ -2008,6 +2071,7 @@ class PantryPage(BackgroundImagePage):
         back.clicked.connect(lambda: self.back_requested.emit())
         top.addWidget(back)
         top.addStretch()
+        self.presence_header=top
         root.addLayout(top)
 
         panel = QFrame()
@@ -2292,6 +2356,7 @@ class ShoppingListPage(BackgroundImagePage):
         top.addWidget(back)
         top.addStretch()
         self.mobile_header = top
+        self.presence_header = top
         root.addLayout(top)
 
         panel = QFrame()
@@ -2474,7 +2539,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 07 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 08 BUILD01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2502,6 +2567,7 @@ class MainWindow(QMainWindow):
         self.home_page.monthly_requested.connect(lambda:self.show_period("monthly"))
         self.weekly_page.active_requested.connect(self.show_period)
         self.home_page.library_requested.connect(self.show_library)
+        self.home_page.manual_requested.connect(self.create_manual_recipe)
         self.home_page.exit_requested.connect(self.close)
         self.weekly_page.back_requested.connect(self.show_home)
         self.weekly_page.pantry_requested.connect(self.show_pantry)
@@ -2541,6 +2607,11 @@ class MainWindow(QMainWindow):
         self.stack.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored)
         self.setMinimumSize(660,420)
         self.stack.setCurrentWidget(self.weekly_page)
+
+    def create_manual_recipe(self):
+        # Enter the library only after a successful transactional save.
+        if self.library_page.create_manual():
+            self._normal_window_limits();self.stack.setCurrentWidget(self.library_page)
 
     def show_library(self):
         if not self.library_page.flush_notes(): return

@@ -23,7 +23,7 @@ from .models import MealType
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 07 FIX01'
+TITLE='Hemos Comido — v0.1 BLOCK 08 BUILD01'
 
 
 def _summary(state, gids=None, include_plan=True):
@@ -58,12 +58,12 @@ def _summary(state, gids=None, include_plan=True):
 
 
 class PresencePanel(QWidget):
-    """Fixed top strip, outside every page's controls. Mutate only changed values."""
+    """One compact panel embedded in the current page; no window-level strip."""
     def __init__(self,window,open_dialog):
-        super().__init__(window);self.setObjectName('PeerPresenceStrip');self.setFixedHeight(46)
-        self.setStyleSheet('QWidget#PeerPresenceStrip {background:#f7f1e7;}')
-        layout=QHBoxLayout(self);layout.setContentsMargins(8,2,14,2);layout.addStretch()
-        self.button=QPushButton(self);self.button.setObjectName('PeerPresencePanel');self.button.setFixedSize(174,42)
+        super().__init__(window);self.setObjectName('EmbeddedPeerPresence');self.setFixedSize(154,44)
+        self.setStyleSheet('QWidget#EmbeddedPeerPresence {background:transparent;}')
+        layout=QHBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
+        self.button=QPushButton(self);self.button.setObjectName('PeerPresencePanel');self.button.setFixedSize(154,44)
         self.button.setStyleSheet('QPushButton#PeerPresencePanel {background:#fffaf2;border:1px solid #ded2c2;border-radius:8px;} QPushButton#PeerPresencePanel:hover {border-color:#879476;}')
         self.button.clicked.connect(open_dialog);self.button.setAccessibleName('HEMOS CONECTADO')
         col=QVBoxLayout(self.button);col.setContentsMargins(10,2,9,2);col.setSpacing(0)
@@ -73,14 +73,14 @@ class PresencePanel(QWidget):
             label=QLabel();label.setTextFormat(Qt.TextFormat.PlainText);label.setStyleSheet('color:#4d563c;font-size:12px;background:transparent;');label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             dot=QLabel('●');dot.setFixedWidth(14);dot.setAlignment(Qt.AlignmentFlag.AlignCenter);dot.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             row.addWidget(label,1);row.addWidget(dot);col.addLayout(row);self.names.append(label);self.dots.append(dot)
-        layout.addWidget(self.button);window.setMenuWidget(self);self.hide()
+        layout.addWidget(self.button);self.hide()
 
     def render(self,linked,local,remote,local_on,remote_on,status):
         if self.isHidden()==linked:self.setVisible(linked)
         for i,(name,on) in enumerate(((local or 'Este PC',local_on),(remote or 'Otro PC',remote_on))):
             old=self.values[i]
             if old is None or old[0]!=name:
-                self.names[i].setText(self.names[i].fontMetrics().elidedText(name,Qt.TextElideMode.ElideRight,125))
+                self.names[i].setText(self.names[i].fontMetrics().elidedText(name,Qt.TextElideMode.ElideRight,110))
             if old is None or old[1]!=on:
                 self.dots[i].setStyleSheet('font-size:13px;background:transparent;color:'+('#56846a' if on else '#bd514a'))
             self.values[i]=(name,on)
@@ -104,6 +104,9 @@ class SyncController(QObject):
             try:self._names=read_names(store)
             except Exception:self.logger.warning('No se pudieron leer los nombres de presencia')
         self.presence_panel=PresencePanel(window,self.open_dialog)
+        self._presence_host=None;self._presence_layout=None
+        window.stack.currentChanged.connect(self._mount_presence)
+        self._mount_presence()
         QApplication.instance().installEventFilter(self)
         self.timer=QTimer(self);self.timer.setInterval(150);self.timer.timeout.connect(self.tick);self.timer.start()
         window.home_page.connect_requested.connect(self.open_dialog)
@@ -111,6 +114,31 @@ class SyncController(QObject):
         self._set_status('Sincronización no disponible · modo local' if self.metadata_error else 'Modo local')
         if self.pairing and not paused: self._start(self.pairing)
         elif self.pairing:self._set_status('Sincronización pausada')
+
+    def _mount_presence(self,*_):
+        """Move the same widget only on navigation or responsive layout changes."""
+        w=self.window;page=w.stack.currentWidget();panel=self.presence_panel
+        if page is None:return
+        linked=bool(self.pairing)
+        if w.home_page.sync_button.isHidden()==(not linked):
+            w.home_page.sync_button.setVisible(not linked)
+        layout=None
+        if page is not w.home_page:
+            layout=page.presence_header
+            if page is w.weekly_page and page.width()<900:
+                layout=page.presence_overflow
+        overflow=page is w.weekly_page and layout is w.weekly_page.presence_overflow
+        if w.weekly_page.presence_overflow_host.isHidden()==(overflow and linked):
+            w.weekly_page.presence_overflow_host.setVisible(overflow and linked)
+        if page is not self._presence_host or layout is not self._presence_layout:
+            if self._presence_layout is not None:self._presence_layout.removeWidget(panel)
+            panel.hide();panel.setParent(page)
+            if layout is not None:layout.addWidget(panel,0,Qt.AlignmentFlag.AlignVCenter)
+            self._presence_host=page;self._presence_layout=layout
+            panel.setVisible(linked)
+        if page is w.home_page:
+            panel.move(max(12,page.width()-panel.width()-14),12);panel.raise_()
+        if panel.isHidden()==linked:panel.setVisible(linked)
 
     def _set_status(self,status):
         if status==self._status:return
@@ -125,6 +153,7 @@ class SyncController(QObject):
         else:local,remote=self._names;remote_on=False
         key=(bool(self.pairing),local,remote,local_on,remote_on,self._status or '')
         if key!=self._presence_key:
+            if self._presence_key is None or key[0]!=self._presence_key[0]:self._mount_presence()
             if self._presence_key is None or key[:5]!=self._presence_key[:5]:
                 self.stats['presence_changes']+=1
                 self.logger.info('Presencia local=%s remoto=%s',local_on,remote_on)
@@ -133,6 +162,8 @@ class SyncController(QObject):
     def eventFilter(self,obj,event):
         # Do not replace a control between press and release (including Qt test events).
         kind=event.type()
+        if kind==QEvent.Type.Resize and obj is self.window.stack.currentWidget():
+            self._mount_presence()
         if isinstance(obj,QWidget) and (obj is self.window or self.window.isAncestorOf(obj)):
             if kind==QEvent.Type.MouseButtonPress:self._pressed=True
             elif kind==QEvent.Type.MouseButtonRelease:self._pressed=False

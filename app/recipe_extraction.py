@@ -76,6 +76,7 @@ class RecipeDraft:
     replace_preparation: bool = False
     allow_unitless: bool = False
     preparation_format: str = "plain"
+    allow_unquantified: bool = False
 
 
 # Unambiguous list glyphs; dashes/signs before digits are not list markers.
@@ -336,13 +337,23 @@ def reviewed_recipe(draft):
         n=' '.join(row.name.split())
         u=unit(row.unit.strip()) if row.unit.strip() else None
         if not n: raise ValueError(f'Ingrediente {i}: falta nombre.')
-        if row.quantity.strip():
-            q=quantity(row.quantity)
+        amount=row.quantity.strip()
+        unit_raw=row.unit.strip() or None
+        if draft.allow_unquantified and amount in ('-', '—', '–'):
+            amount=''
+        if draft.allow_unquantified and amount and amount[0].isalpha() and not any(c.isdigit() for c in amount) and amount.casefold() not in ('nan','inf','infinity'):
+            # Qualitative amounts have no numerical value. Store their wording in
+            # the existing unit/raw fields so the library and shopping keep it.
+            if unit_raw and unit(unit_raw)!=unit(amount):
+                raise ValueError(f'Ingrediente {i}: para una cantidad textual deja la unidad vacía o escribe el texto en Unidad.')
+            unit_raw=amount;u=unit(amount);amount=''
+        if amount:
+            q=quantity(amount)
             if not u and not draft.allow_unitless: raise ValueError(f'Ingrediente {i}: falta unidad.')
-        elif u=='al gusto': q=None
+        elif u=='al gusto' or draft.allow_unquantified: q=None
         else: raise ValueError(f'Ingrediente {i}: revisa cantidad o usa al gusto si corresponde a la fuente.')
-        raw=row.raw or f'{n}: {row.quantity} {row.unit}'.strip()
-        ingredients.append(Ingredient(i,raw,n,q,row.unit.strip() or None,u))
+        raw=row.raw or (f'{n}: {amount} {unit_raw or ""}'.strip().rstrip(':') if draft.allow_unquantified else f'{n}: {row.quantity} {row.unit}'.strip())
+        ingredients.append(Ingredient(i,raw,n,q,unit_raw,u))
     if not ingredients: raise ValueError('La receta no tiene ingredientes.')
     key=canonical_text(name)
     return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients),draft.preparation,draft.replace_preparation,draft.preparation_format)

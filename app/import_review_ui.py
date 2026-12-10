@@ -187,6 +187,7 @@ class RecipeReviewDialog(QDialog):
         for c,v in enumerate((row.name,row.quantity,row.unit,row.raw)):
             item=QTableWidgetItem(v)
             if c==3: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            if c==0: item.setData(Qt.ItemDataRole.UserRole, [row.name,row.quantity,row.unit])
             self.table.setItem(r,c,item)
         self.mark_pending()
     def remove_rows(self):
@@ -195,7 +196,14 @@ class RecipeReviewDialog(QDialog):
     def capture(self):
         d=self.drafts[self.index]; d.name=self.name.text(); d.kcal=self.kcal.text(); d.meal_type=MealType(self.kind.currentText()) if self.kind.currentIndex() else None
         note=self.preparation.note(); d.preparation=note.content; d.preparation_format=note.format
-        d.ingredients=[IngredientDraft(*[(self.table.item(r,c).text() if self.table.item(r,c) else '') for c in range(4)]) for r in range(self.table.rowCount())]
+        rows=[]
+        for r in range(self.table.rowCount()):
+            values=[self.table.item(r,c).text() if self.table.item(r,c) else '' for c in range(4)]
+            first=self.table.item(r,0)
+            if self.edit_mode and first is not None and first.data(Qt.ItemDataRole.UserRole)!=values[:3]:
+                values[3]=''  # regenerate stale source text when editing structured fields
+            rows.append(IngredientDraft(*values))
+        d.ingredients=rows
     def load_current(self):
         self._loading=True; d=self.drafts[self.index]
         self.heading.setText(f'Receta {self.index+1} de {len(self.drafts)} · {d.source}')
