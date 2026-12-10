@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 import logging,sqlite3,tempfile,unittest
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.recipe_extraction import RecipeDraft,IngredientDraft,reviewed_recipe
 from app.recipe_library_service import RecipeLibraryService
 from app.repository import RecipeRepository
@@ -28,10 +29,10 @@ class ManualRecipeTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.db=Path(self.tmp.name)/'a.sqlite3'
         self.repo,self.plans,self.pantry,self.shop,self.planner=services(self.db);self.lib=RecipeLibraryService(self.repo)
     def test_create_all_categories_null_kcal_and_values(self):
-        for k in MealType:
+        for k in LIBRARY_TYPES:
             rid=self.lib.create(draft(k));r,ings=self.repo.get_recipe(rid)
             self.assertEqual(r['meal_type'],k.value);self.assertIsNone(r['kcal']);self.assertEqual([x['quantity_value'] for x in ings],['250','14','10',None,None,None]);self.assertEqual([x['unit_normalized'] for x in ings],['g','unidad','ml','al gusto','opcional',None]);self.assertIn('opcional',ings[4]['raw_text']);self.assertIn('18pt',self.repo.note_for(rid).content)
-        reopened=RecipeRepository(self.db,LOG);self.assertEqual(sum(len(reopened.list_recipes(k)) for k in MealType),3)
+        reopened=RecipeRepository(self.db,LOG);self.assertEqual(sum(len(reopened.list_recipes(k)) for k in LIBRARY_TYPES),3)
     def test_edit_round_trip_qualitative_and_empty(self):
         rid=self.lib.create(draft());original=self.repo.get_recipe(rid);note=self.repo.note_for(rid)
         d=self.lib.draft_for(rid);self.lib.edit(rid,reviewed_recipe(d));self.assertEqual([{k:v for k,v in x.items() if k!='id'} for x in self.repo.get_recipe(rid)[1]],[{k:v for k,v in x.items() if k!='id'} for x in original[1]]);self.assertEqual(self.repo.note_for(rid),note)

@@ -24,6 +24,7 @@ from app.ui import RecipeLibraryPage, ImportPreviewDialog
 from app.mobile_transfer import MobileTransferService
 from app.mobile_transfer_ui import SessionIndicator
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.repository import RecipeRepository
 from app.import_service import ImportService
 from app.planning_repository import SQLiteActiveWeeklyPlanRepository
@@ -52,7 +53,7 @@ class ImportIntegrationTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as conn:
             return [conn.execute(f'SELECT * FROM {t} ORDER BY 1').fetchall() for t in ('recipes','recipe_ingredients','recipe_notes','active_weekly_plan','active_weekly_plan_slots','active_plan_pantry')]
     def count(self):
-        return sum(len(self.repo.list_recipes(k)) for k in MealType)
+        return sum(len(self.repo.list_recipes(k)) for k in LIBRARY_TYPES)
     def run_import(self, paths, *, mobile=False, decisions=None, confirm=True, modify=None, cancel_review=False, expect_conflict=False, replace_note=False):
         before=self.snapshot(); seen=[]; messages=[]; errors=[]; handled=set(); previews=[]; indicator_dialogs=[]; transferred=[]; deadline=time.monotonic()+120
         def note(parent,title,message,*args,**kwargs):
@@ -152,7 +153,7 @@ class ImportIntegrationTests(unittest.TestCase):
         if previews and confirm and not expect_conflict:
             self.assertTrue(any('Importación completada.' in text for _,text in messages), messages)
         if previews and (not confirm or expect_conflict): self.assertEqual(self.snapshot(),before)
-        for k in MealType: self.assertEqual(self.page.tables[k].rowCount(),len(self.repo.list_recipes(k)))
+        for k in LIBRARY_TYPES: self.assertEqual(self.page.tables[k].rowCount(),len(self.repo.list_recipes(k)))
         return previews,messages
     def test_excel_pc_full_import_no_review_dialog(self):
         previews,_=self.run_import([EXCEL]); self.assertEqual(self.count(),21); self.assertIn('21 recetas nuevas',previews[0])

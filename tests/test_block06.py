@@ -163,7 +163,7 @@ class Migration06Tests(unittest.TestCase):
             def snapshot(c):return {t:c.execute('SELECT '+('id,start_date,generation_seed,created_at,updated_at' if t=='active_weekly_plan' else '*')+f' FROM {t} ORDER BY 1').fetchall() for t in tables}
             with closing(sqlite3.connect(db)) as c:c.executescript(fixture.read_text());old=snapshot(c);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],5)
             log=logging.getLogger('migration6');RecipeRepository(db,log)
-            with closing(sqlite3.connect(db)) as c:self.assertEqual(snapshot(c),old);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],6);self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
+            with closing(sqlite3.connect(db)) as c:self.assertEqual(snapshot(c),old);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],7);self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
             p=SQLiteActiveWeeklyPlanRepository(db,log).load_active();self.assertEqual(p.period_type,'weekly');self.assertEqual(sum(s.is_locked for s in p.slots),2)
             backups=list(Path(d).glob('*.pre-v6-*.bak'));self.assertEqual(len(backups),1)
             with closing(sqlite3.connect(backups[0])) as c:self.assertEqual(snapshot(c),old);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],5)

@@ -19,6 +19,7 @@ from app.repository import RecipeRepository
 from app.recipe_extraction import identify_recipe, reviewed_recipe, analyze_recipes
 from app.import_service import ImportService
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.import_review_ui import RecipeReviewDialog
 import test_ui
 
@@ -98,7 +99,7 @@ class NotesControllerTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup); self.repo=RecipeRepository(Path(self.tmp.name)/'db.sqlite3',logging.getLogger('notes-controller')); imp=ImportService(self.repo,self.repo.logger)
         recipes=[reviewed_recipe(identify_recipe(f'{name}\nIngredientes\nPatata: 100 g','test',kind)) for name,kind in [('A',MealType.COMIDA),('B',MealType.CENA),('C',MealType.DULCES)]]
-        imp.apply(analyze_recipes(imp,recipes)); self.ids=[self.repo.list_recipes(k)[0]['id'] for k in MealType]; self.editor=RichTextEditor(status=True); self.controller=RecipeNotesController(RecipeNotesService(self.repo),self.editor,self.repo.logger,self.editor); self.addCleanup(self.cleanup_editor); self.controller.select(self.ids[0])
+        imp.apply(analyze_recipes(imp,recipes)); self.ids=[self.repo.list_recipes(k)[0]['id'] for k in LIBRARY_TYPES]; self.editor=RichTextEditor(status=True); self.controller=RecipeNotesController(RecipeNotesService(self.repo),self.editor,self.repo.logger,self.editor); self.addCleanup(self.cleanup_editor); self.controller.select(self.ids[0])
     def cleanup_editor(self): self.controller.timer.stop(); self.editor.close(); self.editor.deleteLater(); self.app.processEvents()
     def test_timer_debounce_commits_after_idle(self):
         self.editor.edit.insertPlainText('Nota'); self.assertTrue(self.controller.timer.isActive()); self.assertNotEqual(self.repo.preparation_for(self.ids[0]),'Nota'); QTest.qWait(950); self.assertEqual(self.repo.preparation_for(self.ids[0]),'Nota'); self.assertEqual(self.editor.status.text(),'Cambios guardados')
@@ -132,7 +133,7 @@ class NotesApplicationUiTests(unittest.TestCase):
         recipes=[reviewed_recipe(identify_recipe(f'{name}\nIngredientes\nPatata: 100 g','test',kind)) for name,kind in [('A',MealType.COMIDA),('B',MealType.COMIDA),('C',MealType.CENA),('D',MealType.DULCES)]]
         self.window.service.apply(analyze_recipes(self.window.service,recipes)); self.window.show(); self.window.show_library(); self.app.processEvents(); self.select(MealType.COMIDA,0)
     def cleanup_window(self): self.window.close(); self.window.deleteLater(); self.app.processEvents()
-    def select(self,kind,row=0): self.page.tabs.setCurrentIndex(list(MealType).index(kind)); self.page.tables[kind].selectRow(row); self.app.processEvents(); self.page._update_detail_layout(); self.app.processEvents()
+    def select(self,kind,row=0): self.page.tabs.setCurrentIndex(list(LIBRARY_TYPES).index(kind)); self.page.tables[kind].selectRow(row); self.app.processEvents(); self.page._update_detail_layout(); self.app.processEvents()
     def test_live_notes_save_on_recipe_switch_and_tab_change(self):
         rid=self.page.selected_recipe_id(); self.page.notes_preview.edit.insertPlainText('Primera'); self.select(MealType.COMIDA,1); second=self.page.selected_recipe_id(); self.page.notes_preview.edit.insertPlainText('Segunda'); self.select(MealType.CENA); self.assertEqual(self.repo.preparation_for(rid),'Primera'); self.assertEqual(self.repo.preparation_for(second),'Segunda'); self.select(MealType.DULCES); self.page.notes_preview.edit.insertPlainText('Dulce'); self.select(MealType.COMIDA,0); self.assertEqual(self.page.notes_preview.toPlainText(),'Primera')
     def test_home_flushes_pending_and_reopen_restores(self):

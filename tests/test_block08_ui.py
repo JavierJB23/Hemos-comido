@@ -162,7 +162,7 @@ class ManualRecipeUiTests(unittest.TestCase):
             d.name.setText('Receta editada');d.table.item(1,2).setText('al gusto');d.save_edit();return d.result()
         with patch.object(RecipeReviewDialog,'exec',run_edit):lib.edit_button.click()
         self.assertEqual(lib.selected_recipe_id(),rid);recipe,ings=w.repository.get_recipe(rid);self.assertEqual(recipe['name'],'Receta editada');self.assertEqual(ings[1]['unit_normalized'],'al gusto');self.assertIn('al gusto',ings[1]['raw_text']);self.assertNotIn('opcional',ings[1]['raw_text'])
-        def second(d):self.fill(d,'Otra manual');d.kind.setCurrentIndex(3);d.save_button.click();return d.result()
+        def second(d):self.fill(d,'Otra manual');d.kind.setCurrentIndex(d.kind.findText('DULCES'));d.save_button.click();return d.result()
         with patch.object(ManualRecipeDialog,'exec',second):lib.manual_button.click()
         self.assertEqual(lib.tabs.currentIndex(),2);self.assertEqual(lib.detail_title.text(),'Otra manual')
     def test_home_buttons_do_not_overlap_at_normal_sizes(self):

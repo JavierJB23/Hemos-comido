@@ -280,7 +280,7 @@ class ShoppingPersistenceTests(unittest.TestCase):
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
             table = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='active_plan_pantry'").fetchone()
         self.assertEqual(before, after)
-        self.assertEqual(version, 6)
+        self.assertEqual(version, 7)
         self.assertIsNotNone(table)
         self.assertEqual(self.plan_repo.load_active().generation_seed, expected_seed)
 

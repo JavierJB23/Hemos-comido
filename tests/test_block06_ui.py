@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 from app.dialogs import QMessageBox
 from app.ui import WeeklyPage
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.weekly_generator import GeneratorConfig,GenerationError
 from app.shopping_export import export_list
 from app.shopping_models import PantryEntry, RequirementKind
@@ -242,7 +243,7 @@ class LibraryGeometry06Tests(unittest.TestCase):
         self.tmp,self.window=test_ui.Block02UiTests.build_window(self);self.addCleanup(self.tmp.cleanup);self.addCleanup(self.cleanup_window)
         from app.models import Recipe, Ingredient
         rows=[]
-        for k in MealType:
+        for k in LIBRARY_TYPES:
             for i,n in enumerate((0,6,10,32)):
                 name=f'Receta {i} con nombre largo, ingredientes variados y preparación enriquecida'
                 ingredients=tuple(Ingredient(j+1,f'Ingrediente {j}: 10 g',f'Ingrediente {j}',Decimal('10'),'g','g') for j in range(n))
@@ -254,13 +255,13 @@ class LibraryGeometry06Tests(unittest.TestCase):
         for _ in range(5):self.app.processEvents()
     def cleanup_window(self):self.window.close();self.window.deleteLater();self.settle()
     def select(self,k,row):
-        self.page.tabs.setCurrentIndex(list(MealType).index(k));self.page.tables[k].selectRow(row);self.settle();self.page._update_detail_layout();self.settle()
+        self.page.tabs.setCurrentIndex(list(LIBRARY_TYPES).index(k));self.page.tables[k].selectRow(row);self.settle();self.page._update_detail_layout();self.settle()
     def assert_compact(self):
         p=self.page;header=p.detail_layout.itemAt(0).geometry();a=p.detail_title.geometry();b=p.detail_meta.geometry();c=p.ingredient_table.geometry();spacing=p.detail_layout.spacing()
         for gap in (a.top()-header.bottom()-1,b.top()-a.bottom()-1,c.top()-b.bottom()-1):self.assertGreaterEqual(gap,0);self.assertLessEqual(gap,spacing+8)
         self.assertLessEqual(c.bottom(),p.right_panel.contentsRect().bottom());self.assertNotEqual(p.steps_button.isHidden(),p.notes_preview.isHidden())
     def test_compact_geometry_all_categories_and_rows(self):
-        for k in MealType:
+        for k in LIBRARY_TYPES:
             for row in (0,1,2,3):
                 with self.subTest(category=k,row=row):self.select(k,row);self.assert_compact()
     def test_geometry_resize_fallback_and_recover(self):

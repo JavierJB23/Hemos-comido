@@ -12,6 +12,7 @@ from app.peer_transport import Pairing,PeerEndpoint,set_pairing,load_pairing,pau
 from app.repository import RecipeRepository
 from app.recipe_notes import RecipeNote
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.planning_repository import SQLiteActiveWeeklyPlanRepository,SQLiteRecipeCatalogRepository
 from app.planning_service import WeeklyPlanningService
 from app.classification import RecipeClassifier
@@ -62,13 +63,13 @@ class PeerSyncTests(unittest.TestCase):
     def integrity(self):
         for db in (self.a,self.b):
             with closing(sqlite3.connect(db)) as c:
-                self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[]);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],6)
+                self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[]);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],7)
     def payload(self,store,service):return export_list(*service.build_active_shopping_list(),recipe_keys=store.export_recipe_ids())
     def stock(self,shop,entries):shop.save_pantry(entries)
     def test_initial_pairing_preserves_recipes_plan_qr_and_backup(self):
         self.assertEqual(self.sa.peer(),self.sb.device());self.assertEqual(self.sb.peer(),self.sa.device())
         self.assertEqual(len(self.sb.state()['recipes']),21);self.assertEqual(len(self.pb.load_active().slots),14)
-        for k in MealType:self.assertEqual([x['name'] for x in self.ra.list_recipes(k)],[x['name'] for x in self.rb.list_recipes(k)])
+        for k in LIBRARY_TYPES:self.assertEqual([x['name'] for x in self.ra.list_recipes(k)],[x['name'] for x in self.rb.list_recipes(k)])
         self.assertEqual(self.old_export['list_id'],self.payload(self.sa,self.sha)['list_id']);self.assertEqual(self.payload(self.sa,self.sha)['list_id'],self.payload(self.sb,self.shb)['list_id'])
         for db in (self.a,self.b):
             backup=list(db.parent.glob(db.name+'.pre-sync-*.bak'));self.assertEqual(len(backup),1)

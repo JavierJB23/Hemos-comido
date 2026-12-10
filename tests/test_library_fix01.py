@@ -74,7 +74,7 @@ class LibraryFixTests(unittest.TestCase):
             conn.executescript((DATA/'legacy_v3.sql').read_text(encoding='utf-8')); before=snapshot(conn); self.assertEqual(len(before[0]),37)
         RecipeRepository(db,self.log)
         with closing(sqlite3.connect(db)) as conn:
-            self.assertEqual(snapshot(conn),before); self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(),[]); self.assertEqual(conn.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],6)
+            self.assertEqual(snapshot(conn),before); self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(),[]); self.assertEqual(conn.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],7)
         backups=list(db.parent.glob('legacy.sqlite3.pre-v4-*.bak')); self.assertEqual(len(backups),1)
         with closing(sqlite3.connect(backups[0])) as conn: self.assertEqual(snapshot(conn),before); self.assertEqual(conn.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],3)
     def test_invalid_detected_kcal_not_positive(self):

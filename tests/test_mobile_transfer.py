@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 from app.mobile_transfer import (MobileTransferService, SessionManager, TransferError, SESSION_SECONDS,
                                  MAX_FILE, MAX_FILES, MAX_TOTAL, BATCH_IDLE_SECONDS, qr_png, safe_filename)
 from app.models import MealType
+from app.models import LIBRARY_TYPES
 from app.recipe_extraction import extract_batch, reviewed_recipe, analyze_recipes
 from app.repository import RecipeRepository
 from app.import_service import ImportService
@@ -209,20 +210,30 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(drafts[0].meal_type,MealType.DULCES); self.assertEqual(drafts[0].name,'Galletas de mantequilla')
             drafts[0].name='Galletas corregidas'; drafts[0].preparation='Preparación revisada'
             recipe=reviewed_recipe(drafts[0]); analysis=analyze_recipes(service,excel+[recipe])
-            self.assertEqual(sum(len(repo.list_recipes(k)) for k in MealType),0)
+            self.assertEqual(sum(len(repo.list_recipes(k)) for k in LIBRARY_TYPES),0)
             # Simulate final user confirmation, then no dependency on original files.
             service.apply(analysis); self.svc.manager.release()
             rows=repo.list_recipes(MealType.DULCES); self.assertEqual(len(rows),1); self.assertEqual(rows[0]['name'],'Galletas corregidas')
             self.assertEqual(repo.preparation_for(rows[0]['id']),'Preparación revisada')
+    def test_shared_unicode_recipe_received_and_confirmed(self):
+        text='🍕 Pizza 👩🏽‍🍳 ❤️\nIngredientes\nHarina: 100 g\nPreparación\nMezclar.'.encode('utf-8')
+        self.assertEqual(self.send([('pizza.txt',text)]),1);paths=self.svc.manager.take()
+        with tempfile.TemporaryDirectory() as tmp:
+            log=logging.getLogger('mobile-shared-test');repo=RecipeRepository(Path(tmp)/'db.sqlite3',log);service=ImportService(repo,log)
+            drafts,excel,errors=extract_batch(paths,service,MealType.SHARED);self.assertFalse(errors);self.assertFalse(excel);self.assertEqual(drafts[0].meal_type,MealType.SHARED)
+            recipe=reviewed_recipe(drafts[0]);analysis=analyze_recipes(service,[recipe]);self.assertEqual(repo.list_recipes(MealType.COMIDA),[]);service.apply(analysis)
+            c=repo.list_recipes(MealType.COMIDA);d=repo.list_recipes(MealType.CENA);self.assertEqual(c,d);self.assertEqual(c[0]['name'],'🍕 Pizza 👩🏽‍🍳 ❤️');self.assertEqual(len(c),1)
+        self.svc.manager.release()
+
     def test_cancel_import_without_database_changes(self):
         self.send([('sopa.txt',TEXT)]); paths=self.svc.manager.take()
         with tempfile.TemporaryDirectory() as tmp:
             log=logging.getLogger('mobile-cancel-test'); repo=RecipeRepository(Path(tmp)/'db.sqlite3',log); service=ImportService(repo,log)
-            for meal in MealType:
+            for meal in LIBRARY_TYPES:
                 drafts,_,errors=extract_batch(paths,service,meal)
                 self.assertFalse(errors); self.assertEqual(drafts[0].meal_type,meal)
             self.svc.manager.release()
-            self.assertEqual(sum(len(repo.list_recipes(k)) for k in MealType),0)
+            self.assertEqual(sum(len(repo.list_recipes(k)) for k in LIBRARY_TYPES),0)
 
     def test_received_png_runs_existing_ocr(self):
         self.send([('captura.png',(DATA/'receta.png').read_bytes())]); paths=self.svc.manager.take()
@@ -232,7 +243,7 @@ class HTTPTests(unittest.TestCase):
             self.assertFalse(errors); self.assertFalse(excel); self.assertEqual(len(drafts),1)
             self.assertEqual(drafts[0].meal_type,MealType.CENA)
             self.assertEqual([(i.quantity,i.unit) for i in drafts[0].ingredients],[('300','g'),('120','g'),('200','g'),('16','unidad'),('25','ml'),('2','unidad')])
-            self.assertEqual(sum(len(repo.list_recipes(k)) for k in MealType),0)
+            self.assertEqual(sum(len(repo.list_recipes(k)) for k in LIBRARY_TYPES),0)
         self.svc.manager.release()
 
     def test_repeated_send_after_review_keeps_same_qr(self):
@@ -346,5 +357,5 @@ class SessionStatusTests(unittest.TestCase):
             pc,_,errors=extract_batch([p],service,MealType.COMIDA); self.assertFalse(errors)
             mobile,_,errors=extract_batch(paths,service,MealType.COMIDA); self.assertFalse(errors)
             self.assertEqual(reviewed_recipe(pc[0]),reviewed_recipe(mobile[0]))
-            self.assertEqual(sum(len(repo.list_recipes(k)) for k in MealType),0)
+            self.assertEqual(sum(len(repo.list_recipes(k)) for k in LIBRARY_TYPES),0)
         self.svc.manager.release()
