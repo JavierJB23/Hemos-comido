@@ -1,8 +1,9 @@
 """Manual recipe entry: same model, HTML editor and transactional library service."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,
-    QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QSplitter,QWidget,
-    QMessageBox)
+    QTableWidgetItem,QHeaderView,QAbstractItemView,QSplitter,QWidget)
+from .dialogs import QMessageBox
+from .ingredient_table import IngredientTable
 from .branding import application_icon
 from .import_review_ui import STYLE,button
 from .modern_controls import ModernComboBox
@@ -32,7 +33,7 @@ class ManualRecipeDialog(QDialog):
         ingredients=QWidget();il=QVBoxLayout(ingredients);il.setContentsMargins(0,0,0,0);il.setSpacing(5)
         heading=QHBoxLayout();label=QLabel('INGREDIENTES');label.setStyleSheet('font-weight:750;color:#4d563c;');heading.addWidget(label);heading.addStretch()
         self.add_button=button('+ Ingrediente');self.remove_button=button('Eliminar fila');heading.addWidget(self.add_button);heading.addWidget(self.remove_button);il.addLayout(heading)
-        self.table=QTableWidget(0,3);self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad']);self.table.verticalHeader().hide();self.table.setAlternatingRowColors(True);self.table.setShowGrid(False)
+        self.table=IngredientTable(0,3);self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad']);self.table.verticalHeader().hide();self.table.setAlternatingRowColors(True);self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.SelectedClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.AnyKeyPressed)
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
@@ -45,16 +46,19 @@ class ManualRecipeDialog(QDialog):
         self.preparation=RichTextEditor();self.preparation.edit.setPlaceholderText('Paso a paso, consejos y observaciones…');pl.addWidget(self.preparation,1)
         preparation.setMinimumHeight(180);split.addWidget(preparation);split.setSizes([250,300]);root.addWidget(split,1)
         actions=QHBoxLayout();actions.addStretch();self.cancel_button=button('CANCELAR');self.save_button=button('GUARDAR RECETA',True);actions.addWidget(self.cancel_button);actions.addWidget(self.save_button);root.addLayout(actions)
-        self.add_button.clicked.connect(self.add_row);self.remove_button.clicked.connect(self.remove_rows);self.cancel_button.clicked.connect(self.reject);self.save_button.clicked.connect(self.save_recipe)
+        self.add_button.clicked.connect(lambda: self.add_row(edit=True));self.remove_button.clicked.connect(self.remove_rows);self.cancel_button.clicked.connect(self.reject);self.save_button.clicked.connect(self.save_recipe)
         for b in (self.add_button,self.remove_button,self.cancel_button,self.save_button):b.setAutoDefault(False)
         self.add_row();self.name.setFocus()
 
-    def add_row(self,checked=False):
+    def add_row(self, *, edit=False):
+        self.table.finish_edit()
         r=self.table.rowCount();self.table.insertRow(r)
         for c in range(3):self.table.setItem(r,c,QTableWidgetItem(''))
         self.table.setCurrentCell(r,0)
+        if edit:self.table.edit_ingredient(r)
 
     def remove_rows(self):
+        self.table.finish_edit()
         for r in sorted({i.row() for i in self.table.selectedIndexes()},reverse=True):self.table.removeRow(r)
         if self.table.rowCount()==0:self.add_row()
 
@@ -68,7 +72,8 @@ class ManualRecipeDialog(QDialog):
 
     def save_recipe(self):
         if self.recipe_id is not None:return
-        # Clicking Save commits the active item editor before reading the table.
+        self.table.finish_edit()
+        # Read the committed values, including the last active cell.
         try:
             self.recipe_id=self.service.create(self.draft())
         except Exception as exc:
@@ -76,6 +81,7 @@ class ManualRecipeDialog(QDialog):
         self.accept()
 
     def reject(self):
+        self.table.finish_edit()
         # Never save incomplete drafts or a partially populated recipe.
         if self.recipe_id is None and (self.name.text().strip() or self.kcal.text().strip() or self.kind.currentIndex()>0 or self.preparation.toPlainText().strip() or any(self.table.item(r,c) and self.table.item(r,c).text().strip() for r in range(self.table.rowCount()) for c in range(3))):
             if QMessageBox.question(self,'HEMOS REDACTADO','¿Descartamos la receta sin guardar?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return

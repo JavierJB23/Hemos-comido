@@ -1,7 +1,8 @@
 """Qt view of the reusable transfer capability; polling stays on the UI thread."""
 from PySide6.QtCore import Qt, QTimer, QObject, Signal, QSize
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QWidget, QApplication, QPushButton
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QWidget, QApplication, QPushButton
+from .dialogs import QMessageBox
 from .branding import application_icon
 from .import_review_ui import STYLE, button, vector_icon
 from .mobile_transfer import qr_png

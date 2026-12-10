@@ -14,7 +14,8 @@ import time
 
 from PySide6.QtCore import QObject, QTimer, Qt, QEvent, QSignalBlocker
 from PySide6.QtWidgets import (QApplication,QDialog,QHBoxLayout,QVBoxLayout,QLabel,
-    QLineEdit,QTextBrowser,QPushButton,QMessageBox,QInputDialog,QWidget,QComboBox)
+    QLineEdit,QTextBrowser,QPushButton,QWidget,QComboBox)
+from .dialogs import QMessageBox, QInputDialog
 from .peer_sync import SyncStore, SyncConflict
 from .peer_transport import (Pairing,PeerEndpoint,load_pairing,set_pairing,is_paused,
                             pause_pairing,resume_pairing,read_names,save_name,clean_name)
@@ -23,7 +24,7 @@ from .models import MealType
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 08 BUILD01'
+TITLE='Hemos Comido — v0.1 BLOCK 08 FIX01'
 
 
 def _summary(state, gids=None, include_plan=True):

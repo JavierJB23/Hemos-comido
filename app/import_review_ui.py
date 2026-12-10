@@ -4,11 +4,13 @@ from __future__ import annotations
 from PySide6.QtCore import QThread, Signal, Qt, QSize
 from PySide6.QtGui import QIcon, QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
+from .dialogs import QMessageBox
+from .ingredient_table import IngredientTable
 from .modern_controls import ModernComboBox
 from .resources import resource_path
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView, QPlainTextEdit,
-    QMessageBox, QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget)
+    QComboBox, QLineEdit, QTableWidgetItem, QHeaderView, QPlainTextEdit,
+    QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget)
 from .models import MealType
 from .rich_text_editor import RichTextEditor
 from .recipe_notes import RecipeNote
@@ -151,7 +153,7 @@ class RecipeReviewDialog(QDialog):
         self.kcal=QLineEdit(); self.kcal.setPlaceholderText('Opcional'); self.kcal.setAccessibleName('Kcal'); self.kcal.setMaximumWidth(110)
         form.addWidget(QLabel('Receta')); form.addWidget(self.name,1); form.addWidget(self.kind); form.addWidget(QLabel('Kcal')); form.addWidget(self.kcal); layout.addLayout(form)
         split=QSplitter(Qt.Orientation.Horizontal)
-        self.table=QTableWidget(0,4); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad','Texto de origen'])
+        self.table=IngredientTable(0,4); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad','Texto de origen'])
         self.table.verticalHeader().hide(); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for col in (1,2): self.table.horizontalHeader().setSectionResizeMode(col,QHeaderView.ResizeMode.ResizeToContents)
@@ -166,7 +168,7 @@ class RecipeReviewDialog(QDialog):
         actions=QHBoxLayout(); self.discard=button('DESCARTAR RECETA'); self.approve=button('APROBAR RECETA',True); cancel=button('CANCELAR')
         for b in (self.discard,self.approve,cancel): actions.addWidget(b)
         layout.addLayout(actions)
-        self.previous.clicked.connect(lambda:self.navigate(-1)); self.next.clicked.connect(lambda:self.navigate(1)); add.clicked.connect(lambda:self.add_row(IngredientDraft())); delete.clicked.connect(self.remove_rows)
+        self.previous.clicked.connect(lambda:self.navigate(-1)); self.next.clicked.connect(lambda:self.navigate(1)); add.clicked.connect(lambda:self.add_row(IngredientDraft(), edit=True)); delete.clicked.connect(self.remove_rows)
         self.approve.clicked.connect(self.approve_current); self.discard.clicked.connect(self.discard_current); cancel.clicked.connect(self.reject)
         self.name.textChanged.connect(self.mark_pending); self.kcal.textChanged.connect(self.mark_pending); self.kind.currentIndexChanged.connect(self.mark_pending); self.table.itemChanged.connect(self.mark_pending); self.preparation.textChanged.connect(self.mark_pending)
         self._loading=False; self.load_current()
@@ -182,7 +184,8 @@ class RecipeReviewDialog(QDialog):
     def mark_pending(self,*args):
         if not getattr(self,'_loading',True):
             self.states[self.index]='Pendiente'; self.update_state()
-    def add_row(self,row):
+    def add_row(self,row, *, edit=False):
+        if edit:self.table.finish_edit()
         r=self.table.rowCount(); self.table.insertRow(r)
         for c,v in enumerate((row.name,row.quantity,row.unit,row.raw)):
             item=QTableWidgetItem(v)
@@ -190,10 +193,13 @@ class RecipeReviewDialog(QDialog):
             if c==0: item.setData(Qt.ItemDataRole.UserRole, [row.name,row.quantity,row.unit])
             self.table.setItem(r,c,item)
         self.mark_pending()
+        if edit:self.table.edit_ingredient(r)
     def remove_rows(self):
+        self.table.finish_edit()
         for r in sorted({i.row() for i in self.table.selectedIndexes()},reverse=True): self.table.removeRow(r)
         self.mark_pending()
     def capture(self):
+        self.table.finish_edit()
         d=self.drafts[self.index]; d.name=self.name.text(); d.kcal=self.kcal.text(); d.meal_type=MealType(self.kind.currentText()) if self.kind.currentIndex() else None
         note=self.preparation.note(); d.preparation=note.content; d.preparation_format=note.format
         rows=[]

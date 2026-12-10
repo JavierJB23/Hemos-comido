@@ -1,8 +1,9 @@
 """Independent optical shopping dialog. One static code; no server or sequence."""
 from PySide6.QtCore import Qt, QEvent, Signal
 from PySide6.QtGui import QImage, QPixmap, QColor, QIcon, QPainter
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QMessageBox, QSizePolicy
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QSizePolicy
 from qrcode.exceptions import DataOverflowError
+from .dialogs import QMessageBox
 from .shopping_qr import encode_single, qr_matrix, SingleQRCapacityError
 from .shopping_export import _json, filename
 from .resources import resource_path

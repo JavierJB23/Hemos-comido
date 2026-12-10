@@ -4,6 +4,7 @@ import logging
 from datetime import date, timedelta
 from decimal import Decimal
 
+from .dialogs import QMessageBox
 from .rich_text_editor import RichTextEditor
 from .weekly_layout import card_width, card_geometry
 from .notes_controller import RecipeNotesController
@@ -42,7 +43,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -349,6 +349,7 @@ class ImportPreviewDialog(QDialog):
             warning.setStyleSheet("font-weight: 600;")
             layout.addWidget(warning)
             buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+            buttons.button(QDialogButtonBox.StandardButton.Close).setText("Cerrar")
             buttons.rejected.connect(self.reject)
             layout.addWidget(buttons)
         else:
@@ -954,6 +955,7 @@ class RecipeLibraryPage(BackgroundImagePage):
             dialog.setStyleSheet(f"QMessageBox {{background:{CREAM};color:{TEXT};}}"+SOFT_BUTTON_STYLE)
             dialog.button(QMessageBox.StandardButton.Yes).setText("Sí"); dialog.button(QMessageBox.StandardButton.No).setText("No")
             dialog.setDefaultButton(QMessageBox.StandardButton.No)
+            dialog.setEscapeButton(QMessageBox.StandardButton.No)
             if dialog.exec()!=QMessageBox.StandardButton.Yes: return
             self.library_service.delete(rid); self.notes_controller.store.discard(rid); self.notes_controller.select(None); self.refresh_library()
         except Exception as exc:
@@ -966,7 +968,6 @@ class HomePage(QWidget):
     biweekly_requested = Signal()
     monthly_requested = Signal()
     library_requested = Signal()
-    manual_requested = Signal()
     exit_requested = Signal()
     connect_requested = Signal()
 
@@ -992,7 +993,6 @@ class HomePage(QWidget):
         self.biweekly_button = self._button("BISEMANAL")
         self.monthly_button = self._button("MENSUAL")
         self.library_button = self._button("HEMOS PENSADO", compact=True)
-        self.manual_button = self._button("HEMOS REDACTADO", compact=True)
         self.exit_button = self._button("HEMOS ACABADO", compact=True)
         self.sync_button = QPushButton("HEMOS CONECTADO", self)
         self.sync_button.setAccessibleName("HEMOS CONECTADO")
@@ -1003,7 +1003,6 @@ class HomePage(QWidget):
 
         self.weekly_button.clicked.connect(lambda: self.weekly_requested.emit())
         self.library_button.clicked.connect(lambda: self.library_requested.emit())
-        self.manual_button.clicked.connect(lambda: self.manual_requested.emit())
         self.exit_button.clicked.connect(lambda: self.exit_requested.emit())
         self._update_scaled_background()
         self._position_controls()
@@ -1113,21 +1112,6 @@ class HomePage(QWidget):
             rect = QRect(0, 0, target_w, target_h)
             rect.moveCenter(container.center())
             button.setGeometry(rect)
-        # Keep the approved background and the original two action centres.
-        # Insert the third action between them, using the available space.
-        left=self.library_button.geometry();right=self.exit_button.geometry()
-        centre=(left.center().x()+right.center().x())//2
-        distance=max(1,(right.center().x()-left.center().x())//2)
-        width=min(250,max(140,distance-12))
-        # Bound all three buttons to prevent overlaps at the minimum window size.
-        for control in (self.library_button,self.exit_button):
-            rect=control.geometry();c=rect.center();rect.setWidth(min(rect.width(),width));rect.moveCenter(c);control.setGeometry(rect)
-        self.manual_button.setGeometry(centre-width//2,left.y(),width,left.height())
-        for control in (self.library_button,self.manual_button,self.exit_button):
-            # font scales only on resize, not on sync ticks
-            size=12 if width<185 else 15 if width<220 else 17
-            style=control.styleSheet().split('/* compact actions */')[0]+f'/* compact actions */ QPushButton {{font-size:{size}px;padding:8px 6px;letter-spacing:0px;}}'
-            if control.styleSheet()!=style:control.setStyleSheet(style)
         self.sync_button.setGeometry(max(12,self.width()-190),12,min(174,self.width()-24),32)
 
 
@@ -2306,6 +2290,7 @@ class PantryPage(BackgroundImagePage):
         yes_button.setText("Sí")
         no_button.setText("No")
         confirm.setDefaultButton(QMessageBox.StandardButton.No)
+        confirm.setEscapeButton(QMessageBox.StandardButton.No)
         confirm.setStyleSheet(
             f"QMessageBox {{ background: {CREAM}; color: {TEXT}; }} "
             f"QMessageBox QLabel {{ color: {TEXT}; font-size: 14px; min-width: 330px; }} "
@@ -2539,7 +2524,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 08 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 08 FIX01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2567,7 +2552,6 @@ class MainWindow(QMainWindow):
         self.home_page.monthly_requested.connect(lambda:self.show_period("monthly"))
         self.weekly_page.active_requested.connect(self.show_period)
         self.home_page.library_requested.connect(self.show_library)
-        self.home_page.manual_requested.connect(self.create_manual_recipe)
         self.home_page.exit_requested.connect(self.close)
         self.weekly_page.back_requested.connect(self.show_home)
         self.weekly_page.pantry_requested.connect(self.show_pantry)
@@ -2607,11 +2591,6 @@ class MainWindow(QMainWindow):
         self.stack.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored)
         self.setMinimumSize(660,420)
         self.stack.setCurrentWidget(self.weekly_page)
-
-    def create_manual_recipe(self):
-        # Enter the library only after a successful transactional save.
-        if self.library_page.create_manual():
-            self._normal_window_limits();self.stack.setCurrentWidget(self.library_page)
 
     def show_library(self):
         if not self.library_page.flush_notes(): return

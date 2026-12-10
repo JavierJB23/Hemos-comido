@@ -3,8 +3,9 @@ from __future__ import annotations
 import logging
 import sys
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
+from .dialogs import QMessageBox
 from .branding import apply_application_branding, configure_windows_app_id
 from .classification import RecipeClassifier
 from .config import db_path, log_path
@@ -23,7 +24,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 08 BUILD01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 08 FIX01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
