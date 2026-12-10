@@ -1,4 +1,4 @@
-# HEMOS COMIDO — BLOCK 08 BUILD01: sincronización local entre iguales (base BLOCK 07 FIX01)
+# HEMOS COMIDO — BLOCK 08 FIX01: sincronización local entre iguales (base BLOCK 07 FIX01)
 
 ## Arquitectura (CHECKPOINT A revisado)
 Dos equipos Windows iguales, SQLite completa en cada uno. Sin Firebase, cuenta externa, anfitrión permanente ni nube. El servicio de sincronización se activa expresamente en HEMOS CONECTADO. Ambos pueden editar y generar sin conexión. El QR HCQ2 y la web del iPhone siguen intactos. Las marcas móviles no se comparten.

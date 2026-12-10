@@ -1,7 +1,7 @@
 HEMOS COMIDO — PIPELINE WINDOWS (GitHub Actions)
 ================================================
 
-El pipeline existente se reutiliza para BLOCK 02. No requiere instalar Python,
+El pipeline existente se reutiliza para BLOCK 08 FIX01. No requiere instalar Python,
 PySide6, SQLite ni PyInstaller en el PC del usuario final.
 
 Versiones fijadas:
@@ -17,11 +17,11 @@ BUILD ACTUAL DE TESTING
 Al lanzar manualmente Actions -> Build Windows portable -> Run workflow,
 introducir exactamente:
 
-HEMOS_COMIDO_BLOCK02_BUILD01
+HEMOS_COMIDO_BLOCK08_FIX01
 
 Salida esperada en Artifacts:
-HEMOS_COMIDO_BLOCK02_BUILD01.zip
-HEMOS_COMIDO_BLOCK02_BUILD01.zip.sha256.txt
+HEMOS_COMIDO_BLOCK08_FIX01.zip
+HEMOS_COMIDO_BLOCK08_FIX01.zip.sha256.txt
 
 El ZIP contiene:
 - Hemos Comido.exe
@@ -38,5 +38,5 @@ Los datos persistentes se crean/leen en:
 
 IMPORTANTE
 ----------
-La existencia del artifact no valida BLOCK 02. Solo queda validado tras ejecutar
+La existencia del artifact no valida BLOCK 08 FIX01. Solo queda validado tras ejecutar
 Hemos Comido.exe en Windows y completar la prueba manual aprobada.

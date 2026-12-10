@@ -1,7 +1,9 @@
-HEMOS COMIDO v0.1 — BLOCK 08 — BUILD 01
-Aplicar el ZIP acumulativo sobre BLOCK 07 FIX01 con QT_TEST_PATCH. El proyecto completo también incluye ese parche. No actualizar web ni iPhones.
-Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK08_BUILD01.
+HEMOS COMIDO v0.1 — BLOCK 08 — FIX01
+Aplicar el ZIP acumulativo sobre BLOCK 08 BUILD01. El proyecto completo también incluye todos los bloques anteriores. No actualizar web ni iPhones.
+Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK08_FIX01.
 Cerrar ambos programas, respaldar PRIVADAMENTE %LOCALAPPDATA%\HemosComido por separado. Descomprimir portable nuevo sin borrar datos. No crear hogar ni vincular de nuevo. Mantener una sola instancia por PC.
-En HOME o HEMOS PENSADO pulsar HEMOS REDACTADO; introducir nombre, categoría, kcal opcionales, ingredientes y preparación. Añadir/eliminar filas; las filas totalmente vacías se omiten, las incompletas se validan. Si la cantidad es textual, dejar la unidad vacía o repetir el mismo texto. Guardar; comprobar selección, persistencia, HEMOS EDITADO y protección de recetas activas. Un nombre repetido en la misma categoría no se sobrescribe. DULCES se conservan en biblioteca, no se incorporan a comidas/cenas automáticamente.
+Dentro de HEMOS PENSADO pulsar HEMOS REDACTADO; introducir nombre, categoría, kcal opcionales, ingredientes y preparación. Al pulsar + Ingrediente, escribir inmediatamente y avanzar con Tab / Mayús+Tab. Guardar durante la edición de una celda. Añadir/eliminar filas; las filas totalmente vacías se omiten, las incompletas se validan. Si la cantidad es textual, dejar la unidad vacía o repetir el mismo texto. Guardar; comprobar selección, persistencia, HEMOS EDITADO y protección de recetas activas. Un nombre repetido en la misma categoría no se sobrescribe. DULCES se conservan en biblioteca, no se incorporan a comidas/cenas automáticamente.
 Comprobar el recuadro de presencia integrado en todas las pantallas, con dos nombres y puntos, sin franja, sin parpadeos y con conexión/desconexión. A ancho reducido se recoloca dentro de la cabecera semanal. El recuadro abre HEMOS CONECTADO.
 Verificar sincronización de recetas manuales desde ambos equipos, cambios HTML, existencias, compra y QR. Probar importaciones PC/móvil. Mantener checklist previo de fluidez. No declarar STABLE hasta validación real de ambos Windows.
+
+HOME: cinco botones originales más acceso de conexión; al vincular, presencia integrada. Confirmaciones propias: Sí / No, Aceptar, Cancelar, Cerrar según acción; No por defecto en operaciones destructivas. Escape y X no deben ejecutar la operación. Los selectores nativos de archivos pertenecen a Windows.
