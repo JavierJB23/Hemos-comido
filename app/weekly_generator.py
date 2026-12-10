@@ -7,7 +7,7 @@ from dataclasses import replace
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from .models import MealType
+from .models import MealType, eligible
 from .planning_models import PlanSlot, RecipeProfile, WeeklyPlan, period_days
 from .scoring import WeekScorer
 
@@ -42,9 +42,9 @@ class WeeklyPlanGenerator:
             raise GenerationError("No hay recetas de COMIDA disponibles")
         if not cena_profiles:
             raise GenerationError("No hay recetas de CENA disponibles")
-        if any(p.recipe.meal_type != MealType.COMIDA for p in comida_profiles):
+        if any(not eligible(p.recipe.meal_type,MealType.COMIDA) for p in comida_profiles):
             raise GenerationError("El pool COMIDA contiene una receta de otro tipo")
-        if any(p.recipe.meal_type != MealType.CENA for p in cena_profiles):
+        if any(not eligible(p.recipe.meal_type,MealType.CENA) for p in cena_profiles):
             raise GenerationError("El pool CENA contiene una receta de otro tipo")
 
         comida_profiles = sorted(comida_profiles, key=lambda p: p.recipe.recipe_id)
@@ -56,20 +56,27 @@ class WeeklyPlanGenerator:
             if slot.meal_type not in fixed or not 0 <= slot.day_index < days or slot.slot_date != start_date + timedelta(days=slot.day_index) or slot.day_index in fixed[slot.meal_type]:
                 raise GenerationError("Posición bloqueada inválida")
             fixed[slot.meal_type][slot.day_index] = slot.recipe_id
-        builders = [self._long_builder(pool, fixed[kind], days) if days != 7 else (self._fixed_builder(pool, fixed[kind]) if fixed[kind] else None)
+        shared = bool({p.recipe.recipe_id for p in comida_profiles} & {p.recipe.recipe_id for p in cena_profiles})
+        pair_builder = self._paired_builder(comida_profiles,cena_profiles,fixed,days) if shared else None
+        builders = [] if shared else [self._long_builder(pool, fixed[kind], days) if days != 7 else (self._fixed_builder(pool, fixed[kind]) if fixed[kind] else None)
                     for pool, kind in ((comida_profiles, MealType.COMIDA), (cena_profiles, MealType.CENA))]
         availability = self._availability_context(comida_profiles, cena_profiles)
         candidates: dict[tuple[int, ...], tuple[float, list[RecipeProfile], dict[str, int]]] = {}
         attempts = max(self.config.candidate_count if days == 7 else min(self.config.candidate_count, 240), 1)
         score_cache = {}
         for _ in range(attempts):
-            comidas = builders[0](rng) if builders[0] else self._build_sequence(comida_profiles, rng)
-            cenas = builders[1](rng) if builders[1] else self._build_sequence(cena_profiles, rng)
+            if shared:
+                comidas,cenas=pair_builder(rng)
+            else:
+                comidas = builders[0](rng) if builders[0] else self._build_sequence(comida_profiles, rng)
+                cenas = builders[1](rng) if builders[1] else self._build_sequence(cena_profiles, rng)
             chronological: list[RecipeProfile] = []
             signature: list[int] = []
             for day in range(days):
                 chronological.extend((comidas[day], cenas[day]))
                 signature.extend((comidas[day].recipe.recipe_id, cenas[day].recipe.recipe_id))
+            if any(signature[i]==signature[i+1] for i in range(0,len(signature),2)):
+                continue
             sig = tuple(signature)
             if sig in candidates:
                 continue
@@ -113,6 +120,64 @@ class WeeklyPlanGenerator:
         )
 
 
+    def _paired_builder(self, comidas, cenas, fixed, days):
+        pools=[{p.recipe.recipe_id:p for p in pool} for pool in (comidas,cenas)]
+        locks=[fixed[MealType.COMIDA],fixed[MealType.CENA]]
+        options=[]
+        for day in range(days):
+            choices=[(locks[i][day],) if day in locks[i] else tuple(pools[i]) for i in range(2)]
+            if any(not c or any(r not in pools[i] for r in c) for i,c in enumerate(choices)) or (len(choices[0])==len(choices[1])==1 and choices[0]==choices[1]):
+                raise GenerationError("No hay dos recetas diferentes compatibles para el día " + str(day+1))
+            options.append(choices)
+        def build(rng):
+            counts=[Counter(x.values()) for x in locks]
+            total=counts[0]+counts[1]
+            chosen=[dict(x) for x in locks]
+            for day,choices in enumerate(options):
+                def rank(i,rid):
+                    if day in locks[i]:return (0,0,0)
+                    return (counts[i][rid],total[rid],int(chosen[i].get(day-1)==rid or chosen[i].get(day+1)==rid))
+                ranks=[{rid:rank(i,rid) for rid in c} for i,c in enumerate(choices)]
+                def best(i,exclude=None):
+                    keys=[r for r in choices[i] if r!=exclude]
+                    if not keys:return None
+                    val=min(ranks[i][r] for r in keys)
+                    return rng.choice([r for r in keys if ranks[i][r]==val])
+                a,b=best(0),best(1)
+                if a==b:
+                    aa,bb=best(0,a),best(1,b)
+                    possible=[pair for pair in ((aa,b),(a,bb)) if None not in pair]
+                    def cost(pair):return tuple(x+y for x,y in zip(ranks[0][pair[0]],ranks[1][pair[1]]))
+                    lowest=min(map(cost,possible));a,b=rng.choice([x for x in possible if cost(x)==lowest])
+                for i,rid in enumerate((a,b)):
+                    if day not in locks[i]:
+                        chosen[i][day]=rid; counts[i][rid]+=1; total[rid]+=1
+            # Restore the former no-repeat guarantee for sufficiently large pools
+            # whenever an assignment exists against the other slot and fixed locks.
+            # Augmenting paths are bounded by the number of dates; no random retries.
+            for i in range(2):
+                if len(pools[i])<days:continue
+                free=[d for d in range(days) if d not in locks[i]]
+                used=set(locks[i].values()); available=[r for r in pools[i] if r not in used]
+                current=[chosen[i][d] for d in free]
+                if len(set(current))==len(current) and not (set(current)&used):continue
+                match={}
+                orders={}
+                for d in free:
+                    choices=[r for r in available if r!=chosen[1-i][d]];rng.shuffle(choices)
+                    choices.sort(key=lambda r:(r!=chosen[i][d],total[r]));orders[d]=choices
+                def augment(d,visited):
+                    for rid in orders[d]:
+                        if rid in visited:continue
+                        visited.add(rid)
+                        if rid not in match or augment(match[rid],visited):
+                            match[rid]=d;return True
+                    return False
+                if all(augment(d,set()) for d in free):
+                    for rid,d in match.items():chosen[i][d]=rid
+            return tuple([pools[i][chosen[i][day]] for day in range(days)] for i in range(2))
+        return build
+
     @staticmethod
     def repetition_rank(ids):
         """Minimum repetition and same-pool adjacency; nutrition remains in WeekScorer."""
@@ -154,16 +219,17 @@ class WeeklyPlanGenerator:
             raise GenerationError("Receta bloqueada. Desbloquéala primero.")
         pool = comida_profiles if meal_type == MealType.COMIDA else cena_profiles
         by_id = {p.recipe.recipe_id:p for p in comida_profiles+cena_profiles}
-        if any(s.recipe_id not in by_id or by_id[s.recipe_id].recipe.meal_type != s.meal_type for s in slots):
+        if any(s.recipe_id not in by_id or not eligible(by_id[s.recipe_id].recipe.meal_type,s.meal_type) for s in slots):
             raise GenerationError("Una receta del menú ya no está disponible")
         original = [s.recipe_id for s in slots if s.meal_type==meal_type]
         original_rank = self.repetition_rank(original) if plan.days == 7 else self._long_rank(original)
         availability = self._availability_context(comida_profiles,cena_profiles)
         candidates = []
         score_cache = {}
+        other = next(s.recipe_id for s in slots if s.slot_date==slot_date and s.meal_type!=meal_type)
         for profile in sorted(pool,key=lambda p:p.recipe.recipe_id):
             rid = profile.recipe.recipe_id
-            if rid == target.recipe_id or profile.recipe.meal_type != meal_type:
+            if rid in (target.recipe_id,other) or not eligible(profile.recipe.meal_type,meal_type):
                 continue
             ids = list(original); ids[target.day_index] = rid
             rank = self.repetition_rank(ids) if plan.days == 7 else self._long_rank(ids)

@@ -7,7 +7,7 @@ from .ingredient_table import IngredientTable
 from .branding import application_icon
 from .import_review_ui import STYLE,button
 from .modern_controls import ModernComboBox
-from .models import MealType
+from .models import MealType, RECIPE_TYPES
 from .recipe_extraction import RecipeDraft,IngredientDraft
 from .rich_text_editor import RichTextEditor
 
@@ -23,8 +23,8 @@ class ManualRecipeDialog(QDialog):
         title=QLabel('HEMOS REDACTADO');title.setStyleSheet('font-size:25px;font-weight:800;color:#4d563c;');root.addWidget(title)
         subtitle=QLabel('Una nueva receta para nuestra biblioteca');subtitle.setStyleSheet('color:#746d58;font-size:13px;');root.addWidget(subtitle)
         form=QHBoxLayout()
-        self.name=QLineEdit();self.name.setPlaceholderText('Nombre de la receta');self.name.setAccessibleName('Nombre de la receta')
-        self.kind=ModernComboBox();self.kind.addItems(['Elegir categoría']+[k.value for k in MealType]);self.kind.setAccessibleName('Categoría')
+        self.name=QLineEdit(); self.name.setMaxLength(1000000);self.name.setPlaceholderText('Nombre de la receta');self.name.setAccessibleName('Nombre de la receta')
+        self.kind=ModernComboBox();self.kind.addItems(['Elegir categoría']+[k.value for k in RECIPE_TYPES]);self.kind.setAccessibleName('Categoría')
         self.kcal=QLineEdit();self.kcal.setPlaceholderText('Opcional');self.kcal.setMaximumWidth(105);self.kcal.setAccessibleName('Kcal')
         for label,widget,stretch in [('Nombre',self.name,1),('Categoría',self.kind,0),('Kcal',self.kcal,0)]:
             column=QVBoxLayout();column.setSpacing(4);column.addWidget(QLabel(label));column.addWidget(widget);form.addLayout(column,stretch)

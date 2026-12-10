@@ -7,10 +7,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .ingredient_parser import decimal_text
-from .models import MealType, Recipe
+from .models import MealType, Recipe, eligible, overlaps
+from .unicode_names import decorative_key, valid_name
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 class RecipeRepository:
@@ -122,6 +123,8 @@ class RecipeRepository:
                 self._migrate_v5(conn, existed)
             if current < 6:
                 self._migrate_v6(conn, existed)
+            if current < 7:
+                self._migrate_v7(conn, existed)
         finally:
             conn.close()
 
@@ -212,6 +215,62 @@ class RecipeRepository:
             conn.rollback()
             raise
 
+    def _migrate_v7(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = self.path.with_name(self.path.name + ".pre-v7-" + stamp + ".bak")
+            with closing(sqlite3.connect(backup)) as target:
+                conn.backup(target)
+            self.logger.info("Copia SQLite antes de v7: %s", backup)
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            sequence = conn.execute("SELECT seq FROM sqlite_sequence WHERE name='recipes'").fetchone()
+            conn.execute("""CREATE TABLE recipes_v7 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_type TEXT NOT NULL CHECK(meal_type IN ('COMIDA','CENA','DULCES','COMIDA Y CENA')),
+                name TEXT NOT NULL, name_key TEXT NOT NULL, kcal REAL NULL,
+                fingerprint TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                UNIQUE(meal_type,name_key))""")
+            conn.execute("INSERT INTO recipes_v7 SELECT * FROM recipes")
+            conn.execute("DROP TABLE recipes")
+            conn.execute("ALTER TABLE recipes_v7 RENAME TO recipes")
+            if sequence is not None:
+                conn.execute("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='recipes'", (sequence[0],))
+                conn.execute("INSERT INTO sqlite_sequence(name,seq) SELECT 'recipes',? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='recipes')", (sequence[0],))
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v7: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (7, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
+
+    @staticmethod
+    def _matching(conn, meal_type, name_key, exclude=None):
+        # Exact legacy match first; decorative/overlapping matches are reviewed,
+        # never merged when ambiguous. Existing exclusive categories remain separate.
+        rows = [r for r in conn.execute("SELECT * FROM recipes") if r['id'] != exclude and overlaps(r['meal_type'],meal_type) and decorative_key(r['name_key']) == decorative_key(name_key)]
+        exact = [r for r in rows if r['meal_type']==meal_type and r['name_key']==name_key]
+        if exclude is None and exact:
+            return exact[0]
+        if len(rows)>1:
+            raise ValueError("Hay varias recetas con nombre similar. Revisa la biblioteca antes de continuar.")
+        return rows[0] if rows else None
+
+    def import_target(self, recipe):
+        """Existing identity and visible name/eligibility win on reimport."""
+        from dataclasses import replace
+        from .import_service import ImportService
+        with closing(self._connect()) as conn:
+            row=self._matching(conn,recipe.meal_type,recipe.name_key)
+        if row is None:
+            return recipe
+        kind=MealType(row['meal_type'])
+        return replace(recipe,meal_type=kind,name=row['name'],name_key=row['name_key'],fingerprint=ImportService._fingerprint(kind,row['name_key'],recipe.kcal,recipe.ingredients))
+
     def fingerprint_for(self, meal_type: MealType, name_key: str) -> str | None:
         conn = self._connect()
         try:
@@ -242,6 +301,10 @@ class RecipeRepository:
         try:
             with self.transaction() as conn:
                 for recipe in new:
+                    if not valid_name(recipe.name) or not recipe.name.strip():
+                        raise ValueError("Nombre de receta no válido.")
+                    if self._matching(conn,recipe.meal_type,recipe.name_key):
+                        raise ValueError("Ya existe una receta con nombre similar y categoría compatible.")
                     cur = conn.execute(
                         "INSERT INTO recipes(meal_type,name,name_key,kcal,fingerprint,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
                         (recipe.meal_type.value, recipe.name, recipe.name_key, None if recipe.kcal is None else float(recipe.kcal), recipe.fingerprint, now, now),
@@ -298,11 +361,11 @@ class RecipeRepository:
                 """
                 SELECT r.id, r.name, r.kcal, COUNT(i.id) ingredient_count
                 FROM recipes r LEFT JOIN recipe_ingredients i ON i.recipe_id=r.id
-                WHERE r.meal_type=?
+                WHERE (r.meal_type=? OR (r.meal_type='COMIDA Y CENA' AND ? IN ('COMIDA','CENA')))
                 GROUP BY r.id
                 ORDER BY r.name COLLATE NOCASE
                 """,
-                (meal_type.value,),
+                (meal_type.value,meal_type.value),
             ).fetchall()
             return [dict(row) for row in rows]
         finally:
@@ -361,12 +424,14 @@ class RecipeRepository:
     def edit_recipe(self, rid, recipe):
         now = datetime.now(timezone.utc).isoformat()
         with self.transaction() as conn:
-            old = conn.execute("SELECT meal_type FROM recipes WHERE id=?", (rid,)).fetchone()
+            old = conn.execute("SELECT meal_type,name_key FROM recipes WHERE id=?", (rid,)).fetchone()
             if old is None:
                 raise ValueError("La receta ya no existe.")
-            if conn.execute("SELECT 1 FROM active_weekly_plan_slots WHERE recipe_id=? AND meal_type<>?", (rid,recipe.meal_type.value)).fetchone():
+            if any(not eligible(recipe.meal_type,row[0]) for row in conn.execute("SELECT meal_type FROM active_weekly_plan_slots WHERE recipe_id=?", (rid,))):
                 raise ValueError("Esta receta pertenece al menú activo; no se puede cambiar su categoría.")
-            if conn.execute("SELECT 1 FROM recipes WHERE meal_type=? AND name_key=? AND id<>?", (recipe.meal_type.value,recipe.name_key,rid)).fetchone():
+            if not valid_name(recipe.name) or not recipe.name.strip():
+                raise ValueError("Nombre de receta no válido.")
+            if (old["meal_type"],old["name_key"])!=(recipe.meal_type.value,recipe.name_key) and self._matching(conn,recipe.meal_type,recipe.name_key,exclude=rid):
                 raise ValueError("Ya existe otra receta con ese nombre y categoría.")
             conn.execute("UPDATE recipes SET meal_type=?,name=?,name_key=?,kcal=?,fingerprint=?,updated_at=? WHERE id=?", (recipe.meal_type.value,recipe.name,recipe.name_key,None if recipe.kcal is None else float(recipe.kcal),recipe.fingerprint,now,rid))
             conn.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))

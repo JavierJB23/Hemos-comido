@@ -25,19 +25,23 @@ from dataclasses import dataclass
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
+from .unicode_names import valid_name
 from .peer_sync import SyncStore, canonical, valid_uuid, valid_hash, require, fields, MAX_BYTES, PROTOCOL
 
 DISCOVERY_PORT=47872
 TCP_PORT=47873
-MAGIC=b'HC7SYNC1'
+MAGIC=b'HC7SYNC2'
 DOMAIN=b'HemosComido peer protocol v1\0'
 MAX_REQUEST=2*1024*1024
 SOCKET_TIMEOUT=3.0
 PRESENCE_MAGIC=b"HC7PRES1"
 PRESENCE_TIMEOUT=8.0
 
+class IncompatiblePeer(ValueError):
+    pass
+
 def clean_name(value):
-    require(isinstance(value,str) and len(value)<=32 and all(ch.isprintable() for ch in value),"Nombre de ordenador no válido")
+    require(valid_name(value,32),"Nombre de ordenador no válido")
     return value.strip()
 
 def read_names(store):
@@ -338,7 +342,10 @@ class PeerEndpoint:
         pinned=self.store.peer()
         if pinned and target: require(target==pinned,'Dispositivo distinto al vinculado')
         with socket.create_connection((ip,port),timeout=SOCKET_TIMEOUT) as s:
-            hello=read_exact(s,len(MAGIC)+32);require(hello.startswith(MAGIC),'Servicio incompatible')
+            hello=read_exact(s,len(MAGIC)+32)
+            if hello.startswith(b'HC7SYNC1'):
+                raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (versiones incompatibles)')
+            require(hello.startswith(MAGIC),'Servicio incompatible')
             challenge=hello[len(MAGIC):]
             extended=self.presence_capable and challenge.startswith(PRESENCE_MAGIC)
             body=dict(device=self.device,target=target or pinned,have=self.store.manifest(),port=self.port)

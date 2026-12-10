@@ -63,7 +63,7 @@ from .modern_controls import ModernComboBox
 from dataclasses import replace
 from .config import db_path, log_path
 from .import_service import ImportService
-from .models import ImportAnalysis, MealType
+from .models import ImportAnalysis, MealType, LIBRARY_TYPES, library_type
 from .planning_models import WeeklyPlan, PERIOD_LABELS, period_days
 from .planning_service import WeeklyPlanningService
 from .generation_progress import GenerationProgress
@@ -388,6 +388,7 @@ class RecipeTable(QTableWidget):
         for r, recipe in enumerate(rows):
             name_item = QTableWidgetItem(recipe["name"])
             name_item.setData(Qt.ItemDataRole.UserRole, recipe["id"])
+            name_item.setToolTip(recipe["name"])
             self.setItem(r, 0, name_item)
             self.setItem(r, 1, QTableWidgetItem(_display_number(recipe["kcal"])))
             self.setItem(r, 2, QTableWidgetItem(str(recipe["ingredient_count"])))
@@ -606,7 +607,7 @@ class RecipeLibraryPage(BackgroundImagePage):
     def refresh_library(self):
         if not self.flush_notes(): return
         self.notes_controller.select(None)
-        for idx, meal_type in enumerate(MealType):
+        for idx, meal_type in enumerate(LIBRARY_TYPES):
             rows = self.repository.list_recipes(meal_type)
             self.tables[meal_type].populate(rows)
             self.tabs.setTabText(idx, f"{meal_type.value} ({len(rows)})")
@@ -890,7 +891,7 @@ class RecipeLibraryPage(BackgroundImagePage):
         recipe, ingredients = data
         self.detail_title.setText(recipe["name"])
         kcal = "Kcal no disponibles" if recipe['kcal'] is None else f"{_display_number(recipe['kcal'])} kcal"
-        self.detail_meta.setText(f"{recipe['meal_type']} · {kcal}")
+        self.detail_meta.setText(recipe['meal_type'] if recipe['meal_type']==MealType.SHARED.value and recipe['kcal'] is None else f"{recipe['meal_type']} · {kcal}")
         self.ingredient_table.setRowCount(len(ingredients))
         for r, ing in enumerate(ingredients):
             name_item = QTableWidgetItem(ing["name"])
@@ -910,8 +911,8 @@ class RecipeLibraryPage(BackgroundImagePage):
             if rid is None:return False
             data=self.repository.get_recipe(rid)
             if data is None:return False
-            kind=MealType(data[0]['meal_type'])
-            self.refresh_library();self.tabs.setCurrentIndex(list(MealType).index(kind))
+            kind=library_type(MealType(data[0]['meal_type']))
+            self.refresh_library();self.tabs.setCurrentIndex(LIBRARY_TYPES.index(kind))
             table=self.tables[kind]
             for row in range(table.rowCount()):
                 if table.item(row,0).data(Qt.ItemDataRole.UserRole)==rid:
@@ -934,8 +935,9 @@ class RecipeLibraryPage(BackgroundImagePage):
             edited=dialog.approved_recipes[0]
             self.library_service.edit(rid, edited)
             self.refresh_library()
-            self.tabs.setCurrentIndex(list(MealType).index(edited.meal_type))
-            table=self.tables[edited.meal_type]
+            kind=library_type(edited.meal_type,LIBRARY_TYPES[self.tabs.currentIndex()])
+            self.tabs.setCurrentIndex(LIBRARY_TYPES.index(kind))
+            table=self.tables[kind]
             for row in range(table.rowCount()):
                 if table.item(row,0).data(Qt.ItemDataRole.UserRole)==rid:
                     table.selectRow(row); break
@@ -2524,7 +2526,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 08 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 09 BUILD01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():

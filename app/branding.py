@@ -89,6 +89,15 @@ def load_application_font(
     font.setFamily(family)
     font.setWeight(QFont.Weight.Normal)
     app.setFont(font)
+    if sys.platform == "win32":
+        emoji = "Segoe UI Emoji"
+        set_emoji = getattr(QFontDatabase, "setApplicationEmojiFontFamilies", None)
+        if set_emoji is not None and emoji in QFontDatabase.families():
+            try:
+                set_emoji([emoji])
+            except (TypeError, RuntimeError) as exc:
+                if logger is not None:
+                    logger.warning("No se pudo configurar la fuente emoji; se mantiene el fallback de Qt: %s",exc)
     if logger is not None:
         logger.info("Tipografía de aplicación cargada: %s", family)
     return family

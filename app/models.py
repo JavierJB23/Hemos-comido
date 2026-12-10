@@ -9,6 +9,25 @@ class MealType(str, Enum):
     COMIDA = "COMIDA"
     CENA = "CENA"
     DULCES = "DULCES"
+    SHARED = "COMIDA Y CENA"
+
+
+LIBRARY_TYPES = (MealType.COMIDA, MealType.CENA, MealType.DULCES)
+RECIPE_TYPES = (MealType.COMIDA, MealType.CENA, MealType.SHARED, MealType.DULCES)
+SLOT_TYPES = LIBRARY_TYPES[:2]
+
+
+def eligible(category, slot):
+    return slot in SLOT_TYPES and (category == slot or category == MealType.SHARED)
+
+
+def overlaps(a, b):
+    return a == b or any(eligible(a, k) and eligible(b, k) for k in SLOT_TYPES)
+
+
+def library_type(category, preferred=MealType.COMIDA):
+    return (preferred if preferred in SLOT_TYPES else MealType.COMIDA) if category == MealType.SHARED else category
+
 
 
 @dataclass(frozen=True)

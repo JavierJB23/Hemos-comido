@@ -260,7 +260,7 @@ def identify_recipe(text, source, meal_type=None):
         if META.search(line) or STOP.search(line):
             if candidates: break
             continue
-        if re.fullmatch(r'comida|cena|dulces', line, re.I):
+        if re.fullmatch(r'comida y cena|comida|cena|dulces', line, re.I):
             continue
         candidate = re.sub(r'^receta\s*:\s*','',line,flags=re.I)
         if not candidates:
@@ -329,8 +329,10 @@ def identify_recipe(text, source, meal_type=None):
 
 
 def reviewed_recipe(draft):
+    from .unicode_names import valid_name
+    if not valid_name(draft.name): raise ValueError("Nombre de receta no válido.")
     name = ' '.join(draft.name.split())
-    if not name or not isinstance(draft.meal_type,MealType): raise ValueError('Faltan nombre o categoría COMIDA/CENA/DULCES.')
+    if not name or not isinstance(draft.meal_type,MealType): raise ValueError('Faltan nombre o categoría de la receta.')
     kcal=None if draft.kcal.strip() in ("", "-") else quantity(draft.kcal)
     ingredients=[]
     for i, row in enumerate(draft.ingredients,1):
@@ -362,7 +364,16 @@ def reviewed_recipe(draft):
 def analyze_recipes(service, recipes):
     analysis=ImportAnalysis('Importación múltiple revisada')
     seen={}
+    ImportService.check_selection(analysis,recipes)
     for recipe in recipes:
+        try:
+            incoming=recipe
+            recipe=service.repository.import_target(recipe)
+            if (incoming.meal_type,incoming.name)!=(recipe.meal_type,recipe.name):
+                analysis.issues.append(ImportIssue("WARNING",recipe.meal_type,None,incoming.name, f"Coincidencia: se conserva «{recipe.name}» ({recipe.meal_type.value}). Para cambiar categoría o nombre, usa HEMOS EDITADO."))
+        except ValueError as exc:
+            analysis.issues.append(ImportIssue("ERROR",recipe.meal_type,None,recipe.name,str(exc)))
+            continue
         k=(recipe.meal_type, recipe.name_key)
         if k in seen:
             prior=seen[k]

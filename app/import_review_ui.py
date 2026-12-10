@@ -11,7 +11,7 @@ from .resources import resource_path
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QLineEdit, QTableWidgetItem, QHeaderView, QPlainTextEdit,
     QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget)
-from .models import MealType
+from .models import MealType, RECIPE_TYPES
 from .rich_text_editor import RichTextEditor
 from .recipe_notes import RecipeNote
 from .recipe_extraction import IngredientDraft, extract_batch, reviewed_recipe
@@ -85,7 +85,7 @@ class MealChoiceDialog(QDialog):
         label=QLabel('¿A qué grupo pertenecen los documentos e imágenes?\nPodrás corregir cada receta en la revisión. Los Excel conservan su propio grupo.')
         label.setWordWrap(True); layout.addWidget(label)
         row=QHBoxLayout()
-        for kind in MealType:
+        for kind in RECIPE_TYPES:
             b=button(kind.value,True); b.clicked.connect(lambda checked=False,k=kind:self.choose(k)); row.addWidget(b)
         layout.addLayout(row)
         cancel=button('CANCELAR'); cancel.clicked.connect(self.reject); layout.addWidget(cancel)
@@ -148,8 +148,8 @@ class RecipeReviewDialog(QDialog):
         self.warning=QLabel(); self.warning.setWordWrap(True); self.warning.setStyleSheet('color:#98633d;'); layout.addWidget(self.warning)
         nav=QHBoxLayout(); self.previous=button('← Anterior'); self.next=button('Siguiente →'); self.state=QLabel()
         self.state.setStyleSheet('font-size:13px;font-weight:650;'); nav.addWidget(self.previous); nav.addWidget(self.state,1); nav.addWidget(self.next); layout.addLayout(nav)
-        form=QHBoxLayout(); self.name=QLineEdit(); self.name.setPlaceholderText('Nombre de receta'); self.name.setAccessibleName('Nombre de receta')
-        self.kind=ModernComboBox(); self.kind.addItems(['Elegir tipo']+[kind.value for kind in MealType]); self.kind.setAccessibleName('Tipo de receta')
+        form=QHBoxLayout(); self.name=QLineEdit(); self.name.setMaxLength(1000000); self.name.setPlaceholderText('Nombre de receta'); self.name.setAccessibleName('Nombre de receta')
+        self.kind=ModernComboBox(); self.kind.addItems(['Elegir tipo']+[kind.value for kind in RECIPE_TYPES]); self.kind.setAccessibleName('Tipo de receta')
         self.kcal=QLineEdit(); self.kcal.setPlaceholderText('Opcional'); self.kcal.setAccessibleName('Kcal'); self.kcal.setMaximumWidth(110)
         form.addWidget(QLabel('Receta')); form.addWidget(self.name,1); form.addWidget(self.kind); form.addWidget(QLabel('Kcal')); form.addWidget(self.kcal); layout.addLayout(form)
         split=QSplitter(Qt.Orientation.Horizontal)

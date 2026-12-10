@@ -40,5 +40,6 @@ class RecipeLibraryService:
         return self.repository.is_active(rid)
 
     def existing_preparation(self, recipe):
+        recipe = self.repository.import_target(recipe)
         rid = self.repository.find_recipe_id(recipe.meal_type, recipe.name_key)
         return None if rid is None else self.repository.note_for(rid)

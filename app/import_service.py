@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .ingredient_parser import canonical_text, decimal_text, parse_ingredient
 from .models import ImportAnalysis, ImportIssue, MealType, Recipe
+from .unicode_names import valid_name
 from .repository import RecipeRepository
 from .xlsx_reader import SheetData, read_xlsx
 
@@ -43,7 +44,17 @@ class ImportService:
         self.logger.info("CENAS detectadas: %d", analysis.detected_counts[MealType.CENA])
 
         if not analysis.has_errors:
+            # Cross-category or decorative matches in the same selection need review.
+            self.check_selection(analysis, analysis.recipes)
             for recipe in analysis.recipes:
+                try:
+                    incoming = recipe
+                    recipe = self.repository.import_target(recipe)
+                    if (incoming.meal_type,incoming.name)!=(recipe.meal_type,recipe.name):
+                        analysis.issues.append(ImportIssue("WARNING",recipe.meal_type,None,incoming.name, f"Coincidencia: se conserva «{recipe.name}» ({recipe.meal_type.value}). Para cambiar categoría o nombre, usa HEMOS EDITADO."))
+                except ValueError as exc:
+                    analysis.issues.append(ImportIssue("ERROR",recipe.meal_type,None,recipe.name,str(exc)))
+                    continue
                 existing = self.repository.fingerprint_for(recipe.meal_type, recipe.name_key)
                 if existing is None:
                     analysis.new_recipes.append(recipe)
@@ -57,6 +68,23 @@ class ImportService:
         self.logger.info("Recetas actualizadas: %d", len(analysis.updated_recipes))
         self.logger.info("Errores de validación/parseo: %d", sum(i.level == "ERROR" for i in analysis.issues))
         return analysis
+
+    @staticmethod
+    def check_selection(analysis, recipes):
+        from .unicode_names import decorative_key
+        from .models import overlaps
+        groups={}
+        for recipe in recipes:
+            groups.setdefault(decorative_key(recipe.name_key), []).append(recipe)
+        for group in groups.values():
+            for i,a in enumerate(group):
+                for b in group[i+1:]:
+                    if (a.meal_type,a.name_key)==(b.meal_type,b.name_key):
+                        continue # existing exact duplicate handling
+                    if overlaps(a.meal_type,b.meal_type):
+                        analysis.issues.append(ImportIssue("ERROR",b.meal_type,None,b.name,"Posibles duplicados de categorías compatibles en la selección. Revisa y conserva una sola versión."))
+                    elif {a.meal_type,b.meal_type}=={MealType.COMIDA,MealType.CENA}:
+                        analysis.issues.append(ImportIssue("WARNING",b.meal_type,None,b.name,"Nombre similar en COMIDA y CENA. Se mantienen independientes; revisa antes de confirmar. Si son la misma receta, elige COMIDA Y CENA en una sola entrada."))
 
     def apply(self, analysis: ImportAnalysis) -> None:
         if analysis.has_errors:
@@ -76,7 +104,7 @@ class ImportService:
                 block = self._headers_below(sheet, row, col)
                 if block:
                     candidates.append((sheet, *block))
-            if meal_type == MealType.DULCES and not candidates and not anchors:
+            if meal_type in (MealType.DULCES,MealType.SHARED) and not candidates and not anchors:
                 continue
             if len(candidates) != 1:
                 msg = f"Se esperaba un bloque {meal_type.value} y se encontraron {len(candidates)}"
@@ -114,6 +142,9 @@ class ImportService:
                 self._issue(analysis, meal_type, row, None, "Fila con datos pero sin nombre de receta")
                 continue
             name = " ".join(name_raw.split())
+            if not valid_name(name):
+                self._issue(analysis, meal_type, row, name, "Nombre de receta no válido")
+                continue
             name_key = canonical_text(name)
             if name_key in seen_keys:
                 self._issue(analysis, meal_type, row, name, "Nombre duplicado dentro del mismo bloque del Excel")

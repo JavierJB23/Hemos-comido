@@ -1,6 +1,6 @@
 """Local-first peer synchronization. No SQLite files travel over the network.
 
-The functional schema stays v6. Optional metadata is installed only on activation.
+The functional schema is v7; revision body format remains v1. Optional metadata is installed only on activation.
 Each device retains its integer primary keys and immutable logical revisions.
 A revision is a delta from its first parent; two-parent merges are deterministic.
 """
@@ -21,6 +21,8 @@ import zlib
 
 from .recipe_notes import safe_html
 from .planning_models import period_days
+from .models import eligible, overlaps
+from .unicode_names import decorative_key
 
 PROTOCOL = 1
 MAX_HISTORY = 20000
@@ -32,7 +34,7 @@ ING_FIELDS = ('position','raw_text','name','quantity_value','unit_raw','unit_nor
 NOTE_FIELDS = ('content','content_format','updated_at')
 PLAN_FIELDS = ('start_date','generation_seed','created_at','period_type')
 STOCK_FIELDS = ('entry_kind','available_quantity','boolean_have','unit')
-MEALS = ('COMIDA','CENA','DULCES')
+MEALS = ('COMIDA','CENA','DULCES','COMIDA Y CENA')
 
 
 def canonical(value):
@@ -79,7 +81,7 @@ def validate_state(state):
     fields(state, ('recipes','plan'))
     recipes = state['recipes']
     require(isinstance(recipes, dict) and len(recipes) <= 10000)
-    names = set(); export_ids=set()
+    names = set(); export_ids=set(); decorated={}
     for gid, recipe in recipes.items():
         require(valid_uuid(gid)); fields(recipe, ('core','ingredients','note','export_id'))
         eid=recipe['export_id']; require((type(eid) is int and 0<eid<2**63) or eid==gid,'Identidad QR no válida'); require(eid not in export_ids,'Identidad QR duplicada'); export_ids.add(eid)
@@ -89,6 +91,11 @@ def validate_state(state):
             text(r[k]); require(bool(r[k]))
         kcal = r['kcal']; require(kcal is None or (type(kcal) in (float,int) and math.isfinite(kcal) and kcal >= 0))
         name = (r['meal_type'], r['name_key']); require(name not in names, 'Dos recetas tienen el mismo nombre y categoría'); names.add(name)
+        dk=decorative_key(r['name_key'])
+        for prior in decorated.get(dk,[]):
+            if 'COMIDA Y CENA' in (prior,r['meal_type']) and overlaps(prior,r['meal_type']):
+                raise ValueError('Dos recetas compartidas o compatibles tienen un nombre similar')
+        decorated.setdefault(dk,[]).append(r['meal_type'])
         ings = recipe['ingredients']; require(isinstance(ings,list) and len(ings) <= 2000)
         positions = set()
         for ing in ings:
@@ -111,8 +118,10 @@ def validate_state(state):
     slots=p['slots']; require(isinstance(slots,dict) and set(slots)=={f'{i}:{k}' for i in range(days) for k in MEALS[:2]})
     for key,s in slots.items():
         fields(s,('recipe','locked','date')); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
-        require(s['recipe'] in recipes and recipes[s['recipe']]['core']['meal_type']==k,'El plan necesita una receta eliminada o de otra categoría')
+        require(s['recipe'] in recipes and eligible(recipes[s['recipe']]['core']['meal_type'],k),'El plan necesita una receta eliminada o de otra categoría')
         require(type(s['locked']) is int and s['locked'] in (0,1))
+    for i in range(days):
+        require(slots[f'{i}:COMIDA']['recipe'] != slots[f'{i}:CENA']['recipe'],'La misma receta aparece dos veces el mismo día')
     stock=p['stock']; require(isinstance(stock,dict) and len(stock)<=20000)
     for key,s in stock.items():
         text(key,2000); fields(s,STOCK_FIELDS); text(s['unit'],500,True)
@@ -192,6 +201,31 @@ def merge_states(base, local, remote, prefer=None):
             if len(keep)!=1: raise SyncConflict(conflicts)
             for gid in gids:
                 if gid!=keep[0]: del recs[gid]
+    def collisions(recipes):
+        groups={}
+        for gid,rec in recipes.items():
+            groups.setdefault(decorative_key(rec['core']['name_key']),[]).append(gid)
+        out=set()
+        for gids in groups.values():
+            for i,a in enumerate(sorted(gids)):
+                for b in sorted(gids)[i+1:]:
+                    if overlaps(recipes[a]['core']['meal_type'],recipes[b]['core']['meal_type']):
+                        out.add((a,b))
+        return out
+    for a,b in sorted(collisions(recs)-collisions(base['recipes'])):
+        if a not in recs or b not in recs:continue
+        conflicts.append('Recetas de nombre similar y categoría compatible: '+recs[a]['core']['name'])
+        if prefer is None:raise SyncConflict(conflicts)
+        side=remote if prefer=='remote' else local
+        keep=[gid for gid in (a,b) if gid in side['recipes']]
+        if len(keep)!=1:
+            # A category edit can collide with an existing recipe on the other side.
+            # Recover the chosen side's versions without silently deleting either.
+            if len(keep)==2 and not overlaps(side['recipes'][a]['core']['meal_type'],side['recipes'][b]['core']['meal_type']):
+                recs[a]=side['recipes'][a];recs[b]=side['recipes'][b]
+            else:raise SyncConflict(conflicts)
+        else:
+            del recs[b if keep[0]==a else a]
     b,l,r=(s['plan'] for s in (base,local,remote))
     synthesized=False
     if l==r or l==b or r==b:
@@ -217,7 +251,7 @@ def merge_states(base, local, remote, prefer=None):
     # conflict, not an automatic resurrection or deletion of the active plan.
     def missing_for(p):
         if p is None:return []
-        return [s['recipe'] for k,s in p['slots'].items() if s['recipe'] not in recs or recs[s['recipe']]['core']['meal_type']!=k.split(':')[1]]
+        return [s['recipe'] for k,s in p['slots'].items() if s['recipe'] not in recs or not eligible(recs[s['recipe']]['core']['meal_type'],k.split(':')[1])]
     if missing_for(plan):
         conflicts.append('Una receta eliminada o cambiada de categoría pertenece al menú de la otra versión')
         if prefer is not None:
@@ -295,7 +329,7 @@ class SyncStore:
             return
         self.backup()
         with self.transaction() as c:
-            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==6,'Esquema incompatible')
+            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==7,'Esquema incompatible')
             for sql in (
                 'CREATE TABLE hc_sync_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
                 'CREATE TABLE hc_sync_identity(local_id INTEGER PRIMARY KEY,global_id TEXT NOT NULL UNIQUE,export_id TEXT NOT NULL UNIQUE)',
@@ -566,7 +600,7 @@ class SyncStore:
             for key,s in newp['stock'].items():
                 c.execute('INSERT INTO active_plan_pantry(plan_id,item_key,entry_kind,available_quantity,boolean_have,unit) VALUES (1,?,?,?,?,?)',(key,)+tuple(s[k] for k in STOCK_FIELDS))
         # The existing service protects recipe category even when the plan itself was unchanged.
-        require(not c.execute('SELECT 1 FROM active_weekly_plan_slots s JOIN recipes r ON r.id=s.recipe_id WHERE s.meal_type<>r.meal_type').fetchone(),'Categoría de receta incompatible con plan')
+        require(not c.execute("SELECT 1 FROM active_weekly_plan_slots s JOIN recipes r ON r.id=s.recipe_id WHERE s.meal_type<>r.meal_type AND r.meal_type<>'COMIDA Y CENA'").fetchone(),'Categoría de receta incompatible con plan')
 
     def state(self):
         with self.transaction() as c: return self._capture(c)[1]

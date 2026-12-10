@@ -12,19 +12,19 @@ import logging
 import sqlite3
 import time
 
-from PySide6.QtCore import QObject, QTimer, Qt, QEvent, QSignalBlocker
+from PySide6.QtCore import QObject, QTimer, Qt, QEvent, QSignalBlocker, QTextBoundaryFinder
 from PySide6.QtWidgets import (QApplication,QDialog,QHBoxLayout,QVBoxLayout,QLabel,
     QLineEdit,QTextBrowser,QPushButton,QWidget,QComboBox)
 from .dialogs import QMessageBox, QInputDialog
 from .peer_sync import SyncStore, SyncConflict
 from .peer_transport import (Pairing,PeerEndpoint,load_pairing,set_pairing,is_paused,
-                            pause_pairing,resume_pairing,read_names,save_name,clean_name)
+                            pause_pairing,resume_pairing,read_names,save_name,clean_name,IncompatiblePeer)
 from .ui import SOFT_BUTTON_STYLE, PRIMARY_BUTTON_STYLE, OLIVE, CREAM, TEXT, _display_number, _qdate
-from .models import MealType
+from .models import MealType, LIBRARY_TYPES
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 08 FIX01'
+TITLE='Hemos Comido — v0.1 BLOCK 09 BUILD01'
 
 
 def _summary(state, gids=None, include_plan=True):
@@ -58,6 +58,22 @@ def _summary(state, gids=None, include_plan=True):
     return ''.join(out) or '<p>Sin diferencias de biblioteca.</p>'
 
 
+def _elide_name(label, name, width=110):
+    """Elide whole graphemes (Qt offsets are UTF-16, not Python code points)."""
+    metrics=label.fontMetrics()
+    if metrics.horizontalAdvance(name)<=width:return name
+    finder=QTextBoundaryFinder(QTextBoundaryFinder.BoundaryType.Grapheme,name)
+    finder.toStart(); raw=name.encode('utf-16-le'); best=''
+    while True:
+        pos=finder.toNextBoundary()
+        if pos<0:break
+        try:prefix=raw[:2*pos].decode('utf-16-le')
+        except UnicodeDecodeError:continue
+        if metrics.horizontalAdvance(prefix+'…')<=width:best=prefix
+        else:break
+    return best+'…'
+
+
 class PresencePanel(QWidget):
     """One compact panel embedded in the current page; no window-level strip."""
     def __init__(self,window,open_dialog):
@@ -81,7 +97,7 @@ class PresencePanel(QWidget):
         for i,(name,on) in enumerate(((local or 'Este PC',local_on),(remote or 'Otro PC',remote_on))):
             old=self.values[i]
             if old is None or old[0]!=name:
-                self.names[i].setText(self.names[i].fontMetrics().elidedText(name,Qt.TextElideMode.ElideRight,110))
+                self.names[i].setText(_elide_name(self.names[i],name))
             if old is None or old[1]!=on:
                 self.dots[i].setStyleSheet('font-size:13px;background:transparent;color:'+('#56846a' if on else '#bd514a'))
             self.values[i]=(name,on)
@@ -267,7 +283,7 @@ class SyncController(QObject):
         if current is w.library_page:
             lib=current;rid=lib.selected_recipe_id();detail=changes['detail_ids'];notes=changes['note_ids'];updated=False
             if detail is None or detail:
-                for idx,kind in enumerate(MealType):
+                for idx,kind in enumerate(LIBRARY_TYPES):
                     table=lib.tables[kind];rows=lib.repository.list_recipes(kind)
                     before=[(table.item(i,0).data(Qt.ItemDataRole.UserRole),table.item(i,0).text(),table.item(i,1).text(),table.item(i,2).text()) for i in range(table.rowCount())]
                     after=[(r['id'],r['name'],_display_number(r['kcal']),str(r['ingredient_count'])) for r in rows]
@@ -343,7 +359,7 @@ class SyncController(QObject):
                                 if not self._apply(packet):self._set_status('Cambios recibidos · pendientes de aplicar')
             except Exception as exc:
                 self.logger.warning('Sincronización local no completada (%s)',type(exc).__name__)
-                self._set_status('No se ha podido sincronizar');self.next_sync=time.monotonic()+2.
+                self._set_status(str(exc) if isinstance(exc, IncompatiblePeer) else 'No se ha podido sincronizar');self.next_sync=time.monotonic()+2.
                 if task=='start':
                     try:self.pairing=load_pairing(self.store)
                     except Exception:self.metadata_error=True;self.pairing=None;self.window.shopping_page.sync_store=None

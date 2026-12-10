@@ -5,7 +5,7 @@ import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from .models import MealType
+from .models import MealType, eligible
 from .planning_models import CatalogIngredient, CatalogRecipe, PlanSlot, WeeklyPlan, period_days
 
 
@@ -23,8 +23,8 @@ class SQLiteRecipeCatalogRepository:
         conn = self._connect()
         try:
             recipes = conn.execute(
-                "SELECT id, meal_type, name, kcal FROM recipes WHERE meal_type=? ORDER BY id",
-                (meal_type.value,),
+                "SELECT id, meal_type, name, kcal FROM recipes WHERE (meal_type=? OR (meal_type='COMIDA Y CENA' AND ? IN ('COMIDA','CENA'))) ORDER BY id",
+                (meal_type.value,meal_type.value),
             ).fetchall()
             result: list[CatalogRecipe] = []
             for row in recipes:
@@ -104,6 +104,7 @@ class SQLiteActiveWeeklyPlanRepository:
             period_type=header["period_type"],
         )
         self._validate_plan(plan)
+        self._validate_categories(conn, plan)
         self.logger.info(
             "PLAN ACTIVO cargado | modalidad=%s | inicio=%s | seed=%s | slots=%d",
             plan.period_type, plan.start_date.strftime("%d/%m/%Y"),
@@ -185,7 +186,7 @@ class SQLiteActiveWeeklyPlanRepository:
     def _validate_categories(conn, plan):
         for slot in plan.slots:
             row = conn.execute("SELECT meal_type FROM recipes WHERE id=?", (slot.recipe_id,)).fetchone()
-            if row is None or row[0] != slot.meal_type.value:
+            if row is None or not eligible(row[0],slot.meal_type):
                 raise ValueError("Receta no disponible o de categoría incompatible")
 
     @staticmethod
@@ -224,6 +225,7 @@ class SQLiteActiveWeeklyPlanRepository:
             raise ValueError("Número de slots incorrecto para la modalidad")
         seen: set[tuple[date, MealType]] = set()
         counts = {MealType.COMIDA: 0, MealType.CENA: 0}
+        used = set()
         for slot in plan.slots:
             if not 0 <= slot.day_index < plan.days:
                 raise ValueError("day_index fuera de rango")
@@ -237,5 +239,8 @@ class SQLiteActiveWeeklyPlanRepository:
             if slot.meal_type not in counts:
                 raise ValueError("El plan solo admite COMIDA y CENA")
             counts[slot.meal_type] += 1
+            identity = (slot.slot_date,slot.recipe_id)
+            if identity in used: raise ValueError("La misma receta no puede ser comida y cena el mismo día")
+            used.add(identity)
         if counts[MealType.COMIDA] != plan.days or counts[MealType.CENA] != plan.days:
             raise ValueError("El plan debe contener una COMIDA y una CENA por día")
