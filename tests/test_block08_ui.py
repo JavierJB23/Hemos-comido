@@ -2,7 +2,8 @@
 import os,unittest
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from unittest.mock import patch
-from PySide6.QtWidgets import QApplication,QDialog,QLineEdit,QPushButton,QAbstractItemView
+from PySide6.QtWidgets import (QApplication,QDialog,QLineEdit,QPushButton,QAbstractItemView,
+    QMessageBox as QtMessageBox,QInputDialog as QtInputDialog)
 from PySide6.QtTest import QTest
 from PySide6.QtCore import QRect,QTimer
 from app.dialogs import QMessageBox
@@ -12,10 +13,110 @@ from app.import_review_ui import RecipeReviewDialog
 from app.models import MealType
 import test_ui
 
+class ModalWatchdog:
+    """Test-only guard: nested Qt exec() loops still process this GUI timer.
+
+    Unexpected modal dialogs are dismissed without approval and recorded as
+    failures. Intentional dialogs are driven only after matching type/title.
+    No exception is allowed to escape a Qt timer callback (Qt may merely log it).
+    """
+    def __init__(self):
+        self.errors = []
+        self.expected = None
+        self.seen = False
+        self.timer = QTimer()
+        self.timer.setInterval(25)
+        self.timer.timeout.connect(self.inspect)
+        self.timer.start()
+
+    @staticmethod
+    def describe(box):
+        detail = box.text() if isinstance(box, QtMessageBox) else (
+            box.labelText() if isinstance(box, QtInputDialog) else '')
+        if isinstance(box, QtMessageBox) and box.informativeText():
+            detail += ' | ' + box.informativeText()
+        return f'{type(box).__name__} {box.windowTitle()!r}: {detail}'
+
+    @staticmethod
+    def dismiss(box):
+        if isinstance(box, QtMessageBox):
+            B = QtMessageBox.StandardButton
+            for safe in (B.Cancel, B.No, B.Close):
+                if box.standardButtons() & safe:
+                    box.done(safe.value)
+                    return
+            # No positive answer, including for an OK-only warning.
+            box.done(B.NoButton.value)
+        else:
+            # Bypass a custom reject() that might open another confirmation.
+            box.done(QDialog.DialogCode.Rejected.value)
+
+    def inspect(self):
+        box = QApplication.activeModalWidget()
+        if box is None:
+            # Some headless platform plugins may not report an active window.
+            box = next((w for w in QApplication.topLevelWidgets()
+                        if isinstance(w, QDialog) and w.isVisible() and w.isModal()), None)
+        if not isinstance(box, QDialog):
+            return
+        try:
+            self.inspect_dialog(box)
+        except BaseException as exc:
+            self.errors.append(f'Error del watchdog modal: {exc!r}')
+            try:
+                QDialog.done(box, QDialog.DialogCode.Rejected.value)
+            except BaseException as close_exc:
+                self.errors.append(f'No se pudo cerrar el diálogo: {close_exc!r}')
+
+    def inspect_dialog(self, box):
+        description = self.describe(box)
+        expected = self.expected
+        if expected is not None:
+            cls, title, interact = expected
+            self.expected = None
+            if isinstance(box, cls) and box.windowTitle() == title:
+                self.seen = True
+                try:
+                    interact(box)
+                    if not box.isVisible():
+                        return
+                    self.errors.append(f'El diálogo esperado no se cerró: {description}')
+                except BaseException as exc:
+                    self.errors.append(f'Error al comprobar {description}: {exc!r}')
+            else:
+                self.errors.append(f'Diálogo modal inesperado (se esperaba {title!r}): {description}')
+        else:
+            self.errors.append(f'Diálogo modal inesperado: {description}')
+        self.dismiss(box)
+
+    def assert_clean(self):
+        if self.errors:
+            raise AssertionError('\n'.join(self.errors))
+
+    def run(self, action, cls, title, interact):
+        self.assert_clean()
+        self.expected = (cls, title, interact)
+        self.seen = False
+        try:
+            result = action()
+        finally:
+            self.expected = None
+        self.assert_clean()
+        if not self.seen:
+            raise AssertionError(f'No apareció el diálogo esperado: {title!r}')
+        return result
+
+    def close(self):
+        self.timer.stop()
+        self.assert_clean()
+
+
 class ManualRecipeUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication(['hc08'])
     def setUp(self):
+        self.modal_watchdog = ModalWatchdog()
+        self.addCleanup(self.modal_watchdog.close)
         self.tmp,self.window=test_ui.Block02UiTests().build_window();self.window.show();self.app.processEvents()
     def tearDown(self):
         self.window.close();self.window.deleteLater();self.app.processEvents();self.tmp.cleanup()
@@ -111,37 +212,52 @@ class ManualRecipeUiTests(unittest.TestCase):
             d.add_button.click();editor=self.active_editor(d.table,2,0)
             self.assertEqual([d.table.item(1,c).text() for c in range(3)],['Pechuga de pollo','250','g'])
             QTest.keyClicks(editor,'Sal');self.assertEqual(editor.text(),'Sal')
-            d.save_button.click();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+            d.save_button.click();self.modal_watchdog.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
             _,ings=self.window.repository.get_recipe(d.recipe_id)
             self.assertEqual(len(ings),2);self.assertEqual(ings[0]['quantity_value'],'250');self.assertEqual(ings[1]['name'],'Sal')
         finally:d.hide();d.deleteLater()
 
     def test_edit_mode_add_ingredient_keyboard(self):
         from test_block08 import draft
-        d=RecipeReviewDialog([draft()],self.window,edit_mode=True);d.show();d.activateWindow();self.app.processEvents()
+        from app.recipe_extraction import reviewed_recipe
+        service = self.window.library_page.library_service
+        rid = service.create(draft())
+        self.assertIsNotNone(rid)
+        existing = service.draft_for(rid)
+        self.assertTrue(existing.allow_unitless)
+        self.assertTrue(existing.allow_unquantified)
+        # Fail before entering Qt if the fixture ceases to be a valid library draft.
+        reviewed_recipe(existing)
+        d = RecipeReviewDialog([existing], self.window, edit_mode=True)
+        d.show();d.activateWindow();self.app.processEvents()
         try:
             count=d.table.rowCount();button=next(b for b in d.findChildren(QPushButton) if b.text()=='+ Ingrediente')
             QTest.mouseClick(button,Qt.MouseButton.LeftButton);editor=self.active_editor(d.table,count,0)
-            QTest.keyClicks(editor,'Pimienta');d.save_edit();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+            QTest.keyClicks(editor,'Pimienta');self.assertEqual(editor.text(),'Pimienta')
+            d.save_edit()
+            self.modal_watchdog.assert_clean()
+            self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
             self.assertEqual(d.drafts[0].ingredients[-1].name,'Pimienta')
+            self.assertEqual(len(d.approved_recipes),1)
+            # The library performs this same transaction after an accepted dialog.
+            service.edit(rid,d.approved_recipes[0])
+            _,rows=self.window.repository.get_recipe(rid)
+            self.assertEqual(len(rows),count+1)
+            self.assertEqual(rows[-1]['name'],'Pimienta')
+            self.assertIsNone(rows[-1]['quantity_value'])
+            self.assertIsNone(rows[-1]['unit_normalized'])
         finally:d.hide();d.deleteLater()
 
     def test_real_spanish_confirmation_and_safe_dismissal(self):
         d=ManualRecipeDialog(self.window.library_page.library_service,self.window);d.show();d.name.setText('Borrador');self.app.processEvents()
         B=QMessageBox.StandardButton
         def drive(action,expected):
-            errors=[]
-            def interact():
-                box=QApplication.activeModalWidget()
-                try:
-                    self.assertIsInstance(box,QMessageBox)
-                    self.assertEqual(box.button(B.Yes).text(),'Sí');self.assertEqual(box.button(B.No).text(),'No')
-                    self.assertIs(box.defaultButton(),box.button(B.No));action(box)
-                except BaseException as e:
-                    errors.append(e)
-                    if isinstance(box,QMessageBox):box.done(B.No.value)
-            QTimer.singleShot(0,interact);d.reject()
-            if errors:raise errors[0]
+            def interact(box):
+                self.assertIsInstance(box,QMessageBox)
+                self.assertEqual(box.text(),'¿Descartamos la receta sin guardar?')
+                self.assertEqual(box.button(B.Yes).text(),'Sí');self.assertEqual(box.button(B.No).text(),'No')
+                self.assertIs(box.defaultButton(),box.button(B.No));action(box)
+            self.modal_watchdog.run(d.reject,QMessageBox,'HEMOS REDACTADO',interact)
             self.assertEqual(d.isVisible(),expected);self.assertIsNone(d.recipe_id)
             self.assertEqual(len(self.window.repository.list_recipes(MealType.COMIDA)),0)
         try:
@@ -153,18 +269,33 @@ class ManualRecipeUiTests(unittest.TestCase):
 
     def test_real_localized_information_and_text_input(self):
         from app.dialogs import QInputDialog
-        B=QMessageBox.StandardButton;errors=[]
-        def info():
-            box=QApplication.activeModalWidget()
-            try:self.assertEqual(box.button(B.Ok).text(),'Aceptar')
-            except BaseException as e:errors.append(e)
-            finally:box.button(B.Ok).click()
-        QTimer.singleShot(0,info);self.assertEqual(QMessageBox.information(self.window,'Aviso','Texto'),B.Ok)
-        def input_dialog():
-            box=QApplication.activeModalWidget()
-            try:
-                self.assertEqual(box.okButtonText(),'Aceptar');self.assertEqual(box.cancelButtonText(),'Cancelar')
-            except BaseException as e:errors.append(e)
-            finally:box.reject()
-        QTimer.singleShot(0,input_dialog);self.assertEqual(QInputDialog.getText(self.window,'Nombre','Nombre:'),('',False))
-        if errors:raise errors[0]
+        B=QMessageBox.StandardButton
+        def info(box):
+            self.assertEqual(box.text(),'Texto')
+            self.assertEqual(box.button(B.Ok).text(),'Aceptar')
+            box.button(B.Ok).click()
+        self.assertEqual(self.modal_watchdog.run(
+            lambda: QMessageBox.information(self.window,'Aviso','Texto'),
+            QMessageBox,'Aviso',info),B.Ok)
+        def input_dialog(box):
+            self.assertEqual(box.labelText(),'Nombre:')
+            self.assertEqual(box.okButtonText(),'Aceptar');self.assertEqual(box.cancelButtonText(),'Cancelar')
+            box.reject()
+        self.assertEqual(self.modal_watchdog.run(
+            lambda: QInputDialog.getText(self.window,'Nombre','Nombre:'),
+            QInputDialog,'Nombre',input_dialog),('',False))
+
+    def test_unexpected_warning_and_critical_are_dismissed_and_reported(self):
+        # These are deliberate negative controls for the watchdog itself, not
+        # mocks of any successful recipe action. Both real dialogs must return.
+        B=QMessageBox.StandardButton
+        for show,title in ((QMessageBox.warning,'Aviso de prueba'),
+                           (QMessageBox.critical,'Error de prueba')):
+            with self.subTest(title=title):
+                result=show(self.window,title,'Contenido diagnóstico')
+                self.assertEqual(result,B.NoButton)
+                self.assertEqual(len(self.modal_watchdog.errors),1)
+                with self.assertRaisesRegex(AssertionError,title+'.*Contenido diagnóstico'):
+                    self.modal_watchdog.assert_clean()
+                # Consume only the verified, deliberately triggered failure.
+                self.modal_watchdog.errors.clear()
