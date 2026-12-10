@@ -1,4 +1,5 @@
-HEMOS COMIDO v0.1 — BLOCK 07 — FIX01
-Base directa: BLOCK 07 BUILD01 validado en dos Windows e iPhones, pendiente de fluidez.
-Sincronización transparente, fluidez de interfaz e indicadores de presencia. Red entre iguales intacta. Recepción de revisiones en worker, commit funcional serializado con interfaz en punto seguro. Sin bloqueo global de stack ni actualizaciones visuales en reposo. Presencia autenticada y nombres configurables.
-SQLite funcional v6 y protocolo 1 conservados; solo claves adicionales de metadatos cuando vinculado. Compatibilidad mixta BUILD01/FIX01. Sin cambios en credenciales ni nueva vinculación. QR HCQ2 y web intactos. Sin nuevas dependencias. No declarar STABLE antes de validar ambos Windows.
+HEMOS COMIDO v0.1 — BLOCK 08 — BUILD 01
+Base directa: BLOCK 07 FIX01 + QT_TEST_PATCH (espera de anotación remota).
+HEMOS REDACTADO: alta manual de recetas COMIDA/CENA/DULCES, kcal opcionales, ingredientes con cantidades numéricas, cualitativas o vacías y editor enriquecido. Guardado atómico por el modelo de biblioteca ya existente, edición posterior y sincronización normal.
+Presencia: panel embebido en las cabeceras de cada pantalla y en el fondo de HOME; sin franja global. Se conserva el mismo widget durante la navegación, y se recoloca en una fila interna al reducir el ancho semanal. Se conserva la cadencia y protección de FIX01.
+SQLite v6, credenciales, protocolo local, scoring y HCQ2 intactos. Sin nuevas dependencias, sin cambios web. Validación Qt y ejecutable Windows pendientes.

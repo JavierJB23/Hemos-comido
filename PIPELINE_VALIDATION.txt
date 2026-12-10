@@ -1,6 +1,6 @@
-HEMOS COMIDO v0.1 — BLOCK 07 — FIX01
-Nombre de build: HEMOS_COMIDO_BLOCK07_FIX01
-528 pruebas de BUILD01 conservadas. 21 nuevas: 10 no gráficas y 11 Qt. Total previsto 549: 361 no gráficas y 188 Qt/branding.
-Única expectativa previa modificada: identificación de versión en test_ui.py. No se omiten pruebas ni se cambia workflow.
-Regresión: reposo TCP, validación/persistencia de historial pendiente, ancestros, paquetes nuevos, cambios por ámbito, seguridad, bloqueo SQLite breve, presencia autenticada y caducidad, nombres persistentes, compatibilidad de transporte. Qt: instrumentación de EnabledChange y actualizaciones durante ciclos reales, interacción press/release, escritura y cursor, cantidades, HTML, navegación, actualizaciones parciales, geometría y presencia.
-Pendientes Qt, empaquetado y comprobación física Windows. No declarar STABLE antes de prueba en los dos equipos.
+HEMOS COMIDO v0.1 — BLOCK 08 — BUILD 01
+Nombre de build: HEMOS_COMIDO_BLOCK08_BUILD01
+549 pruebas anteriores conservadas, 12 nuevas (7 lógica/datos, 5 Qt). Total previsto 561: 368 no gráficas y 193 Qt/branding.
+Se adapta el título en test_ui.py y la comprobación de geometría de presencia en test_block07_ui.py (antes exigía banda externa; ahora exige panel dentro de página, ausencia de menuWidget y ausencia de solapamiento a ancho reducido). El parche de espera de anotaciones de FIX01 está incluido. No se eliminan pruebas ni se modifica el workflow.
+Validación: altas de todas las categorías, kcal opcionales, cantidades cualitativas/vacías, duplicados, rollback, edición y eliminación, planificación 7/14/30, almacenado y compra, HCQ2 exacto, dos bases y TCP cifrado real. Pruebas gráficas previstas: creación y controles de formato, cancelar/duplicados, botones y selección, geometría HOME y sincronización de receta manual con selección remota intacta. Las pruebas gráficas previas de fluidez y presencia siguen siendo obligatorias.
+Pendientes Qt, empaquetado y comprobación física de los dos Windows e iPhone. No declarar STABLE antes de validar.

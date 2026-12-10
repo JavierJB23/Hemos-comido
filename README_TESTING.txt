@@ -1,6 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 07 — FIX01
-Aplicar ZIP acumulativo sobre BLOCK 07 BUILD01. No actualizar web ni iPhones.
-Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK07_FIX01.
-Cerrar ambos programas, respaldar PRIVADAMENTE la carpeta %LOCALAPPDATA%\HemosComido de cada equipo por separado. Descomprimir portable FIX01 en ambos sin borrar datos. No crear hogar ni vincular de nuevo. Mantener una única instancia por PC.
-HEMOS CONECTADO > IDENTIFICAR ESTE ORDENADOR: introducir su nombre. Abrir ambos, esperar dos indicadores verdes y tooltip Sincronizado. Si uno usa BUILD01, se mantiene intercambio compatible; actualizar ambos para probar FIX01. Confirmar que no cambia su vinculación. Esperar 10 minutos en reposo, probar escritura, clics, candados, sustituciones, existencias, navegación, QR, pérdida de contacto y reconexión. Resolver conflictos desde un solo PC con respaldos.
-Consultar SYNC_LOCAL.md y checklist de 25 pruebas manuales. No declarar STABLE antes de validación real de ambos Windows.
+HEMOS COMIDO v0.1 — BLOCK 08 — BUILD 01
+Aplicar el ZIP acumulativo sobre BLOCK 07 FIX01 con QT_TEST_PATCH. El proyecto completo también incluye ese parche. No actualizar web ni iPhones.
+Compilar: Actions > Build Windows portable > Run workflow > main > HEMOS_COMIDO_BLOCK08_BUILD01.
+Cerrar ambos programas, respaldar PRIVADAMENTE %LOCALAPPDATA%\HemosComido por separado. Descomprimir portable nuevo sin borrar datos. No crear hogar ni vincular de nuevo. Mantener una sola instancia por PC.
+En HOME o HEMOS PENSADO pulsar HEMOS REDACTADO; introducir nombre, categoría, kcal opcionales, ingredientes y preparación. Añadir/eliminar filas; las filas totalmente vacías se omiten, las incompletas se validan. Si la cantidad es textual, dejar la unidad vacía o repetir el mismo texto. Guardar; comprobar selección, persistencia, HEMOS EDITADO y protección de recetas activas. Un nombre repetido en la misma categoría no se sobrescribe. DULCES se conservan en biblioteca, no se incorporan a comidas/cenas automáticamente.
+Comprobar el recuadro de presencia integrado en todas las pantallas, con dos nombres y puntos, sin franja, sin parpadeos y con conexión/desconexión. A ancho reducido se recoloca dentro de la cabecera semanal. El recuadro abre HEMOS CONECTADO.
+Verificar sincronización de recetas manuales desde ambos equipos, cambios HTML, existencias, compra y QR. Probar importaciones PC/móvil. Mantener checklist previo de fluidez. No declarar STABLE hasta validación real de ambos Windows.
