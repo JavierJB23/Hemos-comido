@@ -272,6 +272,11 @@ class PeerSyncTests(unittest.TestCase):
         from app.peer_transport import read_names,clean_name
         a_head,b_head=self.sa.capture(),self.sb.capture();hist=self.sa.manifest();pair_before=load_pairing(self.sa);device_before=self.sa.device();peer_before=self.sa.peer()
         self.ea.set_name('Javier');self.eb.set_name('Alba');self.eb.pull('127.0.0.1',self.ea.port)
+        # The server records authenticated presence after sending the TCP response.
+        # Wait for that real asynchronous write, not just for the client's return.
+        deadline=time.monotonic()+2
+        while self.ea.presence()!=('Javier','Alba',True) and time.monotonic()<deadline:
+            time.sleep(.01)
         self.assertEqual(self.ea.presence(),('Javier','Alba',True));self.assertEqual(self.eb.presence(),('Alba','Javier',True))
         self.assertEqual(read_names(SyncStore(self.a)),('Javier','Alba'));self.assertEqual(read_names(SyncStore(self.b)),('Alba','Javier'))
         self.eb.set_name('Alba nueva');self.ea.pull('127.0.0.1',self.eb.port);self.assertEqual(self.ea.presence()[1],'Alba nueva')

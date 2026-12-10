@@ -53,7 +53,7 @@ class ImportReviewUiTests(unittest.TestCase):
 
     def test_invalid_approval_stays_here(self):
         from unittest.mock import patch
-        from PySide6.QtWidgets import QMessageBox
+        from app.dialogs import QMessageBox
         d=RecipeReviewDialog(self.drafts())
         try:
             d.name.clear()

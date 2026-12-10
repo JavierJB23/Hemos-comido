@@ -281,3 +281,25 @@ class PeerUiTests(unittest.TestCase):
         br=b.repository.find_recipe_id(C,'receta manual sincronizada');self.assertEqual(lib.selected_recipe_id(),selected)
         self.assertTrue(any(table.item(i,0).data(Qt.ItemDataRole.UserRole)==br for i in range(table.rowCount())))
         self.assertEqual(a.repository.note_for(rid),b.repository.note_for(br))
+
+    def test_remote_recipe_waits_while_manual_ingredient_editor_active(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QLineEdit
+        from app.manual_recipe_ui import ManualRecipeDialog
+        from app.recipe_library_service import RecipeLibraryService
+        from test_block08 import draft
+        a,b,ca,cb=self.pair();b.show_library()
+        d=ManualRecipeDialog(b.library_page.library_service,b);d.setModal(True);d.show();d.activateWindow();self.app.processEvents()
+        remote=draft(C,'Receta remota durante escritura')
+        try:
+            d.add_button.click();self.app.processEvents()
+            editor=d.table.indexWidget(d.table.currentIndex());self.assertIsInstance(editor,QLineEdit)
+            QTest.keyClicks(editor,'Pollo');self.assertEqual(editor.text(),'Pollo')
+            RecipeLibraryService(a.repository).create(remote)
+            self.until(lambda:cb.pending is not None)
+            self.assertFalse(cb._safe());self.assertIsNone(b.repository.find_recipe_id(C,'receta remota durante escritura'))
+            self.assertIs(d.table.indexWidget(d.table.currentIndex()),editor);self.assertIs(self.app.focusWidget(),editor)
+            QTest.keyClicks(editor,' fresco');self.assertEqual(editor.text(),'Pollo fresco')
+        finally:d.hide();d.deleteLater();self.app.processEvents()
+        self.until(lambda:b.repository.find_recipe_id(C,'receta remota durante escritura') is not None and cb._status=='Sincronizado')

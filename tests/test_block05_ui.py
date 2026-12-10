@@ -5,7 +5,8 @@ import tempfile,unittest
 from datetime import timedelta
 from pathlib import Path
 from PySide6.QtCore import QDate, Qt
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
+from app.dialogs import QMessageBox
 from unittest.mock import patch
 from app.ui import WeeklyPage
 from app.models import MealType

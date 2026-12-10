@@ -17,7 +17,8 @@ import sqlite3
 
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from PySide6.QtCore import QTimer, QObject, QEvent
-from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QMessageBox, QPushButton, QLabel
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QPushButton, QLabel
+from app.dialogs import QMessageBox
 from app.import_review_ui import SourceChoiceDialog, MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
 from app.ui import RecipeLibraryPage, ImportPreviewDialog
 from app.mobile_transfer import MobileTransferService

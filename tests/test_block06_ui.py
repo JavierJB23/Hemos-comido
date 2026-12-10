@@ -11,7 +11,8 @@ from unittest.mock import patch
 from PySide6.QtCore import QDate, QTimer
 import PySide6
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication,QMessageBox
+from PySide6.QtWidgets import QApplication
+from app.dialogs import QMessageBox
 from app.ui import WeeklyPage
 from app.models import MealType
 from app.weekly_generator import GeneratorConfig,GenerationError

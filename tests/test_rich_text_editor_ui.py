@@ -10,7 +10,8 @@ os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from PySide6.QtCore import Qt, QMimeData, QTimer
 from PySide6.QtGui import QFont, QTextCursor, QTextListFormat
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog
+from app.dialogs import QMessageBox
 from app.rich_text_editor import RichTextEditor, DASH
 from app.recipe_notes import RecipeNote, RecipeNotesService
 from app.notes_controller import RecipeNotesController
