@@ -1,0 +1,105 @@
+HEMOS COMIDO v0.1 — BLOCK 08 — FIX01
+PARCHE DE PRUEBAS QT — NO ES FIX02
+10/12/2026
+
+1. BASE Y ALCANCE
+Base: HEMOS_COMIDO_BLOCK08_FIX01_FULL_SOURCE.zip
+SHA-256 base: 7c9d22df6f1ee3313d4680bc34f49d381bca316c14d3389c092f4357d3cdfeb1
+Ejecución reportada por el usuario: GitHub Actions #27, main, 68ba725.
+Único archivo del proyecto sustituido: tests/test_block08_ui.py.
+Archivos de proyecto nuevos: ninguno. Este informe es documentación, no código.
+121 de los 122 archivos de la base permanecen byte a byte idénticos.
+No se cambia app/, assets/, build/, scripts/, requisitos, versión, SQLite, generador,
+sincronización, QR, repositorio web ni .github/workflows/build-windows.yml.
+El workflow conserva timeout-minutes: 30 y todas las pruebas son obligatorias.
+
+2. DIAGNÓSTICO Y CORRECCIÓN
+Se reproduce con el validador real reviewed_recipe(): draft() tiene ambos permisos
+False; falla por cantidad no numérica. El flujo real create() -> draft_for()
+activa ambos permisos, permite ingredientes cualitativos y vacíos, y no altera
+las validaciones estrictas de importación.
+El código save_edit() abre un aviso modal si el validador falla. El bloqueo en
+ese diálogo es una explicación sustentada por el código, el error reproducido y
+el log facilitado; no se ha observado localmente el bucle modal por falta de Qt.
+La prueba corregida crea la receta en SQLite temporal, recupera el borrador real,
+comprueba permisos y validez antes de abrir Qt, pulsa + Ingrediente, comprueba el
+editor activo y el texto Pimienta escrito por QTest, guarda con la celda activa,
+verifica Accepted y persiste mediante service.edit(). Comprueba recuento, nombre,
+cantidad y unidad sin cuantificar. No usa mocks de servicio ni de validación.
+
+3. WATCHDOG EXCLUSIVO DE ManualRecipeUiTests
+Temporizador Qt de 25 ms que inspecciona el diálogo modal activo (con alternativa
+para widgets modales visibles si no se informa de uno activo). Los imprevistos
+se registran con título y texto (incluido informativo si existe). Se cierran
+mediante Cancelar/No/Cerrar cuando existen; si no, sin respuesta afirmativa.
+La prueba falla al comprobar el guard o al ejecutar el cleanup, aunque una
+excepción en un slot de Qt no se propague a unittest. Las pruebas intencionales
+usan diálogos reales, interacción real y esperan clase y título precisos;
+las aserciones de botones, acciones y datos no se eliminan. Una interacción
+incorrecta se registra y se intenta cerrar el diálogo sin aprobarlo. Si la
+acción retorna sin abrir el modal esperado, también falla.
+No es un watchdog global de toda la suite ni de bloqueos del hilo GUI que no
+procesen eventos. No se toca el motor ni se amplía el timeout del workflow.
+Nueva prueba de control negativo con warning y critical reales, comprueba que
+retornan sin respuesta afirmativa y que el diagnóstico provoca AssertionError
+con título y contenido. Solo consume los fallos deliberados ya comprobados.
+
+Pruebas adaptadas:
+- test_edit_mode_add_ingredient_keyboard: fixture real y persistencia completa.
+- test_keyboard_entry_tab_add_and_save_active_cell: comprobación del watchdog
+  después del guardado; las demás aserciones permanecen intactas.
+- test_real_spanish_confirmation_and_safe_dismissal: watchdog + botones reales,
+  No, Escape, X, Sí, estado visible y ausencia de escrituras; verifica también texto.
+- test_real_localized_information_and_text_input: watchdog + widgets reales,
+  Aceptar/Cancelar, retorno y textos.
+- Resto de ManualRecipeUiTests: cubiertas por el watchdog de setUp/cleanup.
+Nueva: test_unexpected_warning_and_critical_are_dismissed_and_reported.
+No se elimina ninguna prueba, no se añade skip ni expectedFailure.
+
+4. VALIDACIÓN REAL LOCAL (LINUX, PYTHON 3.13.5)
+Inventario estático: 566 anteriores + 1 nueva = 567 previstas.
+368 no gráficas ejecutadas (368 OK, 0 errores/fallos, 35.129 s).
+199 Qt/branding previstas, pendientes de ejecución real.
+Se intentó importar/ejecutar los 12 módulos Qt: 12 errores de importación por
+ModuleNotFoundError: No module named 'PySide6'. No son fallos de comportamiento.
+Instalación PySide6==6.9.2 intentada, sin distribución disponible en el entorno.
+79 archivos .py analizados con AST: OK. El archivo modificado también py_compile: OK.
+Revisión del ZIP base por CRC y comparación byte a byte: OK.
+No se ha compilado ni validado el ejecutable Windows. El watchdog y QTest están
+pendientes de comprobarse en GitHub Actions, no se declaran superados aquí.
+
+Registro de reproducción:
+Original: False False
+Original rechazado: Introduce una cantidad numérica válida.
+Biblioteca: True True
+Último ingrediente: {'id': 13, 'recipe_id': 1, 'position': 7, 'raw_text': 'Pimienta', 'name': 'Pimienta', 'quantity_value': None, 'unit_raw': None, 'unit_normalized': None, 'parse_status': 'OK'}
+integrity_check: [('ok',)]
+foreign_key_check: []
+schema_migrations MAX(version): 6
+REPRODUCCIÓN Y PERSISTENCIA: OK
+
+Registro de unittest sin Qt (resumen final):
+----------------------------------------------------------------------
+Ran 368 tests in 35.129s
+
+OK
+Registro del intento Qt (resumen final):
+----------------------------------------------------------------------
+Ran 12 tests in 0.000s
+
+FAILED (errors=12)
+Registro de instalación Qt:
+WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+ERROR: Could not find a version that satisfies the requirement PySide6==6.9.2 (from versions: none)
+ERROR: No matching distribution found for PySide6==6.9.2
+
+5. INSTALACIÓN
+Descomprimir el ZIP conservando tests/test_block08_ui.py. En el repositorio main,
+sustituir exclusivamente ese archivo dentro de tests/ y confirmar el commit.
+El informe se conserva aparte y no necesita subirse al repositorio.
+Ir a Actions > Build Windows portable > Run workflow > main.
+No utilizar Re-run jobs de #27, porque repetiría el commit anterior.
+Nombre exacto: HEMOS_COMIDO_BLOCK08_FIX01.
+Comprobar que pasan todas las pruebas y se genera el artifact. Si aparece un
+fallo, guardar el registro; no ignorar los errores ni declarar STABLE antes
+de las 17 comprobaciones manuales en Windows.
