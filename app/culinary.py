@@ -51,9 +51,25 @@ def unit_spec(unit):
 
 @lru_cache(maxsize=1)
 def catalog():
-    data=resource_path('assets/culinary_catalog.json').read_bytes()
-    if hashlib.sha256(data).hexdigest()!=CATALOG_SHA256:raise ValueError('El catálogo culinario no corresponde a esta compilación.')
-    obj=json.loads(data)
+    return load_catalog(resource_path('assets/culinary_catalog.json'))
+
+
+def load_catalog(path, *, report=False):
+    # Git on Windows can expand LF to CRLF. Only normalize that transport
+    # representation; keep the fixed digest and reject all other changes.
+    if report:
+        print(f'Ruta: {path.resolve()}',flush=True)
+        print(f'Versión esperada: {CATALOG_VERSION}',flush=True)
+    data=path.read_bytes()
+    canonical_data=data.replace(b'\r\n',b'\n')
+    normalized_sha=hashlib.sha256(canonical_data).hexdigest()
+    if report:
+        print(f'Tamaño: {len(data)} bytes',flush=True)
+        print(f'SHA-256 original: {hashlib.sha256(data).hexdigest()}',flush=True)
+        print(f'SHA-256 normalizado: {normalized_sha}',flush=True)
+        print(f'SHA-256 esperado: {CATALOG_SHA256}',flush=True)
+    if normalized_sha!=CATALOG_SHA256:raise ValueError('El catálogo culinario no corresponde a esta compilación.')
+    obj=json.loads(canonical_data)
     if obj['version']!=CATALOG_VERSION:raise ValueError('Catálogo incompatible')
     index={}; records={}
     for r in obj['ingredients']:
@@ -72,6 +88,8 @@ def catalog():
         if 'density' in r:
             v=D(r['density']['factor'])
             if not v.is_finite() or not 0<v<=3 or not r['density']['source']:raise ValueError('Densidad inválida: '+i)
+    if report:
+        print(f"Validación correcta | Versión: {obj['version']} | Identidades: {len(records)}",flush=True)
     return records,index
 
 SIZE=re.compile(r'\s+(muy pequen[oa]s?|muy grandes?|pequen[oa]s?|median[oa]s?|normales?|normal|grandes?)$')
