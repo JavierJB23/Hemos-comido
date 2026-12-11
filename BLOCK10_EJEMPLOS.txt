@@ -1,0 +1,121 @@
+EJEMPLOS EJECUTADOS CON EL MOTOR REAL
+Sin edición de recetas; cada fila es resultado de ShoppingRequirementService.build.
+
+Carne picada pollo
+Entradas: Carne picada de pollo: 250 g + Carne picada pollo: 500 g
+  ingredient:carne picada de pollo:mass -> Carne picada de pollo: 750 g (interno: 750 g)
+  Agrupadas con identidad y unidad compatibles.
+
+Pollo
+Entradas: Pollo: 200 g + Pollo: 2 filetes
+  ingredient:pollo:mass -> Pollo: ≈ 460 g (interno: 460 g)
+    2 filetes × 130 g/filetes · UCM 2015 p.14: ración de filete de pollo 130 g, referencia aproximada
+  Agrupadas con identidad y unidad compatibles.
+
+Ternera
+Entradas: Filete de ternera: 150 g + Filete de ternera: 2 filetes
+  ingredient:filete de ternera:mass -> Filete de ternera: ≈ 450 g (interno: 450 g)
+    2 filetes × 150 g/filetes · Estimación derivada: UCM 2015 p.14, ración de filete de carne 150 g; no medida específica de ternera
+  Agrupadas con identidad y unidad compatibles.
+
+Soja
+Entradas: Salsa soja: 2 cucharadas + Salsa de soja: 3 cucharaditas + Salsa de soja: 20 ml
+  ingredient:salsa de soja:volume -> Salsa de soja: ≈ 65 ml (interno: 65 ml)
+    Salsa soja: 2 cucharadas → 30 ml (conventional)
+    Salsa de soja: 3 cucharaditas → 15 ml (conventional)
+  Agrupadas con identidad y unidad compatibles.
+
+Arroz
+Entradas: Arroz: 150 g + Arroz: 2 puñados
+  ingredient:arroz:mass -> Arroz: ≈ 220 g (interno: 220 g)
+    2 puñados × 35 g/puñados · Estimación doméstica propia; no dato publicado; revisar con báscula
+  Agrupadas con identidad y unidad compatibles.
+
+Cebolla
+Entradas: Cebolla: 150 g + Cebollas: 2 unidades
+  ingredient:cebolla:mass -> Cebolla: ≈ 450 g (interno: 450 g)
+    2 unidades × 150 g/unidades · UCM 2015; peso de compra orientativo
+  Agrupadas con identidad y unidad compatibles.
+
+Patata
+Entradas: Patata: 300 g + Patata mediana: 2 unidades
+  ingredient:patata:mass -> Patata: ≈ 640 g (interno: 640 g)
+    2 unidades × 170 g/unidades · UCM 2015; peso de compra orientativo
+  Agrupadas con identidad y unidad compatibles.
+
+Garbanzos
+Entradas: Garbanzos cocidos: 200 g + 1 bote de garbanzos cocidos de 400 g escurridos
+  ingredient:garbanzos cocidos:mass -> Garbanzos cocidos: 600 g (interno: 600 g)
+    1 bote de garbanzos cocidos de 400 g escurridos → peso explícito
+  Agrupadas con identidad y unidad compatibles.
+
+Harina
+Entradas: Harina: 100 g + Harina: 3 cucharadas
+  ingredient:harina:mass -> Harina: ≈ 122,5 g (interno: 122.5 g)
+    Harina: 3 cucharadas → 45 ml (conventional) · densidad 0.5 g/ml · Derivado: King Arthur 120 g/taza; convención FDA 240 ml
+  Agrupadas con identidad y unidad compatibles.
+
+Miel
+Entradas: Miel: 20 g + Miel: 1 cucharada
+  ingredient:miel:mass -> Miel: ≈ 41 g (interno: 41.0 g)
+    Miel: 1 cucharada → 15 ml (conventional) · densidad 1.4 g/ml · Derivado: King Arthur 21 g/cucharada; FDA 15 ml
+  Agrupadas con identidad y unidad compatibles.
+
+Aceite
+Entradas: Aceite: 20 ml + Aceite: 2 cucharadas
+  ingredient:aceite:volume -> Aceite: ≈ 50 ml (interno: 50 ml)
+    Aceite: 2 cucharadas → 30 ml (conventional)
+  Agrupadas con identidad y unidad compatibles.
+
+Huevos
+Entradas: Huevos: 2 unidades + Huevo: 3 unidades
+  ingredient:huevos:count -> Huevos: 5 unidades (interno: 5 unidades)
+  Agrupadas con identidad y unidad compatibles.
+
+Ajo
+Entradas: Ajo: 3 dientes + Ajo: 10 g
+  ingredient:ajo:mass -> Ajo: ≈ 25 g (interno: 25 g)
+    3 dientes × 5 g/dientes · Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido
+  Agrupadas con identidad y unidad compatibles.
+
+Queso rallado
+Entradas: Queso rallado: 50 g + Queso rallado: 1 puñado
+  ingredient:queso rallado:mass -> Queso rallado: ≈ 75 g (interno: 75 g)
+    1 puñados × 25 g/puñados · Estimación doméstica propia; no dato publicado; revisar con báscula
+  Agrupadas con identidad y unidad compatibles.
+
+Espinacas
+Entradas: Espinacas: 100 g + Espinacas: 1 puñado
+  ingredient:espinacas:mass -> Espinacas: ≈ 120 g (interno: 120 g)
+    1 puñados × 20 g/puñados · Estimación doméstica propia; no dato publicado; revisar con báscula
+  Agrupadas con identidad y unidad compatibles.
+
+Separar crudo/cocido
+Entradas: Arroz: 100 g + Arroz cocido: 200 g
+  ingredient:arroz:mass -> Arroz: 100 g (interno: 100 g)
+  ingredient:arroz cocido:mass -> Arroz cocido: 200 g (interno: 200 g)
+  Separadas: identidad/presentación o dimensión incompatible.
+
+Separar cortes
+Entradas: Carne picada pollo: 200 g + Pechuga de pollo: 2 filetes
+  ingredient:carne picada de pollo:mass -> Carne picada de pollo: 200 g (interno: 200 g)
+  ingredient:pechuga de pollo:unit:filetes -> Pechuga de pollo: 2 filetes (interno: 2 filetes)
+  Separadas: identidad/presentación o dimensión incompatible.
+
+Separar unidad sin factor
+Entradas: Alimento desconocido: 200 g + Alimento desconocido: 2 unidades
+  ingredient:alimento desconocido:count -> Alimento desconocido: 2 unidades (interno: 2 unidades)
+  ingredient:alimento desconocido:mass -> Alimento desconocido: 200 g (interno: 200 g)
+  Separadas: identidad/presentación o dimensión incompatible.
+
+Peso explícito
+Entradas: 2 filetes de pollo (300 g)
+  ingredient:filete de pollo:mass -> Filete de pollo: 300 g (interno: 300 g)
+    2 filetes de pollo (300 g) → peso explícito
+  Agrupadas con identidad y unidad compatibles.
+
+Intervalo
+Entradas: Pollo: 200-250 g
+  ingredient:pollo:mass -> Pollo: ≈ 225 g (interno: 225 g)
+    Pollo: 200-250 g → estimación de cantidad
+  Agrupadas con identidad y unidad compatibles.

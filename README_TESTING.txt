@@ -1,9 +1,6 @@
-HEMOS COMIDO — BLOCK 09 BUILD01
-Batería heredada del checkpoint exacto BLOCK 08 FIX01 + parche Qt: 567 pruebas (368 no gráficas + 199 Qt/branding).
-Nuevas: 22 (18 no gráficas, 4 Qt). Total previsto 589: 386 no gráficas y 203 Qt/branding.
-Ejecutar en CI: python -m unittest discover -s tests -p "test_*.py" -v.
-El workflow no ignora fallos. Las pruebas Qt nuevas reutilizan el watchdog modal de BLOCK08 y no sustituyen los servicios reales.
-TEST_DATA/block09/a.sql y b.sql: volcados de dos bases v6 sintéticas creadas con el código exacto del checkpoint anterior, enlazadas mediante TCP cifrado real. Los identificadores y credenciales de esos fixtures son ficticios, de prueba local, no son datos ni credenciales del usuario y no deben usarse en ningún hogar real. Las bases se recrean en carpetas temporales.
-Se conservan los tests de regresión; adaptaciones limitadas a versión del esquema, título, tres pestañas frente a cuatro categorías y posición de DULCES en el selector.
-Pruebas de BLOCK09: identidad compartida, conversiones, Unicode y control de nombres, duplicados, importaciones TXT/Excel/HTTP móvil, migración, planificación, bloqueos, refresco, compra/HCQ2, TCP, conflicto, rechazo de versión, Qt (pendientes de ejecución).
-Validación Windows: utilizar el checklist independiente y comprobar los dos ordenadores, sin adelantar BLOCK10.
+HEMOS COMIDO — BLOCK 10 BUILD01
+Checkpoint base disponible: 589 pruebas (386 no gráficas + 203 Qt/branding). Nuevas: 19 no gráficas y 3 Qt. Total previsto: 611 (405 no gráficas + 206 Qt/branding). No se eliminan pruebas.
+Comando CI: python -m unittest discover -s tests -p "test_*.py" -v.
+Pruebas nuevas: tests/test_block10.py y tests/test_block10_ui.py. Incluyen motor real, SQLite, sincronización TCP cifrada, QR, revisión de existencias y controles Qt con watchdog de BLOCK08.
+Adaptaciones: test_shopping (cantidades de aceite, sal y comino no son booleanos infinitos; unidades culinarias compatibles; fixture cualitativa explícita sin skip); test_block05 (tomate masa y unidades se agregan); test_library_fix01 (existencia cuantificada para prueba de edición, no booleano heredado); test_shopping_mobile y test_shopping_mobile_ui (fixture real con sal al gusto; precisión de presentación); test_ui (título). Se mantienen las aserciones de persistencia, integridad, QR y sincronización. No se amplía el timeout del workflow ni se ignoran fallos.
+Pruebas no gráficas: 405/405 OK (37.604 s). Qt no disponible localmente; no se consideran superadas las 206. Pruebas de Windows, dos PC físicos y QR iPhone pendientes. Catálogo estructuralmente validado, factores provisionales requieren contraste culinario.

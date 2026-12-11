@@ -1,0 +1,83 @@
+[ ] 137. VALIDACIÓN MANUAL PREVISTA — NORMALIZACIÓN
+Cuando compile el ejecutable Windows, comprobaré:
+[ ] 1. Carne picada de pollo y carne picada pollo aparecen agrupadas.
+[ ] 2. Las cantidades de ambos ingredientes se suman correctamente.
+[ ] 3. Los plurales habituales se interpretan correctamente.
+[ ] 4. Las variantes con preposiciones omitidas se interpretan correctamente.
+[ ] 5. Los alias culinarios habituales se reconocen.
+[ ] 6. Los errores evidentes de OCR contemplados se normalizan.
+[ ] 7. Los nombres originales de las recetas permanecen intactos.
+[ ] 8. No se agrupan carnes diferentes.
+[ ] 9. No se agrupan cortes incompatibles.
+[ ] 10. No se agrupan pescados diferentes.
+[ ] 11. No se agrupan productos crudos y cocidos incorrectamente.
+[ ] 12. No se agrupan ingredientes con características incompatibles.
+[ ] 13. Los ingredientes desconocidos siguen funcionando.
+[ ] 138. VALIDACIÓN MANUAL PREVISTA — CONVERSIONES
+Comprobaré:
+[ ] 14. Gramos y kilogramos se unifican.
+[ ] 15. Mililitros y litros se unifican.
+[ ] 16. Las cucharadas de salsa de soja se interpretan correctamente.
+[ ] 17. Las cucharaditas se interpretan correctamente.
+[ ] 18. Cucharadas, cucharaditas y mililitros pueden agruparse.
+[ ] 19. Los filetes de pollo tienen una equivalencia razonable.
+[ ] 20. Los filetes de ternera tienen una equivalencia razonable.
+[ ] 21. Las piezas habituales de pescado tienen factores adecuados.
+[ ] 22. Las cebollas pueden convertirse aproximadamente a gramos.
+[ ] 23. Las patatas pueden convertirse aproximadamente a gramos.
+[ ] 24. Las patatas baby se distinguen.
+[ ] 25. Los puñados de arroz se interpretan correctamente.
+[ ] 26. Los puñados de hojas verdes utilizan factores diferentes.
+[ ] 27. Los frutos secos disponen de equivalencias razonables.
+[ ] 28. Las frutas comunes pueden interpretarse por unidad.
+[ ] 29. Los dientes de ajo tienen factores razonables.
+[ ] 30. Las harinas se convierten utilizando su equivalencia específica.
+[ ] 31. La miel utiliza su densidad o medida específica.
+[ ] 32. Los pesos explícitos tienen prioridad.
+[ ] 33. Las cantidades al gusto no se convierten arbitrariamente.
+[ ] 34. Las cantidades incompatibles se mantienen separadas.
+[ ] 35. Las cantidades aproximadas aparecen identificadas.
+[ ] 139. VALIDACIÓN MANUAL PREVISTA — ALMACENADO Y COMPRA
+Comprobaré:
+[ ] 36. HEMOS ALMACENADO muestra ingredientes agrupados.
+[ ] 37. Los campos de existencias funcionan correctamente.
+[ ] 38. Las cantidades introducidas no se pierden.
+[ ] 39. Las existencias se descuentan correctamente.
+[ ] 40. HEMOS COMPRADO muestra resultados coherentes.
+[ ] 41. No aparecen cantidades negativas.
+[ ] 42. No aparecen duplicaciones innecesarias.
+[ ] 43. Los ingredientes de despensa siguen funcionando.
+[ ] 44. HEMOS GUARDADO funciona.
+[ ] 45. HEMOS RECULADO funciona.
+[ ] 46. Las cantidades se actualizan al refrescar recetas.
+[ ] 47. Las cantidades se actualizan al regenerar el menú.
+[ ] 48. Las recetas bloqueadas permanecen intactas.
+[ ] 49. Los planes semanales funcionan.
+[ ] 50. Los planes bisemanales funcionan.
+[ ] 51. Los planes mensuales funcionan.
+[ ] 52. Los ingredientes de todo el periodo se contabilizan correctamente.
+[ ] 53. Las recetas COMIDA Y CENA no producen duplicaciones artificiales.
+[ ] 54. El QR único de compra continúa funcionando.
+[ ] 55. El iPhone recibe la lista correcta.
+[ ] 56. Las listas guardadas anteriormente siguen disponibles.
+[ ] 140. VALIDACIÓN MANUAL PREVISTA — SINCRONIZACIÓN Y COMPATIBILIDAD
+Comprobaré:
+[ ] 57. Ambos ordenadores conservan su vinculación.
+[ ] 58. Ambos conservan todas sus recetas.
+[ ] 59. Ambos conservan las anotaciones.
+[ ] 60. Ambos conservan las categorías.
+[ ] 61. Ambos conservan el plan activo.
+[ ] 62. Ambos conservan los bloqueos.
+[ ] 63. Ambos conservan o permiten reconciliar las existencias anteriores.
+[ ] 64. Ambos calculan la misma lista de compra.
+[ ] 65. Las nuevas recetas se sincronizan.
+[ ] 66. Las modificaciones de ingredientes se sincronizan.
+[N/A] 67. Las equivalencias personalizadas: editor aplazado, no aplicable en BUILD01.
+[ ] 68. Cada ordenador funciona independientemente.
+[ ] 69. No reaparecen los parpadeos.
+[ ] 70. Puedo escribir sin interrupciones.
+[ ] 71. Los indicadores de presencia funcionan.
+[ ] 72. No es necesario volver a vincular los ordenadores.
+[ ] 73. El programa funciona sin Internet.
+[ ] 74. No se introduce ningún coste adicional.
+[ ] 75. No existen regresiones relevantes.

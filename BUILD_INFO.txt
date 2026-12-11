@@ -1,9 +1,7 @@
-HEMOS COMIDO v0.1 — BLOCK 09 — BUILD01
-Base: BLOCK 08 FIX01 STABLE = ZIP FULL_SOURCE + último parche Qt (tests/test_block08_ui.py). Validado en Windows por el usuario antes de comenzar este bloque.
-Receta compartida: MealType.SHARED = COMIDA Y CENA. Un registro, una identidad. Tres pestañas. Slots exclusivamente COMIDA/CENA.
-SQLite v7: ampliación del CHECK de recipes, copia pre-v7, transacción, conservación de filas, secuencia, relaciones y metadatos de sincronización.
-Planificación: elegibilidad común, construcción conjunta cuando hay pools solapados, restricción estricta de no repetir identidad en una fecha, validación en persistencia y sincronización. Scoring nutricional sin cambios.
-Unicode: se conservan nombres visibles, ZWJ, selectores de variación y tonos. Clave de coincidencia decorativa separada; sin fusiones silenciosas. Fuente Nunito Sans, fallback emoji de sistema cuando disponible.
-Sincronización: saludo TCP HC7SYNC2 incompatible con BLOCK 08; formato de revisiones v1, claves, vinculación y hashes históricos intactos. Actualizar ambos PC cerrados. No reutilizar el ejecutable anterior con una base v7.
-HCQ2, PWA, OCR, assets, requisitos y límite de GitHub (30 min) intactos. BLOCK 10 excluido.
-Pendiente: todas las pruebas Qt/branding y validación real Windows + dos PC. No declarar STABLE antes de superarlas.
+HEMOS COMIDO v0.1 — BLOCK 10 — BUILD01
+Base disponible: BLOCK 09 BUILD01 FULL_SOURCE, SHA-256 3dde16e90ab35e6b8765519d20c1f10105265f3a2092a91484ebd048d4fcf842. Usuario identifica BLOCK09 como checkpoint validado; no se ha localizado otro parche posterior en los archivos disponibles.
+Catálogo culinario offline v1, 655 identidades, 433 alias distintos, 107 equivalencias específicas + 32 densidades. Cálculo derivado único para necesidades y compra, sin reescritura masiva de recetas. Cantidades aproximadas marcadas en Windows. No se inventan conversiones de ingredientes desconocidos.
+SQLite v7 se conserva: copia local pre-block10 al abrir una instalación existente; copia adicional al resolver existencias históricas. No se suman automáticamente duplicados.
+Compatibilidad TCP: HC7SYNC3; conserva claves, revisiones y vinculación. Ambos PC deben actualizarse con el programa cerrado. HCQ2 y PWA conservan el esquema; se exportan cantidades derivadas sin metadatos de aproximación adicionales.
+Sin nuevas dependencias, sin nube, sin alterar generador/scoring ni recursos gráficos. BLOCK11 será la ampliación móvil; no implementada.
+BUILD01 no STABLE: 405 pruebas no gráficas superadas. 206 Qt/branding previstas pendientes de ejecutar con PySide6; validación manual Windows y dos ordenadores, iPhone y factores provisionales pendientes.

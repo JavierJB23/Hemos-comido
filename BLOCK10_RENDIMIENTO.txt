@@ -1,0 +1,7 @@
+RENDIMIENTO LINUX — medidas de motor, no GUI Windows
+Carga fría catálogo: 14.111 ms (con trazado de memoria); memoria Python actual/pico: 538.5/747.8 KiB; recurso JSON: 153055 bytes.
+31000 resoluciones de alias con caché: 2.095 ms
+7 días: 14 slots, 434 apariciones, 15 filas; media 100 iteraciones: necesidades 8.310 ms, existencias 0.024 ms, compra 0.066 ms.
+14 días: 28 slots, 868 apariciones, 15 filas; media 100 iteraciones: necesidades 15.029 ms, existencias 0.025 ms, compra 0.065 ms.
+30 días: 60 slots, 1860 apariciones, 15 filas; media 100 iteraciones: necesidades 31.577 ms, existencias 0.030 ms, compra 0.066 ms.
+No medido: apertura Qt, RAM total y tamaño final del EXE Windows. No se compara directamente con BLOCK09 porque agrupa y calcula resultados diferentes.
