@@ -24,7 +24,7 @@ from .models import MealType, LIBRARY_TYPES
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 09 BUILD01'
+TITLE='Hemos Comido — v0.1 BLOCK 10 BUILD01'
 
 
 def _summary(state, gids=None, include_plan=True):

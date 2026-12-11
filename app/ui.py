@@ -897,7 +897,8 @@ class RecipeLibraryPage(BackgroundImagePage):
             name_item = QTableWidgetItem(ing["name"])
             name_item.setToolTip(ing["name"])
             self.ingredient_table.setItem(r, 0, name_item)
-            self.ingredient_table.setItem(r, 1, QTableWidgetItem(ing["quantity_value"] or "—"))
+            from .culinary import original_amount
+            self.ingredient_table.setItem(r, 1, QTableWidgetItem(original_amount(ing["raw_text"],ing["quantity_value"]) or ing["quantity_value"] or "—"))
             self.ingredient_table.setItem(r, 2, QTableWidgetItem(ing["unit_normalized"] or "—"))
         self._schedule_detail_layout()
 
@@ -2181,13 +2182,18 @@ class PantryPage(BackgroundImagePage):
                 combo.setMinimumWidth(105)
                 combo.setMaximumWidth(125)
                 combo.setMinimumHeight(36)
-                combo.setCurrentIndex(1 if stored.get(requirement.key, PantryEntry(requirement.key, RequirementKind.PANTRY)).have else 0)
+                old_entry=stored.get(requirement.key,PantryEntry(requirement.key,RequirementKind.PANTRY))
+                if old_entry.review_required:
+                    combo.addItem('Revisar');combo.setCurrentIndex(2)
+                    combo.setToolTip('Respuesta antigua ambigua. Elige Sí o No para este producto concreto.')
+                else:combo.setCurrentIndex(1 if old_entry.have else 0)
                 self.pantry_inputs[requirement.key] = combo
                 combo.currentIndexChanged.connect(lambda *_: setattr(self,"sync_dirty",True))
                 layout.addWidget(combo, 0, 3, 1, 2)
             elif requirement.kind == RequirementKind.QUANTIFIED:
                 required_text = decimal_text_es(requirement.required_quantity or Decimal("0"))
-                need = QLabel(f"Necesitamos: {required_text} {requirement.unit or ''}".strip())
+                need = QLabel(f"Necesitamos: {'≈ ' if requirement.approximate else ''}{required_text} {requirement.unit or ''}".strip())
+                if requirement.conversion_details:need.setToolTip('\n'.join(requirement.conversion_details))
                 need.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
                 layout.addWidget(need, 0, 1)
                 have_label = QLabel("Tenemos:")
@@ -2211,6 +2217,13 @@ class PantryPage(BackgroundImagePage):
                 existing = stored.get(requirement.key)
                 if existing is not None and existing.available_quantity not in (None, Decimal("0")):
                     edit.setText(decimal_text_es(existing.available_quantity))
+                if existing and existing.review_required:
+                    prior='; '.join(f'{e.key}: {"Sí" if e.have else "No"}' if e.kind==RequirementKind.PANTRY else f'{e.key}: {decimal_text_es(e.available_quantity or Decimal(0))} {e.unit or ""}' for e in existing.original_stock)
+                    edit.setPlaceholderText('Revisar')
+                    edit.setToolTip('Indica la cantidad física total real. Registros anteriores: '+prior)
+                    review=QLabel('Revisar existencias anteriores: '+prior);review.setWordWrap(True);layout.addWidget(review,1,0,1,5)
+                elif existing and existing.original_stock:
+                    edit.setToolTip('Existencia anterior convertida. Comprueba antes de guardar.')
                 self.quantity_inputs[requirement.key] = edit
                 edit.textChanged.connect(lambda *_: setattr(self,"sync_dirty",True))
                 layout.addWidget(edit, 0, 3)
@@ -2233,7 +2246,7 @@ class PantryPage(BackgroundImagePage):
         context=(plan.period_key,requirements,stored)
         old=self._sync_context
         if old==context:return False
-        if old and old[:2]==context[:2]:
+        if old and old[:2]==context[:2] and all((v.review_required,v.original_stock)==(stored[k].review_required,stored[k].original_stock) for k,v in old[2].items() if k in stored):
             # Preserve the widgets and scroll for quantity-only remote edits.
             from PySide6.QtCore import QSignalBlocker
             for key,edit in self.quantity_inputs.items():
@@ -2243,7 +2256,7 @@ class PantryPage(BackgroundImagePage):
                 if edit.text()!=value:
                     blocker=QSignalBlocker(edit);edit.setText(value);del blocker
             for key,combo in self.pantry_inputs.items():
-                index=int(bool(stored.get(key) and stored[key].have))
+                index=2 if stored.get(key) and stored[key].review_required else int(bool(stored.get(key) and stored[key].have))
                 if combo.currentIndex()!=index:
                     blocker=QSignalBlocker(combo);combo.setCurrentIndex(index);del blocker
             self._sync_context=context;return True
@@ -2256,11 +2269,15 @@ class PantryPage(BackgroundImagePage):
             for requirement in self.requirements:
                 if requirement.kind == RequirementKind.PANTRY:
                     combo = self.pantry_inputs.get(requirement.key)
+                    if combo and combo.currentText()=="Revisar":raise ValueError("Elige Sí o No para "+requirement.display_name)
                     entries.append(
                         PantryEntry(requirement.key, requirement.kind, have=bool(combo and combo.currentText() == "Sí"))
                     )
                 elif requirement.kind == RequirementKind.QUANTIFIED:
                     edit = self.quantity_inputs.get(requirement.key)
+                    old=self._sync_context[2].get(requirement.key)
+                    if old and old.review_required and (edit is None or not edit.text().strip()):
+                        raise ValueError('Introduce la cantidad real de '+requirement.display_name+' (0 si no tienes).')
                     quantity = decimal_from_user(edit.text() if edit is not None else "")
                     entries.append(
                         PantryEntry(
@@ -2270,7 +2287,9 @@ class PantryPage(BackgroundImagePage):
                             unit=requirement.unit,
                         )
                     )
+            had_review=any(v.review_required for v in self._sync_context[2].values())
             self.shopping_service.save_pantry(entries)
+            if had_review:self.enter()
             plan,requirements,stored=self.shopping_service.load_active_context()
             self._sync_context=(plan.period_key,requirements,stored)
             self.sync_dirty = False
@@ -2444,7 +2463,9 @@ class ShoppingListPage(BackgroundImagePage):
             self.transfer_status.show()
 
     def sync_refresh(self):
-        plan,shopping_list=self.shopping_service.build_active_shopping_list()
+        try:plan,shopping_list=self.shopping_service.build_active_shopping_list()
+        except ValueError as exc:
+            self.send_mobile_button.setEnabled(False);self._clear_rows();self.transfer_status.setText(str(exc));self.transfer_status.show();self._sync_context=None;return True
         context=(plan.period_key,shopping_list)
         if getattr(self,'_sync_context',None)==context:
             # The export is always generated again on send; retain visible rows.
@@ -2463,7 +2484,7 @@ class ShoppingListPage(BackgroundImagePage):
             plan, shopping_list = self.shopping_service.build_active_shopping_list()
         except Exception as exc:
             self.logger.exception("No se pudo abrir HEMOS COMPRADO: %s", exc)
-            QMessageBox.critical(self, "HEMOS COMPRADO", f"No se pudo calcular la lista de la compra.\n\n{exc}")
+            self.transfer_status.setText(f"No se pudo calcular la lista de la compra. {exc}");self.transfer_status.show()
             return
         self._sync_context=(plan.period_key,shopping_list)
         self._sync_export_identity=(plan.period_key,plan.generation_seed,tuple(s.recipe_id for s in plan.slots))
@@ -2495,8 +2516,9 @@ class ShoppingListPage(BackgroundImagePage):
             label.setStyleSheet(f"font-size: 14px; font-weight: 680; color: {TEXT}; background: transparent;")
             layout.addWidget(label, 4)
             if item.kind == RequirementKind.QUANTIFIED and item.quantity is not None:
-                qty, unit = display_quantity(item.quantity, item.unit)
-                value = QLabel(f"{qty} {unit}".strip())
+                qty, unit = display_quantity(item.quantity, item.unit, item.approximate)
+                value = QLabel(f"{'≈ ' if item.approximate else ''}{qty} {unit}".strip())
+                if item.conversion_details:value.setToolTip('\n'.join(item.conversion_details))
                 value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 value.setMinimumWidth(130)
                 value.setStyleSheet(f"font-size: 14px; font-weight: 720; color: {OLIVE}; background: transparent;")
@@ -2526,7 +2548,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 09 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 10 BUILD01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():

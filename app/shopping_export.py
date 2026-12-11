@@ -31,7 +31,7 @@ def export_list(plan, shopping_list, *, period_type=None, end_date=None, created
     for item in shopping_list.items:
         quantity, unit, detail = None, None, None
         if item.kind == RequirementKind.QUANTIFIED and item.quantity is not None:
-            quantity, unit = display_quantity(item.quantity, item.unit)
+            quantity, unit = display_quantity(item.quantity, item.unit, item.approximate)
             quantity = quantity.replace(',', '.')
         elif item.kind == RequirementKind.UNQUANTIFIED and item.raw_texts:
             detail = item.raw_texts[0]

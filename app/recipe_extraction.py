@@ -10,6 +10,7 @@ from .document_extraction import extract_text, _check
 from .ingredient_parser import canonical_text, normalize_unit, decimal_text
 from .import_service import ImportService
 from .models import Ingredient, ImportAnalysis, ImportIssue, MealType, Recipe
+from .culinary import culinary_amount, AMOUNT_PATTERN, original_amount
 
 UNIT_ALIASES = {'kilogramos':'kg','kilogramo':'kg','kilos':'kg','kilo':'kg','litros':'l','litro':'l',
                 'gr':'g','grs':'g','cucharadas':'cucharada','cucharaditas':'cucharadita','lonchas':'loncha'}
@@ -209,8 +210,30 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False, strong_letter_evid
         name = clean[:qualitative.start()].strip(' :')
         if name and not PAIR.search(name):
             return IngredientDraft(_repair_words(name) if ocr_list else name, '', 'al gusto', line)
-    matches = list(PAIR.finditer(clean))
+    # Explicit count + named product, with weight per item or total in parentheses.
+    # Keep the whole original line so the culinary engine can recover the weight.
+    m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+([^\d:()]+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*(g|gramos?|kg|ml)\s*(?:en total)?\s*\)',clean,re.I)
+    if m and not re.search(r'\b'+UNITS+r'$' ,m.group(2).strip(),re.I):
+        from .culinary import identity
+        n=m.group(2).strip()
+        if identity(n)[3]:return IngredientDraft(n,m.group(1),'unidad',line)
+    m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+(yogures?|tarrinas? de yogur(?: natural)?)\s+de\s+(\d+(?:[.,]\d+)?)\s*(g|gramos?|kg)(?:\s+cada un[oa])?',clean,re.I)
+    if m:return IngredientDraft('Yogur natural' if 'natural' in m.group(2) else 'Yogur',m.group(1),'unidad',line)
+    m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+(tazas?|vasos?)\s+de\s+(\d+(?:[.,]\d+)?)\s*(ml|mililitros?)\s+de\s+(.+)',clean,re.I)
+    if m:return IngredientDraft(m.group(5),decimal_text(culinary_amount(m.group(1))[0]*culinary_amount(m.group(3))[0]),'ml',line)
+    # A bare half of a known food is a physical half-unit.
+    m=re.fullmatch(r'(medio|media|un cuarto|tres cuartos|[¼½¾⅓⅔])\s+(?:de\s+)?(.+)',clean,re.I)
+    if m:
+        from .culinary import identity
+        if identity(m.group(2))[3]:return IngredientDraft(m.group(2),decimal_text(culinary_amount(m.group(1))[0]),'unidad',line)
+    extended = re.compile(r'(?P<q>'+AMOUNT_PATTERN+r')\s*(?P<u>filetes?|lomos?|rodajas?|puñados?|pizcas?|chorritos?|docenas?|tarrinas?|tarros?|paquetes?|sobres?|briks?|botellas?|bandejas?|bolsas?|ramas?|hojas?|manojos?|cabezas?|cdas?|cdtas?|tbsp|tsp|cup|cl|dl|cc|mg|'+UNITS[3:-1]+r')(?!\w)',re.I)
+    matches = list(extended.finditer(clean))
     if not matches:
+        from .culinary import identity
+        m=re.fullmatch(r'(\d+(?:[.,]\d+)?|un|una|dos|tres)\s+(.+)',clean,re.I)
+        if m and identity(m.group(2))[3]:
+            amount={'un':'1','una':'1','dos':'2','tres':'3'}.get(m.group(1).lower(),m.group(1))
+            return IngredientDraft(m.group(2),amount,'unidad',line)
         name = clean.rstrip(':')
         return IngredientDraft(_repair_words(name) if ocr_list else name,'','',line)
     first = matches[0]
@@ -224,6 +247,9 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False, strong_letter_evid
     # Explicit parenthetic alternatives only; never sum representations.
     selected = first
     if len(matches) > 1:
+        if len(matches)==2 and re.search(r'(?:cada un[oa]|escurrid[oa]s?|en total)\s*\)?$',clean,re.I):
+            if not first.start():name=re.sub(r'^de\s+','',clean[first.end():matches[1].start()].strip(' :–—-('),flags=re.I).removesuffix(' de').strip()
+            return IngredientDraft(name,first.group('q'),unit(first.group('u')) or '',line)
         if len(matches) != 2 or not re.search(r'\(\s*'+re.escape(matches[1].group(0))+r'\s*\)\s*$', clean, re.I):
             return IngredientDraft(name,'','',line)
         key = canonical_text(name)
@@ -231,7 +257,8 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False, strong_letter_evid
         if preferred:
             selected = next((m for m in matches if unit(m.group('u'))==preferred),first)
     try:
-        q = decimal_text(quantity(selected.group('q'))) or ''
+        value, estimated=culinary_amount(selected.group('q'))
+        q = decimal_text(value) or ''
     except (ValueError, InvalidOperation, ZeroDivisionError):
         q = ''
     return IngredientDraft(name,q,unit(selected.group('u')) or '',line)
@@ -343,14 +370,16 @@ def reviewed_recipe(draft):
         unit_raw=row.unit.strip() or None
         if draft.allow_unquantified and amount in ('-', '—', '–'):
             amount=''
-        if draft.allow_unquantified and amount and amount[0].isalpha() and not any(c.isdigit() for c in amount) and amount.casefold() not in ('nan','inf','infinity'):
+        try: numeric_amount=culinary_amount(amount) if amount else None
+        except (ValueError,InvalidOperation): numeric_amount=None
+        if draft.allow_unquantified and numeric_amount is None and amount and amount[0].isalpha() and not any(c.isdigit() for c in amount) and amount.casefold() not in ('nan','inf','infinity'):
             # Qualitative amounts have no numerical value. Store their wording in
             # the existing unit/raw fields so the library and shopping keep it.
             if unit_raw and unit(unit_raw)!=unit(amount):
                 raise ValueError(f'Ingrediente {i}: para una cantidad textual deja la unidad vacía o escribe el texto en Unidad.')
             unit_raw=amount;u=unit(amount);amount=''
         if amount:
-            q=quantity(amount)
+            q=culinary_amount(amount)[0]
             if not u and not draft.allow_unitless: raise ValueError(f'Ingrediente {i}: falta unidad.')
         elif u=='al gusto' or draft.allow_unquantified: q=None
         else: raise ValueError(f'Ingrediente {i}: revisa cantidad o usa al gusto si corresponde a la fuente.')

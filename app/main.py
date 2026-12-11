@@ -24,7 +24,7 @@ from .weekly_generator import WeeklyPlanGenerator
 
 def run() -> int:
     logger = configure_logging(log_path())
-    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 09 BUILD01")
+    logger.info("Arranque del programa | HEMOS COMIDO v0.1 BLOCK 10 BUILD01")
 
     def excepthook(exc_type, exc_value, exc_tb):
         logger.critical("Error no controlado", exc_info=(exc_type, exc_value, exc_tb))
@@ -41,6 +41,10 @@ def run() -> int:
     apply_application_branding(app, logger)
     try:
         path = db_path()
+        from .culinary import catalog
+        from .shopping_repository import backup_before_block10
+        catalog()
+        backup_before_block10(path)
         repository = RecipeRepository(path, logger)
         import_service = ImportService(repository, logger)
 

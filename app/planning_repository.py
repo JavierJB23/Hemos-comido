@@ -192,7 +192,7 @@ class SQLiteActiveWeeklyPlanRepository:
     @staticmethod
     def _reconcile_pantry(conn, previous, plan):
         from .shopping_repository import SQLiteShoppingIngredientRepository
-        from .shopping_service import ShoppingRequirementService
+        from .shopping_service import ShoppingRequirementService, _stock_identity
         from .pantry_catalog import PantryCatalog
         from .shopping_models import RequirementKind
         class TransactionIngredients:
@@ -207,6 +207,15 @@ class SQLiteActiveWeeklyPlanRepository:
         rows = conn.execute("SELECT item_key,entry_kind,unit FROM active_plan_pantry WHERE plan_id=1").fetchall()
         for row in rows:
             if compatible.get(row["item_key"]) != (row["entry_kind"], row["unit"] or ""):
+                if row['item_key'].startswith('pantry:') and row['item_key'].count(':')==1 and row['item_key'] not in before:
+                    family=row['item_key'].split(':')[1]
+                    if any((f:=PantryCatalog().classify(r.display_name)) and f.key==family for r in service.build(plan.slots)):continue
+                ident=_stock_identity(row['item_key'])
+                if ident is not None and any(_stock_identity(k)==ident for k in after) and row['item_key'] not in before:
+                    # Legacy keys (or prior compatible unit changes) remain for explicit reconciliation.
+                    continue
+                if ident is not None and row['item_key'] in before and row['item_key'] not in after and any(_stock_identity(k)==ident for k in after):
+                    continue
                 conn.execute("DELETE FROM active_plan_pantry WHERE plan_id=1 AND item_key=?", (row["item_key"],))
 
     @staticmethod

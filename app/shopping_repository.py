@@ -96,6 +96,16 @@ class SQLiteActivePlanPantryRepository:
         finally:
             conn.close()
 
+    def backup_stock(self):
+        # SQLite backup includes a consistent snapshot even when WAL is active.
+        from datetime import datetime
+        import uuid
+        target=self.path.with_name(self.path.stem+'.block10-stock-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]+'.sqlite3')
+        conn=self._connect(); dest=sqlite3.connect(target)
+        try:conn.backup(dest)
+        finally:dest.close();conn.close()
+        return target
+
     def replace_for_plan(self, entries: Sequence[PantryEntry], plan_id: int = 1) -> None:
         conn = self._connect()
         try:
@@ -145,3 +155,18 @@ class SQLiteActivePlanPantryRepository:
             raise
         finally:
             conn.close()
+
+
+def backup_before_block10(path):
+    """One local, consistent safety copy before opening an existing installation."""
+    import os
+    path=Path(path);target=path.with_name(path.name+'.pre-block10.bak')
+    if not path.is_file() or target.exists():return None
+    tmp=target.with_suffix('.tmp')
+    source=sqlite3.connect(path);destination=sqlite3.connect(tmp)
+    try:
+        source.backup(destination)
+        if destination.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Copia de seguridad SQLite no válida')
+    finally:destination.close();source.close()
+    os.replace(tmp,target)
+    return target

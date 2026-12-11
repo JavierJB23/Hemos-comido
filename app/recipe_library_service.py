@@ -13,8 +13,9 @@ class RecipeLibraryService:
             raise ValueError('La receta ya no existe.')
         r, rows = data
         note = self.repository.note_for(rid)
+        from .culinary import original_amount
         return RecipeDraft('Biblioteca', r['name'], '' if r['kcal'] is None else str(r['kcal']), MealType(r['meal_type']),
-            [IngredientDraft(i['name'], i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text']) for i in rows],
+            [IngredientDraft(i['name'], original_amount(i['raw_text'],i['quantity_value']) or i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text']) for i in rows],
             preparation=note.content if note else '', replace_preparation=True, allow_unitless=True, preparation_format=note.format if note else 'plain', allow_unquantified=True)
 
     def create(self, draft):

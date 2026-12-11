@@ -32,6 +32,8 @@ class ShoppingRequirement:
     dimension: str | None = None
     pantry_family: str | None = None
     raw_texts: tuple[str, ...] = ()
+    approximate: bool = False
+    conversion_details: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,9 @@ class PantryEntry:
     available_quantity: Decimal | None = None
     have: bool = False
     unit: str | None = None
+    approximate: bool = False
+    review_required: bool = False
+    original_stock: tuple[PantryEntry, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -51,6 +56,8 @@ class ShoppingListItem:
     quantity: Decimal | None = None
     unit: str | None = None
     raw_texts: tuple[str, ...] = ()
+    approximate: bool = False
+    conversion_details: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

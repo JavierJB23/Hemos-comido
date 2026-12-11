@@ -65,6 +65,13 @@ def parse_ingredient(raw_line: str, position: int) -> tuple[Ingredient, str | No
     if not raw:
         raise ValueError("No se puede parsear una línea vacía")
 
+    if re.search(r'[¼½¾⅓⅔]|\d/\d|\d\s*[-–]\s*\d|\(\s*\d|\bcada un[oa]\b|\bescurrid[oa]s?\b|^medi[oa]\b|^entre\b',raw,re.I):
+        # Import lazily to avoid the import_service / recipe_extraction cycle.
+        from .recipe_extraction import _ingredient, culinary_amount, unit
+        d=_ingredient(raw)
+        if d.quantity and d.name and d.unit:
+            try:return Ingredient(position,raw,d.name,culinary_amount(d.quantity)[0],d.unit,unit(d.unit),'OK'),None
+            except (ValueError,InvalidOperation):pass
     match = _WITH_UNIT_RE.match(raw)
     if match:
         name = normalize_spaces(match.group("name")).rstrip(":").strip()

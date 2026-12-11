@@ -206,7 +206,7 @@ class RecipeReviewDialog(QDialog):
         for r in range(self.table.rowCount()):
             values=[self.table.item(r,c).text() if self.table.item(r,c) else '' for c in range(4)]
             first=self.table.item(r,0)
-            if self.edit_mode and first is not None and first.data(Qt.ItemDataRole.UserRole)!=values[:3]:
+            if first is not None and first.data(Qt.ItemDataRole.UserRole)!=values[:3]:
                 values[3]=''  # regenerate stale source text when editing structured fields
             rows.append(IngredientDraft(*values))
         d.ingredients=rows

@@ -22,56 +22,7 @@ from .shopping_models import (
 from .shopping_ports import ActivePlanPantryRepository, ShoppingIngredientRepository
 
 
-@dataclass(frozen=True)
-class UnitSpec:
-    dimension: str
-    base_unit: str
-    factor: Decimal
-    normalized_unit: str
-
-
-_UNIT_ALIASES = {
-    "g": UnitSpec("mass", "g", Decimal("1"), "g"),
-    "gramo": UnitSpec("mass", "g", Decimal("1"), "g"),
-    "gramos": UnitSpec("mass", "g", Decimal("1"), "g"),
-    "kg": UnitSpec("mass", "g", Decimal("1000"), "g"),
-    "kilogramo": UnitSpec("mass", "g", Decimal("1000"), "g"),
-    "kilogramos": UnitSpec("mass", "g", Decimal("1000"), "g"),
-    "ml": UnitSpec("volume", "ml", Decimal("1"), "ml"),
-    "mililitro": UnitSpec("volume", "ml", Decimal("1"), "ml"),
-    "mililitros": UnitSpec("volume", "ml", Decimal("1"), "ml"),
-    "l": UnitSpec("volume", "ml", Decimal("1000"), "ml"),
-    "litro": UnitSpec("volume", "ml", Decimal("1000"), "ml"),
-    "litros": UnitSpec("volume", "ml", Decimal("1000"), "ml"),
-    "unidad": UnitSpec("count", "unidades", Decimal("1"), "unidades"),
-    "unidades": UnitSpec("count", "unidades", Decimal("1"), "unidades"),
-    "ud": UnitSpec("count", "unidades", Decimal("1"), "unidades"),
-    "uds": UnitSpec("count", "unidades", Decimal("1"), "unidades"),
-    "cucharada": UnitSpec("unit:cucharada", "cucharadas", Decimal("1"), "cucharadas"),
-    "cucharadas": UnitSpec("unit:cucharada", "cucharadas", Decimal("1"), "cucharadas"),
-    "loncha": UnitSpec("unit:loncha", "lonchas", Decimal("1"), "lonchas"),
-    "lonchas": UnitSpec("unit:loncha", "lonchas", Decimal("1"), "lonchas"),
-    "rebanada": UnitSpec("unit:rebanada", "rebanadas", Decimal("1"), "rebanadas"),
-    "rebanadas": UnitSpec("unit:rebanada", "rebanadas", Decimal("1"), "rebanadas"),
-}
-
-
-def _unit_key(value: str | None) -> str:
-    if value is None:
-        return ""
-    value = normalized_key(value).rstrip(".")
-    return value
-
-
-def unit_spec(unit: str | None) -> UnitSpec:
-    key = _unit_key(unit)
-    if key in _UNIT_ALIASES:
-        return _UNIT_ALIASES[key]
-    if not key:
-        return UnitSpec("unitless", "", Decimal("1"), "")
-    # Unidad no estándar: solo se suma consigo misma. No hay conversiones culinarias.
-    return UnitSpec(f"unit:{key}", key, Decimal("1"), key)
-
+from .culinary import UnitSpec, unit_spec, identity, parse_measure, aggregate, convert, Measure
 
 def decimal_from_user(value: str) -> Decimal:
     cleaned = value.strip().replace(",", ".")
@@ -81,7 +32,7 @@ def decimal_from_user(value: str) -> Decimal:
         result = Decimal(cleaned)
     except InvalidOperation as exc:
         raise ValueError("Introduce una cantidad numérica válida") from exc
-    if result < 0:
+    if not result.is_finite() or result < 0:
         raise ValueError("La cantidad no puede ser negativa")
     return result
 
@@ -93,8 +44,10 @@ def decimal_text_es(value: Decimal) -> str:
     return text.replace(".", ",")
 
 
-def display_quantity(quantity: Decimal, unit: str | None) -> tuple[str, str]:
+def display_quantity(quantity: Decimal, unit: str | None, approximate: bool = False) -> tuple[str, str]:
     """Human-friendly display without changing the internal exact/base-unit representation."""
+    if approximate and quantity >= Decimal("0.001"):
+        quantity=quantity.quantize(Decimal("0.001"))
     if unit == "g" and quantity >= Decimal("1000"):
         return decimal_text_es(quantity / Decimal("1000")), "kg"
     if unit == "ml" and quantity >= Decimal("1000"):
@@ -114,88 +67,37 @@ class ShoppingRequirementService:
         recipe_ids = [slot.recipe_id for slot in slots]
         ingredients_by_recipe = self.ingredient_repository.ingredients_for_recipe_ids(recipe_ids)
 
-        quantified: dict[str, dict] = {}
-        pantry: dict[str, dict] = {}
-        unquantified: dict[str, dict] = {}
-
+        quantified = defaultdict(list)
+        pantry = defaultdict(list)
+        qualitative = defaultdict(list)
         for slot in slots:
             for ingredient in ingredients_by_recipe.get(slot.recipe_id, ()):
-                family = self.pantry_catalog.classify(ingredient.name)
-                if family is not None:
-                    key = f"pantry:{family.key}"
-                    entry = pantry.setdefault(
-                        key,
-                        {
-                            "display_name": family.display_name,
-                            "family": family.key,
-                            "raw_texts": [],
-                        },
-                    )
-                    if ingredient.raw_text not in entry["raw_texts"]:
-                        entry["raw_texts"].append(ingredient.raw_text)
-                    continue
-
-                name_key = accentless_key(ingredient.name)
-                if ingredient.quantity is None:
-                    raw_key = accentless_key(ingredient.raw_text)
-                    key = f"raw:{name_key}:{raw_key}"
-                    entry = unquantified.setdefault(
-                        key,
-                        {"display_name": ingredient.name.strip(), "raw_texts": []},
-                    )
-                    if ingredient.raw_text not in entry["raw_texts"]:
-                        entry["raw_texts"].append(ingredient.raw_text)
-                    continue
-
-                spec = unit_spec(ingredient.unit_normalized or ingredient.unit_raw)
-                key = f"ingredient:{name_key}:{spec.dimension}"
-                base_quantity = ingredient.quantity * spec.factor
-                entry = quantified.setdefault(
-                    key,
-                    {
-                        "display_name": ingredient.name.strip(),
-                        "quantity": Decimal("0"),
-                        "unit": spec.base_unit,
-                        "dimension": spec.dimension,
-                        "raw_texts": [],
-                    },
-                )
-                entry["quantity"] += base_quantity
-                if ingredient.raw_text not in entry["raw_texts"]:
-                    entry["raw_texts"].append(ingredient.raw_text)
-
-        result: list[ShoppingRequirement] = []
-        for key, data in pantry.items():
-            result.append(
-                ShoppingRequirement(
-                    key=key,
-                    display_name=data["display_name"],
-                    kind=RequirementKind.PANTRY,
-                    pantry_family=data["family"],
-                    raw_texts=tuple(data["raw_texts"]),
-                )
-            )
-        for key, data in quantified.items():
-            result.append(
-                ShoppingRequirement(
-                    key=key,
-                    display_name=data["display_name"],
-                    kind=RequirementKind.QUANTIFIED,
-                    required_quantity=data["quantity"],
-                    unit=data["unit"],
-                    dimension=data["dimension"],
-                    raw_texts=tuple(data["raw_texts"]),
-                )
-            )
-        for key, data in unquantified.items():
-            result.append(
-                ShoppingRequirement(
-                    key=key,
-                    display_name=data["display_name"],
-                    kind=RequirementKind.UNQUANTIFIED,
-                    raw_texts=tuple(data["raw_texts"]),
-                )
-            )
+                m = parse_measure(ingredient)
+                family = self.pantry_catalog.classify(m.name) or self.pantry_catalog.classify(ingredient.name)
+                if m.quantity is None:
+                    if family is not None:
+                        fid=family.key if m.identity==accentless_key(family.display_name) else family.key+':'+m.identity
+                        pantry[(fid,m.name)].append(ingredient.raw_text)
+                    else:
+                        qualitative[m.identity].append((m.name,ingredient.raw_text))
+                else:
+                    quantified[m.identity].append((m,ingredient.raw_text))
+        result=[]
+        for (family,name),raws in pantry.items():
+            result.append(ShoppingRequirement('pantry:'+family,name,RequirementKind.PANTRY,pantry_family=family,raw_texts=tuple(dict.fromkeys(raws))))
+        for ident,entries in quantified.items():
+            groups={}
+            for m,(_,raw) in zip(aggregate([m for m,_ in entries]),entries):
+                dimension=m.dimension + (':'+m.size.strip() if m.size else '')
+                k=f'ingredient:{ident}:{dimension}'
+                g=groups.setdefault(k,[m.name,m.unit,dimension,Decimal(0),False,[],[]])
+                g[0]=min(g[0],m.name);g[3]+=m.quantity;g[4]|=m.approximate;g[5].append(raw)
+                if m.detail:g[6].append(m.detail)
+            for k,(name,u,dimension,q,approx,raws,details) in groups.items():
+                result.append(ShoppingRequirement(k,name,RequirementKind.QUANTIFIED,q,u,dimension,raw_texts=tuple(dict.fromkeys(raws)),approximate=approx,conversion_details=tuple(dict.fromkeys(details))))
+        for ident,values in qualitative.items():
+            name=min(n for n,_ in values)
+            result.append(ShoppingRequirement('raw:'+ident,name,RequirementKind.UNQUANTIFIED,raw_texts=tuple(dict.fromkeys(raw for _,raw in values))))
 
         result.sort(key=lambda req: (accentless_key(req.display_name), req.key))
         if self.logger is not None:
@@ -209,6 +111,62 @@ class ShoppingRequirementService:
         return tuple(result)
 
 
+def _stock_identity(k):
+    if not k.startswith('ingredient:'):return None
+    # Old dimensions for physical units contain a colon. Split at the first one.
+    body=k[len('ingredient:'):]
+    for marker in (':unit:',':mass',':volume',':count',':unitless'):
+        if marker in body:return identity(body.rsplit(marker,1)[0])[0]
+    return identity(body.rsplit(':',1)[0])[0]
+
+
+def stock_candidates(requirements,entry):
+    exact=[r for r in requirements if r.key==entry.key and r.kind==entry.kind and (r.unit or '')==(entry.unit or '')]
+    if exact:return [(exact[0],entry.available_quantity,False)]
+    ident=_stock_identity(entry.key)
+    if ident is None or entry.kind!=RequirementKind.QUANTIFIED:return []
+    result=[]
+    for r in requirements:
+        if r.kind!=RequirementKind.QUANTIFIED or _stock_identity(r.key)!=ident:continue
+        spec=unit_spec(entry.unit);q=entry.available_quantity or Decimal(0)
+        m=Measure(ident,r.display_name,q*spec.factor,spec.base_unit,spec.dimension,spec.kind!='exact')
+        # Never use a generic standard for a saved explicitly sized stock row.
+        if entry.key.count(':')>2 and entry.key.rsplit(':',1)[-1] in ('pequeña','grande'):continue
+        c=convert(m,r.unit or '')
+        if c is not None:result.append((r,c.quantity,c.approximate))
+    return result
+
+
+def reconcile_stock(requirements,saved):
+    result={r.key:PantryEntry(r.key,r.kind,available_quantity=Decimal(0) if r.kind==RequirementKind.QUANTIFIED else None,unit=r.unit) for r in requirements if r.kind!=RequirementKind.UNQUANTIFIED}
+    mapped=defaultdict(list)
+    for e in saved.values():
+        candidates=stock_candidates(requirements,e)
+        if e.kind==RequirementKind.PANTRY:
+            if candidates:result[e.key]=e
+            elif e.have and e.key.count(':')==1:
+                family=e.key.split(':')[1]
+                for r in requirements:
+                    f=PantryCatalog().classify(r.display_name)
+                    if r.kind!=RequirementKind.UNQUANTIFIED and f and f.key==family:mapped[r.key].append((e,None,False))
+            continue
+        if not e.available_quantity:continue
+        if len(candidates)==1:
+            r,q,approx=candidates[0];mapped[r.key].append((e,q,approx))
+        else:
+            # Compatible name but ambiguous dimensions: flag every applicable row.
+            for r in requirements:
+                if r.kind==RequirementKind.QUANTIFIED and _stock_identity(r.key)==_stock_identity(e.key):
+                    mapped[r.key].append((e,None,False))
+    for k,values in mapped.items():
+        r=result[k]
+        if len(values)==1 and values[0][1] is not None:
+            e,q,approx=values[0];result[k]=PantryEntry(k,r.kind,q,unit=r.unit,approximate=approx,original_stock=(e,) if e.key!=k or e.unit!=r.unit else ())
+        else:
+            result[k]=PantryEntry(k,r.kind,None,unit=r.unit,review_required=True,original_stock=tuple(e for e,_,_ in values))
+    return result
+
+
 class PantryService:
     def __init__(self, repository: ActivePlanPantryRepository, logger=None):
         self.repository = repository
@@ -216,25 +174,7 @@ class PantryService:
 
     def load(self, requirements: Sequence[ShoppingRequirement], plan_id: int = 1) -> dict[str, PantryEntry]:
         saved = self.repository.load_for_plan(plan_id)
-        result: dict[str, PantryEntry] = {}
-        for requirement in requirements:
-            if requirement.kind == RequirementKind.UNQUANTIFIED:
-                continue
-            existing = saved.get(requirement.key)
-            if existing is not None and requirement.kind == RequirementKind.QUANTIFIED:
-                if (existing.unit or "") != (requirement.unit or ""):
-                    existing = None
-            if existing is not None:
-                result[requirement.key] = existing
-            elif requirement.kind == RequirementKind.PANTRY:
-                result[requirement.key] = PantryEntry(requirement.key, requirement.kind, have=False)
-            else:
-                result[requirement.key] = PantryEntry(
-                    requirement.key,
-                    requirement.kind,
-                    available_quantity=Decimal("0"),
-                    unit=requirement.unit,
-                )
+        result = reconcile_stock(requirements,saved)
         return result
 
     def save(self, entries: Iterable[PantryEntry], plan_id: int = 1) -> None:
@@ -242,7 +182,7 @@ class PantryService:
         for entry in entries:
             if entry.kind == RequirementKind.QUANTIFIED:
                 quantity = entry.available_quantity or Decimal("0")
-                if quantity < 0:
+                if not quantity.is_finite() or quantity < 0:
                     raise ValueError("La cantidad almacenada no puede ser negativa")
                 validated.append(
                     PantryEntry(entry.key, entry.kind, available_quantity=quantity, have=False, unit=entry.unit)
@@ -268,6 +208,8 @@ class ShoppingListService:
         items: list[ShoppingListItem] = []
         for requirement in requirements:
             entry = stored.get(requirement.key)
+            if entry is not None and entry.review_required:
+                raise ValueError('Revisa las existencias de '+requirement.display_name+' en HEMOS ALMACENADO antes de calcular la compra.')
             if requirement.kind == RequirementKind.PANTRY:
                 if entry is not None and entry.have:
                     continue
@@ -291,6 +233,8 @@ class ShoppingListService:
                 )
                 continue
 
+            if entry is not None and entry.review_required:
+                raise ValueError('Revisa las existencias de '+requirement.display_name+' en HEMOS ALMACENADO antes de calcular la compra.')
             required = requirement.required_quantity or Decimal("0")
             available = Decimal("0")
             if entry is not None and entry.kind == RequirementKind.QUANTIFIED:
@@ -307,6 +251,8 @@ class ShoppingListService:
                     kind=requirement.kind,
                     quantity=missing,
                     unit=requirement.unit,
+                    approximate=requirement.approximate or bool(entry and entry.approximate),
+                    conversion_details=requirement.conversion_details,
                 )
             )
 
@@ -343,7 +289,22 @@ class ShoppingApplicationService:
         plan = self.active_plan_repository.load_active()
         if plan is None:
             raise RuntimeError("No existe un PLAN ACTIVO")
-        self.pantry_service.save(entries)
+        requirements=self.requirement_service.build(plan.slots)
+        current=self.pantry_service.load(requirements)
+        incoming={e.key:e for e in entries}
+        if any(e.review_required and (k not in incoming or (e.kind==RequirementKind.QUANTIFIED and incoming[k].available_quantity is None)) for k,e in current.items()):
+            raise ValueError('Revisa todas las existencias afectadas antes de guardar.')
+        saved=self.pantry_service.repository.load_for_plan()
+        if any(e.original_stock for e in current.values()) or any(k not in current for k in saved):
+            backup=getattr(self.pantry_service.repository,'backup_stock',None)
+            if backup:backup()
+        preserved=[]
+        for e in entries:
+            old=current.get(e.key)
+            if old and not old.review_required and len(old.original_stock)==1 and e.available_quantity==old.available_quantity:
+                preserved.append(old.original_stock[0])
+            else:preserved.append(e)
+        self.pantry_service.save(preserved)
 
     def reset_active_pantry(self) -> None:
         plan = self.active_plan_repository.load_active()
