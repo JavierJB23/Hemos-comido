@@ -1,0 +1,6840 @@
+{
+  "version": 1,
+  "ingredients": [
+    {
+      "id": "aceite",
+      "name": "Aceite",
+      "family": "grasas",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.92",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de aguacate",
+      "name": "Aceite de aguacate",
+      "family": "grasas",
+      "aliases": [
+        "aceite aguacate",
+        "aceites de aguacate"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de cacahuete",
+      "name": "Aceite de cacahuete",
+      "family": "grasas",
+      "aliases": [
+        "aceite cacahuete",
+        "aceites de cacahuete"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de coco",
+      "name": "Aceite de coco",
+      "family": "grasas",
+      "aliases": [
+        "aceite coco",
+        "aceites de coco"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de girasol",
+      "name": "Aceite de girasol",
+      "family": "grasas",
+      "aliases": [
+        "aceite girasol",
+        "aceites de girasol"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.92",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de oliva",
+      "name": "Aceite de oliva",
+      "family": "grasas",
+      "aliases": [
+        "aceite oliva",
+        "aceites de oliva"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.92",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de oliva virgen",
+      "name": "Aceite de oliva virgen",
+      "family": "grasas",
+      "aliases": [
+        "aceite oliva virgen",
+        "aceites de oliva virgen"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.92",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de oliva virgen extra",
+      "name": "Aceite de oliva virgen extra",
+      "family": "grasas",
+      "aliases": [
+        "aceite de oliva v.e.",
+        "aceite oliva virgen extra",
+        "aceites de oliva virgen extra",
+        "aove"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.92",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceite de sesamo",
+      "name": "Aceite de sésamo",
+      "family": "grasas",
+      "aliases": [
+        "aceite sésamo",
+        "aceites de sésamo"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aceitunas",
+      "name": "Aceitunas",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "aceitunas con hueso",
+      "name": "Aceitunas con hueso",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "aceitunas sin hueso",
+      "name": "Aceitunas sin hueso",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "acelgas",
+      "name": "Acelgas",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "agar-agar",
+      "name": "Agar-agar",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "agua",
+      "name": "Agua",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "agua mineral",
+      "name": "Agua mineral",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "aguacate",
+      "name": "Aguacate",
+      "family": "frutas",
+      "aliases": [
+        "aguacates",
+        "palta",
+        "paltas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "200",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ajo",
+      "name": "Ajo",
+      "family": "verduras",
+      "aliases": [
+        "ajo fresco",
+        "ajos"
+      ],
+      "factors": {
+        "dientes": {
+          "factor": "5",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "cabezas": {
+          "factor": "50",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ajo en polvo",
+      "name": "Ajo en polvo",
+      "family": "especias",
+      "aliases": [
+        "ajo en polvo: al gusto",
+        "ajoenpolvo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "albahaca",
+      "name": "Albahaca",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "albahaca seco",
+      "name": "Albahaca seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "albaricoque",
+      "name": "Albaricoque",
+      "family": "frutas",
+      "aliases": [
+        "albaricoques"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "50",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "albondiga",
+      "name": "Albóndiga",
+      "family": "carnes",
+      "aliases": [
+        "albóndigas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "30",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alcachofa",
+      "name": "Alcachofa",
+      "family": "verduras",
+      "aliases": [
+        "alcachofas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "95",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alcachofa congelada",
+      "name": "Alcachofa congelada",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alcachofa en conserva",
+      "name": "Alcachofa en conserva",
+      "family": "verduras",
+      "aliases": [
+        "alcachofas en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alga nori",
+      "name": "Alga nori",
+      "family": "internacional",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alioli",
+      "name": "Alioli",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alita de pollo",
+      "name": "Alita de pollo",
+      "family": "carnes",
+      "aliases": [
+        "alita pollo",
+        "alitas de pollo",
+        "alitas pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "almeja",
+      "name": "Almeja",
+      "family": "mariscos",
+      "aliases": [
+        "almejas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "almeja en conserva",
+      "name": "Almeja en conserva",
+      "family": "mariscos",
+      "aliases": [
+        "almejas en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "almendra laminada",
+      "name": "Almendra laminada",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "almendra molida",
+      "name": "Almendra molida",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "almendras",
+      "name": "Almendras",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "30",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alubias blancas",
+      "name": "Alubias blancas",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alubias cocidas",
+      "name": "Alubias cocidas",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alubias en conserva",
+      "name": "Alubias en conserva",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alubias pintas",
+      "name": "Alubias pintas",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "alubias rojas",
+      "name": "Alubias rojas",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anacardos",
+      "name": "Anacardos",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anchoa",
+      "name": "Anchoa",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anchoa congelado",
+      "name": "Anchoa congelado",
+      "family": "pescados",
+      "aliases": [
+        "anchoas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anchoa en aceite",
+      "name": "Anchoa en aceite",
+      "family": "pescados",
+      "aliases": [
+        "anchoas en aceite"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anchoa entero",
+      "name": "Anchoa entero",
+      "family": "pescados",
+      "aliases": [
+        "anchoas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "anis",
+      "name": "Anís",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "apio",
+      "name": "Apio",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arandano",
+      "name": "Arándano",
+      "family": "frutas",
+      "aliases": [
+        "arándanos"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz",
+      "name": "Arroz",
+      "family": "cereales",
+      "aliases": [
+        "arroz crudo"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.77",
+        "source": "Derivado orientativo 185 g/240 ml (USDA FDC 168877 citado por MeasuredCup; verificar origen directo)",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz arborio",
+      "name": "Arroz arborio",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz basmati",
+      "name": "Arroz basmati",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz blanco",
+      "name": "Arroz blanco",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.77",
+        "source": "Derivado orientativo 185 g/240 ml (USDA FDC 168877 citado por MeasuredCup; verificar origen directo)",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz bomba",
+      "name": "Arroz bomba",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz cocido",
+      "name": "Arroz cocido",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz integral",
+      "name": "Arroz integral",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz jazmin",
+      "name": "Arroz jazmín",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz para sushi",
+      "name": "Arroz para sushi",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz redondo",
+      "name": "Arroz redondo",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "arroz salvaje",
+      "name": "Arroz salvaje",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun",
+      "name": "Atún",
+      "family": "pescados",
+      "aliases": [
+        "atún fresco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun al natural",
+      "name": "Atún al natural",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun congelado",
+      "name": "Atún congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun en aceite",
+      "name": "Atún en aceite",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun en conserva",
+      "name": "Atún en conserva",
+      "family": "pescados",
+      "aliases": [
+        "atun en lata"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun entero",
+      "name": "Atún entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "atun escurrido",
+      "name": "Atún escurrido",
+      "family": "pescados",
+      "aliases": [
+        "atun en conserva escurrido"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "avellanas",
+      "name": "Avellanas",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "30",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "avena",
+      "name": "Avena",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "azafran",
+      "name": "Azafrán",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "azucar",
+      "name": "Azúcar",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.83",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "azucar blanco",
+      "name": "Azúcar blanco",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.83",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "azucar glas",
+      "name": "Azúcar glas",
+      "family": "reposteria",
+      "aliases": [
+        "azúcar glass",
+        "azúcar impalpable"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.5",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "azucar moreno",
+      "name": "Azúcar moreno",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bacalao",
+      "name": "Bacalao",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bacalao congelado",
+      "name": "Bacalao congelado",
+      "family": "pescados",
+      "aliases": [
+        "bacalaos congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bacalao entero",
+      "name": "Bacalao entero",
+      "family": "pescados",
+      "aliases": [
+        "bacalaos enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bacon",
+      "name": "Bacon",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {
+        "lonchas": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "baguette",
+      "name": "Baguette",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "banana",
+      "name": "Banana",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "barra de pan",
+      "name": "Barra de pan",
+      "family": "pan",
+      "aliases": [
+        "barra pan"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bebida de almendra",
+      "name": "Bebida de almendra",
+      "family": "lacteos",
+      "aliases": [
+        "bebida almendra"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bebida de avena",
+      "name": "Bebida de avena",
+      "family": "lacteos",
+      "aliases": [
+        "bebida avena"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bebida de coco",
+      "name": "Bebida de coco",
+      "family": "lacteos",
+      "aliases": [
+        "bebida coco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bebida de soja",
+      "name": "Bebida de soja",
+      "family": "lacteos",
+      "aliases": [
+        "bebida soja"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "berberecho",
+      "name": "Berberecho",
+      "family": "mariscos",
+      "aliases": [
+        "berberechos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "berberecho en conserva",
+      "name": "Berberecho en conserva",
+      "family": "mariscos",
+      "aliases": [
+        "berberechos en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "berenjena",
+      "name": "Berenjena",
+      "family": "verduras",
+      "aliases": [
+        "berenjenas",
+        "eggplant"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "200",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "270",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "350",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bicarbonato",
+      "name": "Bicarbonato",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "biscote",
+      "name": "Biscote",
+      "family": "pan",
+      "aliases": [
+        "biscotes"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "10",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bollo de hamburguesa",
+      "name": "Bollo de hamburguesa",
+      "family": "pan",
+      "aliases": [
+        "bollo hamburguesa"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "55",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "boniato",
+      "name": "Boniato",
+      "family": "verduras",
+      "aliases": [
+        "batata",
+        "batatas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bonito",
+      "name": "Bonito",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bonito congelado",
+      "name": "Bonito congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bonito en conserva",
+      "name": "Bonito en conserva",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bonito entero",
+      "name": "Bonito entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "boqueron",
+      "name": "Boquerón",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "boqueron congelado",
+      "name": "Boquerón congelado",
+      "family": "pescados",
+      "aliases": [
+        "boquerones congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "boqueron entero",
+      "name": "Boquerón entero",
+      "family": "pescados",
+      "aliases": [
+        "boquerones enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "brie",
+      "name": "Brie",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "brocoli",
+      "name": "Brócoli",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "bulgur",
+      "name": "Bulgur",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "caballa",
+      "name": "Caballa",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "caballa congelado",
+      "name": "Caballa congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "caballa entero",
+      "name": "Caballa entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cacahuetes",
+      "name": "Cacahuetes",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cacao puro",
+      "name": "Cacao puro",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.35",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cacao soluble",
+      "name": "Cacao soluble",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "calabacin",
+      "name": "Calabacín",
+      "family": "verduras",
+      "aliases": [
+        "calabacines",
+        "calabacín en dados",
+        "zucchini"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "100",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "calabaza",
+      "name": "Calabaza",
+      "family": "verduras",
+      "aliases": [
+        "calabazas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "calamar",
+      "name": "Calamar",
+      "family": "mariscos",
+      "aliases": [
+        "calamares"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "calamar en anillas",
+      "name": "Calamar en anillas",
+      "family": "mariscos",
+      "aliases": [
+        "calamares en anillas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "caldo de carne",
+      "name": "Caldo de carne",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "caldo de pescado",
+      "name": "Caldo de pescado",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "caldo de pollo",
+      "name": "Caldo de pollo",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "caldo de verduras",
+      "name": "Caldo de verduras",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "caldo en cubitos",
+      "name": "Caldo en cubitos",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "camaron",
+      "name": "Camarón",
+      "family": "mariscos",
+      "aliases": [
+        "camarones"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "camembert",
+      "name": "Camembert",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "canela",
+      "name": "Canela",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "canonigos",
+      "name": "Canónigos",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "15",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "caqui",
+      "name": "Caqui",
+      "family": "frutas",
+      "aliases": [
+        "caquis"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "200",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cardamomo",
+      "name": "Cardamomo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne de cerdo para guisar",
+      "name": "Carne de cerdo para guisar",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne de ternera para guisar",
+      "name": "Carne de ternera para guisar",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne picada de cerdo",
+      "name": "Carne picada de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "carne picada cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne picada de pavo",
+      "name": "Carne picada de pavo",
+      "family": "carnes",
+      "aliases": [
+        "carne picada pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne picada de pollo",
+      "name": "Carne picada de pollo",
+      "family": "carnes",
+      "aliases": [
+        "carne de pollo picada",
+        "carne picada pollo",
+        "picada de pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne picada de ternera",
+      "name": "Carne picada de ternera",
+      "family": "carnes",
+      "aliases": [
+        "carne picada ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "carne picada mixta",
+      "name": "Carne picada mixta",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "castanas",
+      "name": "Castañas",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "unidades": {
+          "factor": "10",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cayena",
+      "name": "Cayena",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebada",
+      "name": "Cebada",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla",
+      "name": "Cebolla",
+      "family": "verduras",
+      "aliases": [
+        "cebolla entera",
+        "cebolla picada",
+        "cebollas"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "100",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "270",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla blanca",
+      "name": "Cebolla blanca",
+      "family": "verduras",
+      "aliases": [
+        "cebollas blancas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla deshidratada",
+      "name": "Cebolla deshidratada",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla en polvo",
+      "name": "Cebolla en polvo",
+      "family": "especias",
+      "aliases": [
+        "cebollas en polvo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla frita crujiente",
+      "name": "Cebolla frita crujiente",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolla morada",
+      "name": "Cebolla morada",
+      "family": "verduras",
+      "aliases": [
+        "cebollas moradas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebolleta",
+      "name": "Cebolleta",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cebollino",
+      "name": "Cebollino",
+      "family": "especias",
+      "aliases": [
+        "chives"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "centeno",
+      "name": "Centeno",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cerdo",
+      "name": "Cerdo",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cereales de desayuno",
+      "name": "Cereales de desayuno",
+      "family": "cereales",
+      "aliases": [
+        "cereales desayuno"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cereza",
+      "name": "Cereza",
+      "family": "frutas",
+      "aliases": [
+        "cerezas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cerveza para cocinar",
+      "name": "Cerveza para cocinar",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "chalota",
+      "name": "Chalota",
+      "family": "verduras",
+      "aliases": [
+        "chalotas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "champinon",
+      "name": "Champiñón",
+      "family": "verduras",
+      "aliases": [
+        "champiñones",
+        "champiñones laminados",
+        "champiñón laminado"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "champinon en conserva",
+      "name": "Champiñón en conserva",
+      "family": "verduras",
+      "aliases": [
+        "champiñones en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cheddar",
+      "name": "Cheddar",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chile en polvo",
+      "name": "Chile en polvo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chimichurri",
+      "name": "Chimichurri",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chipiron",
+      "name": "Chipirón",
+      "family": "mariscos",
+      "aliases": [
+        "chipirones"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chipotle",
+      "name": "Chipotle",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chirimoya",
+      "name": "Chirimoya",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chirivia",
+      "name": "Chirivía",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chocolate blanco",
+      "name": "Chocolate blanco",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chocolate con leche",
+      "name": "Chocolate con leche",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chocolate negro",
+      "name": "Chocolate negro",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chorizo",
+      "name": "Chorizo",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {
+        "rodajas": {
+          "factor": "10",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chuleta de cerdo",
+      "name": "Chuleta de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "chuleta cerdo",
+        "chuletas cerdo",
+        "chuletas de cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chuleta de cordero",
+      "name": "Chuleta de cordero",
+      "family": "carnes",
+      "aliases": [
+        "chuleta cordero",
+        "chuletas de cordero"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "chuleta de ternera",
+      "name": "Chuleta de ternera",
+      "family": "carnes",
+      "aliases": [
+        "chuleta ternera",
+        "chuletas de ternera",
+        "chuletas ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cilantro fresco",
+      "name": "Cilantro fresco",
+      "family": "especias",
+      "aliases": [
+        "cilantro",
+        "coriander leaves"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cilantro molido",
+      "name": "Cilantro molido",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cilantro seco",
+      "name": "Cilantro seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cinco especias chinas",
+      "name": "Cinco especias chinas",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ciruela",
+      "name": "Ciruela",
+      "family": "frutas",
+      "aliases": [
+        "ciruelas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "50",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ciruela pasa",
+      "name": "Ciruela pasa",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "clara de huevo",
+      "name": "Clara de huevo",
+      "family": "huevos",
+      "aliases": [
+        "clara huevo",
+        "claras de huevo"
+      ],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "clara pasteurizada",
+      "name": "Clara pasteurizada",
+      "family": "huevos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "clavo",
+      "name": "Clavo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "clementina",
+      "name": "Clementina",
+      "family": "frutas",
+      "aliases": [
+        "clementinas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "coco",
+      "name": "Coco",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "coco rallado",
+      "name": "Coco rallado",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cogollo",
+      "name": "Cogollo",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "col",
+      "name": "Col",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "coles de bruselas",
+      "name": "Coles de Bruselas",
+      "family": "verduras",
+      "aliases": [
+        "coles bruselas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "coliflor",
+      "name": "Coliflor",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "colines",
+      "name": "Colines",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "comino",
+      "name": "Comino",
+      "family": "especias",
+      "aliases": [
+        "cominos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "conejo",
+      "name": "Conejo",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "contramuslo de pollo",
+      "name": "Contramuslo de pollo",
+      "family": "carnes",
+      "aliases": [
+        "contramuslo pollo",
+        "contramuslos de pollo",
+        "contramuslos pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "copos de avena",
+      "name": "Copos de avena",
+      "family": "cereales",
+      "aliases": [
+        "avena en copos",
+        "copos avena"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.38",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cordero",
+      "name": "Cordero",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "corvina",
+      "name": "Corvina",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "corvina congelado",
+      "name": "Corvina congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "corvina entero",
+      "name": "Corvina entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "costilla de cerdo",
+      "name": "Costilla de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "costilla cerdo",
+        "costillas cerdo",
+        "costillas de cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "costilla de ternera",
+      "name": "Costilla de ternera",
+      "family": "carnes",
+      "aliases": [
+        "costilla ternera",
+        "costillas de ternera",
+        "costillas ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "crema de cacahuete",
+      "name": "Crema de cacahuete",
+      "family": "frutos secos",
+      "aliases": [
+        "crema cacahuete"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "crema de cacao",
+      "name": "Crema de cacao",
+      "family": "reposteria",
+      "aliases": [
+        "crema cacao"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "crema de coco",
+      "name": "Crema de coco",
+      "family": "salsas",
+      "aliases": [
+        "crema coco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cuajada",
+      "name": "Cuajada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "curcuma",
+      "name": "Cúrcuma",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "curry",
+      "name": "Curry",
+      "family": "especias",
+      "aliases": [
+        "curry en polvo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "cuscus",
+      "name": "Cuscús",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "datil",
+      "name": "Dátil",
+      "family": "frutas",
+      "aliases": [
+        "dátiles"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "datil seco",
+      "name": "Dátil seco",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "dorada",
+      "name": "Dorada",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "dorada congelado",
+      "name": "Dorada congelado",
+      "family": "pescados",
+      "aliases": [
+        "doradas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "dorada entero",
+      "name": "Dorada entero",
+      "family": "pescados",
+      "aliases": [
+        "doradas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "edam",
+      "name": "Edam",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "edamame",
+      "name": "Edamame",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "edulcorante",
+      "name": "Edulcorante",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "emmental",
+      "name": "Emmental",
+      "family": "lacteos",
+      "aliases": [
+        "queso emmental"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "endivia",
+      "name": "Endivia",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "eneldo",
+      "name": "Eneldo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "eneldo seco",
+      "name": "Eneldo seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "entrecot",
+      "name": "Entrecot",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "escalope de ternera",
+      "name": "Escalope de ternera",
+      "family": "carnes",
+      "aliases": [
+        "escalope ternera",
+        "escalopes de ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "escarola",
+      "name": "Escarola",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "esencia de vainilla",
+      "name": "Esencia de vainilla",
+      "family": "reposteria",
+      "aliases": [
+        "esencia vainilla"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "espaguetis",
+      "name": "Espaguetis",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "esparragos blancos",
+      "name": "Espárragos blancos",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "esparragos en conserva",
+      "name": "Espárragos en conserva",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "esparragos verdes",
+      "name": "Espárragos verdes",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "especias italianas",
+      "name": "Especias italianas",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "especias para fajitas",
+      "name": "Especias para fajitas",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "espelta",
+      "name": "Espelta",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "espinacas",
+      "name": "Espinacas",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "20",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "espinacas cocidas",
+      "name": "Espinacas cocidas",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "estragon",
+      "name": "Estragón",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "extracto de vainilla",
+      "name": "Extracto de vainilla",
+      "family": "reposteria",
+      "aliases": [
+        "extracto vainilla"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fecula de patata",
+      "name": "Fécula de patata",
+      "family": "reposteria",
+      "aliases": [
+        "fécula patata"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "feta",
+      "name": "Feta",
+      "family": "lacteos",
+      "aliases": [
+        "queso feta"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fiambre de pavo",
+      "name": "Fiambre de pavo",
+      "family": "carnes",
+      "aliases": [
+        "fiambre pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fideos",
+      "name": "Fideos",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "23",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fideos de arroz",
+      "name": "Fideos de arroz",
+      "family": "cereales",
+      "aliases": [
+        "fideos arroz"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fideos de trigo",
+      "name": "Fideos de trigo",
+      "family": "cereales",
+      "aliases": [
+        "fideos trigo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de anchoa",
+      "name": "Filete de anchoa",
+      "family": "pescados",
+      "aliases": [
+        "filete anchoa",
+        "filetes de anchoa"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de atun",
+      "name": "Filete de atún",
+      "family": "pescados",
+      "aliases": [
+        "filete atún",
+        "filetes atún",
+        "filetes de atún"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de bacalao",
+      "name": "Filete de bacalao",
+      "family": "pescados",
+      "aliases": [
+        "filete bacalao",
+        "filetes bacalao",
+        "filetes de bacalao"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de bonito",
+      "name": "Filete de bonito",
+      "family": "pescados",
+      "aliases": [
+        "filete bonito",
+        "filetes de bonito"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de boqueron",
+      "name": "Filete de boquerón",
+      "family": "pescados",
+      "aliases": [
+        "filete boquerón",
+        "filetes de boquerón"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de caballa",
+      "name": "Filete de caballa",
+      "family": "pescados",
+      "aliases": [
+        "filete caballa",
+        "filetes de caballa"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de corvina",
+      "name": "Filete de corvina",
+      "family": "pescados",
+      "aliases": [
+        "filete corvina",
+        "filetes de corvina"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de dorada",
+      "name": "Filete de dorada",
+      "family": "pescados",
+      "aliases": [
+        "filete dorada",
+        "filetes de dorada"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de fogonero",
+      "name": "Filete de fogonero",
+      "family": "pescados",
+      "aliases": [
+        "filete fogonero",
+        "filetes de fogonero"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de gallo",
+      "name": "Filete de gallo",
+      "family": "pescados",
+      "aliases": [
+        "filete gallo",
+        "filetes de gallo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de jurel",
+      "name": "Filete de jurel",
+      "family": "pescados",
+      "aliases": [
+        "filete jurel",
+        "filetes de jurel"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de lenguado",
+      "name": "Filete de lenguado",
+      "family": "pescados",
+      "aliases": [
+        "filete lenguado",
+        "filetes de lenguado"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "100",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de lomo de cerdo",
+      "name": "Filete de lomo de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "filete lomo cerdo",
+        "filetes de lomo de cerdo"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "100",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "100",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de lubina",
+      "name": "Filete de lubina",
+      "family": "pescados",
+      "aliases": [
+        "filete lubina",
+        "filetes de lubina"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de merluza",
+      "name": "Filete de merluza",
+      "family": "pescados",
+      "aliases": [
+        "filete merluza",
+        "filetes de merluza",
+        "filetes merluza"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "160",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "160",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de pavo",
+      "name": "Filete de pavo",
+      "family": "carnes",
+      "aliases": [
+        "filete pavo",
+        "filetes de pavo",
+        "filetes pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de pescadilla",
+      "name": "Filete de pescadilla",
+      "family": "pescados",
+      "aliases": [
+        "filete pescadilla",
+        "filetes de pescadilla"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de pez espada",
+      "name": "Filete de pez espada",
+      "family": "pescados",
+      "aliases": [
+        "filete pez espada",
+        "filetes de pez espada"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de pollo",
+      "name": "Filete de pollo",
+      "family": "carnes",
+      "aliases": [
+        "filete de pechuga de pollo",
+        "filete pollo",
+        "filetes de pollo",
+        "filetes pollo"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "130",
+          "target": "g",
+          "source": "UCM 2015 p.14: ración de filete de pollo 130 g, referencia aproximada",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "130",
+          "target": "g",
+          "source": "UCM 2015 p.14: ración de filete de pollo 130 g, referencia aproximada",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de rape",
+      "name": "Filete de rape",
+      "family": "pescados",
+      "aliases": [
+        "filete rape",
+        "filetes de rape"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de rodaballo",
+      "name": "Filete de rodaballo",
+      "family": "pescados",
+      "aliases": [
+        "filete rodaballo",
+        "filetes de rodaballo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de salmon",
+      "name": "Filete de salmón",
+      "family": "pescados",
+      "aliases": [
+        "filete salmón",
+        "filetes de salmón",
+        "filetes salmón"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de sardina",
+      "name": "Filete de sardina",
+      "family": "pescados",
+      "aliases": [
+        "filete sardina",
+        "filetes de sardina"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de ternera",
+      "name": "Filete de ternera",
+      "family": "carnes",
+      "aliases": [
+        "bistec de ternera",
+        "filete ternera",
+        "filetes de ternera",
+        "filetes ternera"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación derivada: UCM 2015 p.14, ración de filete de carne 150 g; no medida específica de ternera",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación derivada: UCM 2015 p.14, ración de filete de carne 150 g; no medida específica de ternera",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "filete de trucha",
+      "name": "Filete de trucha",
+      "family": "pescados",
+      "aliases": [
+        "filete trucha",
+        "filetes de trucha"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fogonero",
+      "name": "Fogonero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fogonero congelado",
+      "name": "Fogonero congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fogonero entero",
+      "name": "Fogonero entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "frambuesa",
+      "name": "Frambuesa",
+      "family": "frutas",
+      "aliases": [
+        "frambuesas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fresa",
+      "name": "Fresa",
+      "family": "frutas",
+      "aliases": [
+        "fresas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "17",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "frijoles",
+      "name": "Frijoles",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "fusilli",
+      "name": "Fusilli",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "galletas",
+      "name": "Galletas",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "galletas de chocolate",
+      "name": "Galletas de chocolate",
+      "family": "reposteria",
+      "aliases": [
+        "galletas chocolate"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "galletas maria",
+      "name": "Galletas María",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gallo",
+      "name": "Gallo",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gallo congelado",
+      "name": "Gallo congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gallo entero",
+      "name": "Gallo entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gamba",
+      "name": "Gamba",
+      "family": "mariscos",
+      "aliases": [
+        "gambas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gamba pelada",
+      "name": "Gamba pelada",
+      "family": "mariscos",
+      "aliases": [
+        "gambas peladas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gambon",
+      "name": "Gambón",
+      "family": "mariscos",
+      "aliases": [
+        "gambones"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "garam masala",
+      "name": "Garam masala",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "garbanzos",
+      "name": "Garbanzos",
+      "family": "legumbres",
+      "aliases": [
+        "chickpeas",
+        "garbanzo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "garbanzos cocidos",
+      "name": "Garbanzos cocidos",
+      "family": "legumbres",
+      "aliases": [
+        "garbanzo cocido"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "garbanzos en conserva",
+      "name": "Garbanzos en conserva",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "garbanzos secos",
+      "name": "Garbanzos secos",
+      "family": "legumbres",
+      "aliases": [
+        "garbanzo seco"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.8",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gazpacho",
+      "name": "Gazpacho",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gelatina",
+      "name": "Gelatina",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ghee",
+      "name": "Ghee",
+      "family": "grasas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gochujang",
+      "name": "Gochujang",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "gouda",
+      "name": "Gouda",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "grana padano",
+      "name": "Grana Padano",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "granada",
+      "name": "Granada",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {
+        "unidades": {
+          "factor": "275",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "granola",
+      "name": "Granola",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guacamole",
+      "name": "Guacamole",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guindilla",
+      "name": "Guindilla",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guisantes",
+      "name": "Guisantes",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guisantes cocidos",
+      "name": "Guisantes cocidos",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guisantes en conserva",
+      "name": "Guisantes en conserva",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "guisantes secos",
+      "name": "Guisantes secos",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "habas",
+      "name": "Habas",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "hamburguesa",
+      "name": "Hamburguesa",
+      "family": "carnes",
+      "aliases": [
+        "hamburguesas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "90",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "hamburguesa cocinada",
+      "name": "Hamburguesa cocinada",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "hamburguesa de pavo",
+      "name": "Hamburguesa de pavo",
+      "family": "carnes",
+      "aliases": [
+        "hamburguesa pavo",
+        "hamburguesas de pavo",
+        "hamburguesas pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina",
+      "name": "Harina",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {
+        "cucharadas colmadas": {
+          "factor": "17",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.5",
+        "source": "Derivado: King Arthur 120 g/taza; convención FDA 240 ml",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de almendra",
+      "name": "Harina de almendra",
+      "family": "reposteria",
+      "aliases": [
+        "harina almendra",
+        "harinas de almendra"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de arroz",
+      "name": "Harina de arroz",
+      "family": "reposteria",
+      "aliases": [
+        "harina arroz",
+        "harinas de arroz"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de avena",
+      "name": "Harina de avena",
+      "family": "reposteria",
+      "aliases": [
+        "harina avena",
+        "harinas de avena"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de fuerza",
+      "name": "Harina de fuerza",
+      "family": "reposteria",
+      "aliases": [
+        "harina fuerza",
+        "harinas de fuerza"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de garbanzo",
+      "name": "Harina de garbanzo",
+      "family": "reposteria",
+      "aliases": [
+        "harina garbanzo",
+        "harinas de garbanzo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de maiz",
+      "name": "Harina de maíz",
+      "family": "reposteria",
+      "aliases": [
+        "harina maíz",
+        "harinas de maíz"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina de trigo",
+      "name": "Harina de trigo",
+      "family": "reposteria",
+      "aliases": [
+        "harina trigo",
+        "harinas de trigo"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.5",
+        "source": "Derivado: King Arthur 120 g/taza; convención FDA 240 ml",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina integral",
+      "name": "Harina integral",
+      "family": "reposteria",
+      "aliases": [
+        "harinas integrales"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "harina sin gluten",
+      "name": "Harina sin gluten",
+      "family": "reposteria",
+      "aliases": [
+        "harinas sin gluten"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "hierbabuena",
+      "name": "Hierbabuena",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "higo",
+      "name": "Higo",
+      "family": "frutas",
+      "aliases": [
+        "higos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "hinojo",
+      "name": "Hinojo",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "huevo de codorniz",
+      "name": "Huevo de codorniz",
+      "family": "huevos",
+      "aliases": [
+        "huevo codorniz",
+        "huevos de codorniz"
+      ],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "huevo liquido",
+      "name": "Huevo líquido",
+      "family": "huevos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "huevos",
+      "name": "Huevos",
+      "family": "huevos",
+      "aliases": [
+        "huevo",
+        "huevo de gallina",
+        "huevo entero",
+        "huevos de gallina"
+      ],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "hummus",
+      "name": "Hummus",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "iceberg",
+      "name": "Iceberg",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jalapeno",
+      "name": "Jalapeño",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jamon cocido",
+      "name": "Jamón cocido",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jamon serrano",
+      "name": "Jamón serrano",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jamoncito de pollo",
+      "name": "Jamoncito de pollo",
+      "family": "carnes",
+      "aliases": [
+        "jamoncito pollo",
+        "jamoncitos de pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jengibre en polvo",
+      "name": "Jengibre en polvo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jengibre fresco",
+      "name": "Jengibre fresco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "judias verdes",
+      "name": "Judías verdes",
+      "family": "verduras",
+      "aliases": [
+        "ejotes",
+        "judía verde",
+        "vainas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "judiones",
+      "name": "Judiones",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jurel",
+      "name": "Jurel",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jurel congelado",
+      "name": "Jurel congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "jurel entero",
+      "name": "Jurel entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "kale",
+      "name": "Kale",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "kefir",
+      "name": "Kéfir",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ketchup",
+      "name": "Kétchup",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.12",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "kimchi",
+      "name": "Kimchi",
+      "family": "internacional",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "kiwi",
+      "name": "Kiwi",
+      "family": "frutas",
+      "aliases": [
+        "kiwis"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "laminas de lasana",
+      "name": "Láminas de lasaña",
+      "family": "cereales",
+      "aliases": [
+        "láminas lasaña"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "langostino",
+      "name": "Langostino",
+      "family": "mariscos",
+      "aliases": [
+        "langostinos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "langostino pelado",
+      "name": "Langostino pelado",
+      "family": "mariscos",
+      "aliases": [
+        "langostinos pelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "laurel",
+      "name": "Laurel",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "laurel seco",
+      "name": "Laurel seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "leche",
+      "name": "Leche",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.03",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche condensada",
+      "name": "Leche condensada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche de coco",
+      "name": "Leche de coco",
+      "family": "salsas",
+      "aliases": [
+        "leche coco"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche desnatada",
+      "name": "Leche desnatada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche en polvo",
+      "name": "Leche en polvo",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche entera",
+      "name": "Leche entera",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.03",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche evaporada",
+      "name": "Leche evaporada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche semidesnatada",
+      "name": "Leche semidesnatada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "leche sin lactosa",
+      "name": "Leche sin lactosa",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "lechuga",
+      "name": "Lechuga",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lechuga romana",
+      "name": "Lechuga romana",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lenguado",
+      "name": "Lenguado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lenguado congelado",
+      "name": "Lenguado congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lenguado entero",
+      "name": "Lenguado entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lenteja pardina",
+      "name": "Lenteja pardina",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lenteja roja",
+      "name": "Lenteja roja",
+      "family": "legumbres",
+      "aliases": [
+        "lentejas rojas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lentejas",
+      "name": "Lentejas",
+      "family": "legumbres",
+      "aliases": [
+        "lenteja"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lentejas cocidas",
+      "name": "Lentejas cocidas",
+      "family": "legumbres",
+      "aliases": [
+        "lenteja cocida"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lentejas en conserva",
+      "name": "Lentejas en conserva",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lentejas secas",
+      "name": "Lentejas secas",
+      "family": "legumbres",
+      "aliases": [
+        "lenteja seca"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.8",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "levadura fresca",
+      "name": "Levadura fresca",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "levadura quimica",
+      "name": "Levadura química",
+      "family": "reposteria",
+      "aliases": [
+        "impulsor químico",
+        "polvo de hornear"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "levadura seca de panaderia",
+      "name": "Levadura seca de panadería",
+      "family": "reposteria",
+      "aliases": [
+        "levadura seca panadería"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lima",
+      "name": "Lima",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "limon",
+      "name": "Limón",
+      "family": "frutas",
+      "aliases": [
+        "limones"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lombarda",
+      "name": "Lombarda",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lomo de bacalao",
+      "name": "Lomo de bacalao",
+      "family": "pescados",
+      "aliases": [
+        "lomo bacalao",
+        "lomos bacalao",
+        "lomos de bacalao"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lomo de cerdo",
+      "name": "Lomo de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "lomo cerdo",
+        "lomos cerdo",
+        "lomos de cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lomo de cerdo magro",
+      "name": "Lomo de cerdo magro",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lomo de salmon",
+      "name": "Lomo de salmón",
+      "family": "pescados",
+      "aliases": [
+        "lomo salmón",
+        "lomos de salmón",
+        "lomos salmón"
+      ],
+      "factors": {
+        "lomos": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lomo de ternera",
+      "name": "Lomo de ternera",
+      "family": "carnes",
+      "aliases": [
+        "lomo ternera",
+        "lomos de ternera",
+        "lomos ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lubina",
+      "name": "Lubina",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lubina congelado",
+      "name": "Lubina congelado",
+      "family": "pescados",
+      "aliases": [
+        "lubinas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "lubina entero",
+      "name": "Lubina entero",
+      "family": "pescados",
+      "aliases": [
+        "lubinas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "macarrones",
+      "name": "Macarrones",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "magro de cerdo",
+      "name": "Magro de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "magro cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "maicena",
+      "name": "Maicena",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.53",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "maiz",
+      "name": "Maíz",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "maiz en conserva",
+      "name": "Maíz en conserva",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "manchego",
+      "name": "Manchego",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mandarina",
+      "name": "Mandarina",
+      "family": "frutas",
+      "aliases": [
+        "mandarinas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mango",
+      "name": "Mango",
+      "family": "frutas",
+      "aliases": [
+        "mangos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "manteca de cerdo",
+      "name": "Manteca de cerdo",
+      "family": "grasas",
+      "aliases": [
+        "manteca cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mantequilla",
+      "name": "Mantequilla",
+      "family": "grasas",
+      "aliases": [
+        "butter"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "0.95",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "manzana",
+      "name": "Manzana",
+      "family": "frutas",
+      "aliases": [
+        "manzanas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "180",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "maracuya",
+      "name": "Maracuyá",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "margarina",
+      "name": "Margarina",
+      "family": "grasas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mascarpone",
+      "name": "Mascarpone",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mayonesa",
+      "name": "Mayonesa",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "0.95",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mejillon",
+      "name": "Mejillón",
+      "family": "mariscos",
+      "aliases": [
+        "mejillones"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mejillon en conserva",
+      "name": "Mejillón en conserva",
+      "family": "mariscos",
+      "aliases": [
+        "mejillones en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mejorana",
+      "name": "Mejorana",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "melaza",
+      "name": "Melaza",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "melocoton",
+      "name": "Melocotón",
+      "family": "frutas",
+      "aliases": [
+        "melocotónes"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "melon",
+      "name": "Melón",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "menta",
+      "name": "Menta",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "menta seco",
+      "name": "Menta seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "merluza",
+      "name": "Merluza",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "merluza congelado",
+      "name": "Merluza congelado",
+      "family": "pescados",
+      "aliases": [
+        "merluzas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "merluza entero",
+      "name": "Merluza entero",
+      "family": "pescados",
+      "aliases": [
+        "merluzas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mermelada",
+      "name": "Mermelada",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "miel",
+      "name": "Miel",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.4",
+        "source": "Derivado: King Arthur 21 g/cucharada; FDA 15 ml",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mijo",
+      "name": "Mijo",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "miso",
+      "name": "Miso",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mora",
+      "name": "Mora",
+      "family": "frutas",
+      "aliases": [
+        "moras"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "morcilla",
+      "name": "Morcilla",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mortadela",
+      "name": "Mortadela",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mostaza",
+      "name": "Mostaza",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.05",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mostaza antigua",
+      "name": "Mostaza antigua",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mostaza de dijon",
+      "name": "Mostaza de Dijon",
+      "family": "salsas",
+      "aliases": [
+        "mostaza dijon"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mozzarella",
+      "name": "Mozzarella",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mozzarella fresca",
+      "name": "Mozzarella fresca",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "mozzarella rallada",
+      "name": "Mozzarella rallada",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "muesli",
+      "name": "Muesli",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "muslo de pollo",
+      "name": "Muslo de pollo",
+      "family": "carnes",
+      "aliases": [
+        "muslo pollo",
+        "muslos de pollo",
+        "muslos pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nabo",
+      "name": "Nabo",
+      "family": "verduras",
+      "aliases": [
+        "nabos"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "125",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "naranja",
+      "name": "Naranja",
+      "family": "frutas",
+      "aliases": [
+        "naranjas"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "170",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "225",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "270",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nata",
+      "name": "Nata",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nata para cocinar",
+      "name": "Nata para cocinar",
+      "family": "lacteos",
+      "aliases": [
+        "crema de leche para cocinar"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "1.0",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nata para montar",
+      "name": "Nata para montar",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nectarina",
+      "name": "Nectarina",
+      "family": "frutas",
+      "aliases": [
+        "nectarinas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "200",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nispero",
+      "name": "Níspero",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "noodles",
+      "name": "Noodles",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "noquis",
+      "name": "Ñoquis",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nueces",
+      "name": "Nueces",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nueces con cascara",
+      "name": "Nueces con cáscara",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nueces de macadamia",
+      "name": "Nueces de macadamia",
+      "family": "frutos secos",
+      "aliases": [
+        "nueces macadamia"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nueces de pecan",
+      "name": "Nueces de pecán",
+      "family": "frutos secos",
+      "aliases": [
+        "nueces pecán"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "nuez moscada",
+      "name": "Nuez moscada",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "oregano",
+      "name": "Orégano",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "oregano seco",
+      "name": "Orégano seco",
+      "family": "especias",
+      "aliases": [
+        "oreganoseco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "orejones",
+      "name": "Orejones",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ostra",
+      "name": "Ostra",
+      "family": "mariscos",
+      "aliases": [
+        "ostras"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "palitos de merluza rebozados",
+      "name": "Palitos de merluza rebozados",
+      "family": "pescados",
+      "aliases": [
+        "palitos merluza rebozados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan",
+      "name": "Pan",
+      "family": "pan",
+      "aliases": [],
+      "factors": {
+        "rebanadas": {
+          "factor": "30",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan blanco",
+      "name": "Pan blanco",
+      "family": "pan",
+      "aliases": [
+        "panes blancos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan de centeno",
+      "name": "Pan de centeno",
+      "family": "pan",
+      "aliases": [
+        "pan centeno",
+        "panes de centeno"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan de espelta",
+      "name": "Pan de espelta",
+      "family": "pan",
+      "aliases": [
+        "pan espelta",
+        "panes de espelta"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan de masa madre",
+      "name": "Pan de masa madre",
+      "family": "pan",
+      "aliases": [
+        "pan masa madre",
+        "panes de masa madre"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan de molde",
+      "name": "Pan de molde",
+      "family": "pan",
+      "aliases": [
+        "pan molde",
+        "panes de molde"
+      ],
+      "factors": {
+        "rebanadas": {
+          "factor": "20",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan de perrito",
+      "name": "Pan de perrito",
+      "family": "pan",
+      "aliases": [
+        "pan perrito",
+        "panes de perrito"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan ezequiel",
+      "name": "Pan Ezequiel",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan integral",
+      "name": "Pan integral",
+      "family": "pan",
+      "aliases": [
+        "panes integrales"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pan rallado",
+      "name": "Pan rallado",
+      "family": "pan",
+      "aliases": [
+        "panes rallados"
+      ],
+      "factors": {
+        "cucharadas colmadas": {
+          "factor": "12",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.4",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "panceta",
+      "name": "Panceta",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {
+        "lonchas": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "panecillo",
+      "name": "Panecillo",
+      "family": "pan",
+      "aliases": [
+        "panecillos"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "80",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "panela",
+      "name": "Panela",
+      "family": "reposteria",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "panko",
+      "name": "Panko",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "papaya",
+      "name": "Papaya",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "papel de arroz",
+      "name": "Papel de arroz",
+      "family": "pan",
+      "aliases": [
+        "papel arroz"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "paraguayo",
+      "name": "Paraguayo",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "parmesano",
+      "name": "Parmesano",
+      "family": "lacteos",
+      "aliases": [
+        "queso parmesano"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasas",
+      "name": "Pasas",
+      "family": "frutas",
+      "aliases": [
+        "uvas pasas"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta",
+      "name": "Pasta",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta cocida",
+      "name": "Pasta cocida",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta de curry",
+      "name": "Pasta de curry",
+      "family": "salsas",
+      "aliases": [
+        "pasta curry"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta de garbanzos",
+      "name": "Pasta de garbanzos",
+      "family": "cereales",
+      "aliases": [
+        "pasta garbanzos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta de legumbres",
+      "name": "Pasta de legumbres",
+      "family": "cereales",
+      "aliases": [
+        "pasta legumbres"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta de lentejas",
+      "name": "Pasta de lentejas",
+      "family": "cereales",
+      "aliases": [
+        "pasta lentejas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta fresca",
+      "name": "Pasta fresca",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta integral",
+      "name": "Pasta integral",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pasta seca",
+      "name": "Pasta seca",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "patata",
+      "name": "Patata",
+      "family": "verduras",
+      "aliases": [
+        "papa",
+        "papas",
+        "patatas"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "100",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "170",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "240",
+          "target": "g",
+          "source": "UCM 2015; peso de compra orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "patata baby",
+      "name": "Patata baby",
+      "family": "verduras",
+      "aliases": [
+        "patata de guarnición",
+        "patatas baby",
+        "patatas de guarnición"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pato",
+      "name": "Pato",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pavo",
+      "name": "Pavo",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pavo troceado",
+      "name": "Pavo troceado",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pechuga de pavo",
+      "name": "Pechuga de pavo",
+      "family": "carnes",
+      "aliases": [
+        "pechuga pavo",
+        "pechugas de pavo",
+        "pechugas pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pechuga de pollo",
+      "name": "Pechuga de pollo",
+      "family": "carnes",
+      "aliases": [
+        "pechuga de pollo en tiras",
+        "pechuga pollo",
+        "pechugas de pollo",
+        "pechugas pollo"
+      ],
+      "factors": {
+        "filetes": {
+          "factor": "130",
+          "target": "g",
+          "source": "UCM 2015 p.14: ración de filete de pollo 130 g, referencia aproximada",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "penne",
+      "name": "Penne",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pepino",
+      "name": "Pepino",
+      "family": "verduras",
+      "aliases": [
+        "pepinos"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "125",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pepitas de chocolate",
+      "name": "Pepitas de chocolate",
+      "family": "reposteria",
+      "aliases": [
+        "pepitas chocolate"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pera",
+      "name": "Pera",
+      "family": "frutas",
+      "aliases": [
+        "peras"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "140",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "190",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "240",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "perejil",
+      "name": "Perejil",
+      "family": "especias",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "10",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "perejil seco",
+      "name": "Perejil seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pescadilla",
+      "name": "Pescadilla",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pescadilla congelado",
+      "name": "Pescadilla congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pescadilla entero",
+      "name": "Pescadilla entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pesto",
+      "name": "Pesto",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pez espada",
+      "name": "Pez espada",
+      "family": "pescados",
+      "aliases": [
+        "emperador"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pez espada congelado",
+      "name": "Pez espada congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pez espada entero",
+      "name": "Pez espada entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "picos",
+      "name": "Picos",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimenton ahumado",
+      "name": "Pimentón ahumado",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimenton dulce",
+      "name": "Pimentón dulce",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimenton picante",
+      "name": "Pimentón picante",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimienta",
+      "name": "Pimienta",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimienta blanca",
+      "name": "Pimienta blanca",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimienta negra",
+      "name": "Pimienta negra",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento (rojo, amarillo o verde)",
+      "name": "Pimiento (rojo, amarillo o verde)",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento amarillo",
+      "name": "Pimiento amarillo",
+      "family": "verduras",
+      "aliases": [
+        "pimientos amarillos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento de padron",
+      "name": "Pimiento de Padrón",
+      "family": "verduras",
+      "aliases": [
+        "pimiento padrón",
+        "pimientos de padrón"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento italiano",
+      "name": "Pimiento italiano",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento rojo",
+      "name": "Pimiento rojo",
+      "family": "verduras",
+      "aliases": [
+        "pimiento rojo en tiras",
+        "pimientos rojos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pimiento verde",
+      "name": "Pimiento verde",
+      "family": "verduras",
+      "aliases": [
+        "pimientos verdes"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "100",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "180",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "250",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pina",
+      "name": "Piña",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pina en almibar",
+      "name": "Piña en almíbar",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pinones",
+      "name": "Piñones",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "cucharadas": {
+          "factor": "11",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pipas de girasol",
+      "name": "Pipas de girasol",
+      "family": "frutos secos",
+      "aliases": [
+        "pipas girasol"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pipas de girasol con cascara",
+      "name": "Pipas de girasol con cáscara",
+      "family": "frutos secos",
+      "aliases": [
+        "pipas girasol con cáscara"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "25",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pistacho con cascara",
+      "name": "Pistacho con cáscara",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "45",
+          "target": "g",
+          "source": "UCM 2015, p. 4 o p. 10; peso orientativo",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pistachos",
+      "name": "Pistachos",
+      "family": "frutos secos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pita",
+      "name": "Pita",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "platano",
+      "name": "Plátano",
+      "family": "frutas",
+      "aliases": [
+        "plátanos"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "125",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "160",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "225",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pluma de cerdo",
+      "name": "Pluma de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "pluma cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pollo",
+      "name": "Pollo",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {
+        "filetes": {
+          "factor": "130",
+          "target": "g",
+          "source": "UCM 2015 p.14: ración de filete de pollo 130 g, referencia aproximada",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pollo cocinado",
+      "name": "Pollo cocinado",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pollo entero",
+      "name": "Pollo entero",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pollo troceado",
+      "name": "Pollo troceado",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pomelo",
+      "name": "Pomelo",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {
+        "unidades": {
+          "factor": "375",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "portobello",
+      "name": "Portobello",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "presa de cerdo",
+      "name": "Presa de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "presa cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "puerro",
+      "name": "Puerro",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "unidades": {
+          "factor": "75",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pulpo",
+      "name": "Pulpo",
+      "family": "mariscos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "pulpo cocido",
+      "name": "Pulpo cocido",
+      "family": "mariscos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "quesitos",
+      "name": "Quesitos",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso",
+      "name": "Queso",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso azul",
+      "name": "Queso azul",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso crema",
+      "name": "Queso crema",
+      "family": "lacteos",
+      "aliases": [
+        "queso de untar"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso curado",
+      "name": "Queso curado",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso de bola",
+      "name": "Queso de bola",
+      "family": "lacteos",
+      "aliases": [
+        "queso bola",
+        "quesos de bola"
+      ],
+      "factors": {
+        "lonchas": {
+          "factor": "20",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso de burgos",
+      "name": "Queso de Burgos",
+      "family": "lacteos",
+      "aliases": [
+        "queso burgos",
+        "quesos de burgos"
+      ],
+      "factors": {
+        "tarrinas": {
+          "factor": "75",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso de cabra",
+      "name": "Queso de cabra",
+      "family": "lacteos",
+      "aliases": [
+        "queso cabra",
+        "quesos de cabra"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso de sandwich",
+      "name": "Queso de sandwich",
+      "family": "lacteos",
+      "aliases": [
+        "queso sandwich",
+        "quesos de sandwich"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso de untar light",
+      "name": "Queso de untar light",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso fresco",
+      "name": "Queso fresco",
+      "family": "lacteos",
+      "aliases": [
+        "quesos frescos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso fresco batido",
+      "name": "Queso fresco batido",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso fresco burgos 0%",
+      "name": "Queso fresco Burgos 0%",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso manchego semicurado",
+      "name": "Queso manchego semicurado",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso rallado",
+      "name": "Queso rallado",
+      "family": "lacteos",
+      "aliases": [
+        "queso rayado",
+        "quesos rallados"
+      ],
+      "factors": {
+        "cucharadas": {
+          "factor": "11",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "puñados": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso semicurado",
+      "name": "Queso semicurado",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "queso tierno",
+      "name": "Queso tierno",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "quinoa",
+      "name": "Quinoa",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "35",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "0.71",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rabano",
+      "name": "Rábano",
+      "family": "verduras",
+      "aliases": [
+        "rábanos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rape",
+      "name": "Rape",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rape congelado",
+      "name": "Rape congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rape entero",
+      "name": "Rape entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ras el hanout",
+      "name": "Ras el hanout",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "raviolis",
+      "name": "Raviolis",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "remolacha",
+      "name": "Remolacha",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "repollo",
+      "name": "Repollo",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "requeson",
+      "name": "Requesón",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ricotta",
+      "name": "Ricotta",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rodaballo",
+      "name": "Rodaballo",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rodaballo congelado",
+      "name": "Rodaballo congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rodaballo entero",
+      "name": "Rodaballo entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rodaja de bacalao",
+      "name": "Rodaja de bacalao",
+      "family": "pescados",
+      "aliases": [
+        "rodaja bacalao",
+        "rodajas bacalao",
+        "rodajas de bacalao"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rodaja de salmon",
+      "name": "Rodaja de salmón",
+      "family": "pescados",
+      "aliases": [
+        "rodaja salmón",
+        "rodajas de salmón",
+        "rodajas salmón"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "romanesco",
+      "name": "Romanesco",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "romero",
+      "name": "Romero",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "romero seco",
+      "name": "Romero seco",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "rucula",
+      "name": "Rúcula",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {
+        "puñados": {
+          "factor": "15",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sal",
+      "name": "Sal",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.1",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sal fina",
+      "name": "Sal fina",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sal gruesa",
+      "name": "Sal gruesa",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sal yodada",
+      "name": "Sal yodada",
+      "family": "especias",
+      "aliases": [
+        "salyodada"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salami",
+      "name": "Salami",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salchicha fresca",
+      "name": "Salchicha fresca",
+      "family": "carnes",
+      "aliases": [
+        "salchichas frescas"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "100",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salchichon",
+      "name": "Salchichón",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salmon",
+      "name": "Salmón",
+      "family": "pescados",
+      "aliases": [
+        "salmon fresco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salmon ahumado",
+      "name": "Salmón ahumado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {
+        "lonchas": {
+          "factor": "20",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salmon congelado",
+      "name": "Salmón congelado",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salmon entero",
+      "name": "Salmón entero",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salmorejo",
+      "name": "Salmorejo",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa agridulce",
+      "name": "Salsa agridulce",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa barbacoa",
+      "name": "Salsa barbacoa",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa bolonesa",
+      "name": "Salsa boloñesa",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa cesar",
+      "name": "Salsa César",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de curry",
+      "name": "Salsa de curry",
+      "family": "salsas",
+      "aliases": [
+        "salsa curry",
+        "salsas de curry"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de ostras",
+      "name": "Salsa de ostras",
+      "family": "salsas",
+      "aliases": [
+        "salsa ostras",
+        "salsas de ostras"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de pescado",
+      "name": "Salsa de pescado",
+      "family": "salsas",
+      "aliases": [
+        "salsa pescado",
+        "salsas de pescado"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de queso",
+      "name": "Salsa de queso",
+      "family": "salsas",
+      "aliases": [
+        "salsa queso",
+        "salsas de queso"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de soja",
+      "name": "Salsa de soja",
+      "family": "salsas",
+      "aliases": [
+        "salsa de soya",
+        "salsa soja",
+        "salsa soya",
+        "salsas de soja"
+      ],
+      "factors": {},
+      "density": {
+        "factor": "1.16",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "salsa de soja baja en sal",
+      "name": "Salsa de soja baja en sal",
+      "family": "salsas",
+      "aliases": [
+        "salsa soja baja en sal",
+        "salsas de soja baja en sal"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "salsa de soja dulce",
+      "name": "Salsa de soja dulce",
+      "family": "salsas",
+      "aliases": [
+        "salsa soja dulce",
+        "salsas de soja dulce"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "salsa de tomate",
+      "name": "Salsa de tomate",
+      "family": "salsas",
+      "aliases": [
+        "salsa tomate",
+        "salsas de tomate"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa de yogur",
+      "name": "Salsa de yogur",
+      "family": "salsas",
+      "aliases": [
+        "salsa yogur",
+        "salsas de yogur"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa hoisin",
+      "name": "Salsa hoisin",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa mexicana",
+      "name": "Salsa mexicana",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa picante",
+      "name": "Salsa picante",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa teriyaki",
+      "name": "Salsa teriyaki",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salsa worcestershire",
+      "name": "Salsa Worcestershire",
+      "family": "salsas",
+      "aliases": [
+        "salsa Perrins",
+        "salsa inglesa"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salvado de trigo",
+      "name": "Salvado de trigo",
+      "family": "cereales",
+      "aliases": [
+        "salvado trigo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "salvia",
+      "name": "Salvia",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sandia",
+      "name": "Sandía",
+      "family": "frutas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sardina",
+      "name": "Sardina",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {
+        "unidades": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sardina congelado",
+      "name": "Sardina congelado",
+      "family": "pescados",
+      "aliases": [
+        "sardinas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sardina en conserva",
+      "name": "Sardina en conserva",
+      "family": "pescados",
+      "aliases": [
+        "sardinas en conserva"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sardina entero",
+      "name": "Sardina entero",
+      "family": "pescados",
+      "aliases": [
+        "sardinas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "secreto de cerdo",
+      "name": "Secreto de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "secreto cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "seitan",
+      "name": "Seitán",
+      "family": "internacional",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de amapola",
+      "name": "Semillas de amapola",
+      "family": "frutos secos",
+      "aliases": [
+        "semillas amapola"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de calabaza",
+      "name": "Semillas de calabaza",
+      "family": "frutos secos",
+      "aliases": [
+        "semillas calabaza"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de chia",
+      "name": "Semillas de chía",
+      "family": "frutos secos",
+      "aliases": [
+        "semillas chía"
+      ],
+      "factors": {
+        "puñados": {
+          "factor": "25",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de cilantro",
+      "name": "Semillas de cilantro",
+      "family": "especias",
+      "aliases": [
+        "semillas cilantro"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de lino",
+      "name": "Semillas de lino",
+      "family": "frutos secos",
+      "aliases": [
+        "semillas lino"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semillas de sesamo",
+      "name": "Semillas de sésamo",
+      "family": "frutos secos",
+      "aliases": [
+        "semillas sésamo",
+        "sésamo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "semola de trigo",
+      "name": "Sémola de trigo",
+      "family": "cereales",
+      "aliases": [
+        "sémola trigo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sepia",
+      "name": "Sepia",
+      "family": "mariscos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "seta de ostra",
+      "name": "Seta de ostra",
+      "family": "verduras",
+      "aliases": [
+        "seta ostra"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "setas",
+      "name": "Setas",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "shiitake",
+      "name": "Shiitake",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sirope de agave",
+      "name": "Sirope de agave",
+      "family": "reposteria",
+      "aliases": [
+        "sirope agave"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sirope de arce",
+      "name": "Sirope de arce",
+      "family": "reposteria",
+      "aliases": [
+        "sirope arce"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "skyr",
+      "name": "Skyr",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "soja",
+      "name": "Soja",
+      "family": "legumbres",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "solomillo de cerdo",
+      "name": "Solomillo de cerdo",
+      "family": "carnes",
+      "aliases": [
+        "solomillo cerdo",
+        "solomillos de cerdo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "solomillo de pavo",
+      "name": "Solomillo de pavo",
+      "family": "carnes",
+      "aliases": [
+        "solomillo pavo",
+        "solomillos de pavo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "solomillo de pollo",
+      "name": "Solomillo de pollo",
+      "family": "carnes",
+      "aliases": [
+        "solomillo pollo",
+        "solomillos de pollo"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "solomillo de ternera",
+      "name": "Solomillo de ternera",
+      "family": "carnes",
+      "aliases": [
+        "solomillo ternera",
+        "solomillos de ternera"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "sriracha",
+      "name": "Sriracha",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tabasco",
+      "name": "Tabasco",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tahini",
+      "name": "Tahini",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tallarines",
+      "name": "Tallarines",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tamari",
+      "name": "Tamari",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tapioca",
+      "name": "Tapioca",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tempeh",
+      "name": "Tempeh",
+      "family": "internacional",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ternera",
+      "name": "Ternera",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ternera magra",
+      "name": "Ternera magra",
+      "family": "carnes",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tofu",
+      "name": "Tofu",
+      "family": "internacional",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate",
+      "name": "Tomate",
+      "family": "verduras",
+      "aliases": [
+        "tomate fresco",
+        "tomate natural",
+        "tomate troceado fresco",
+        "tomates"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "90",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "150",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "250",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate cherry",
+      "name": "Tomate cherry",
+      "family": "verduras",
+      "aliases": [
+        "tomates cherry",
+        "tomatitos cherry"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "15",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate concentrado",
+      "name": "Tomate concentrado",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate frito",
+      "name": "Tomate frito",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate pera",
+      "name": "Tomate pera",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate seco",
+      "name": "Tomate seco",
+      "family": "verduras",
+      "aliases": [
+        "tomates secos"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomate triturado",
+      "name": "Tomate triturado",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomillo",
+      "name": "Tomillo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tomillo seco",
+      "name": "Tomillo seco",
+      "family": "especias",
+      "aliases": [
+        "tomilloseco"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tortellini",
+      "name": "Tortellini",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tortilla de maiz",
+      "name": "Tortilla de maíz",
+      "family": "pan",
+      "aliases": [
+        "tortilla maíz",
+        "tortillas de maíz"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "tortilla de trigo",
+      "name": "Tortilla de trigo",
+      "family": "pan",
+      "aliases": [
+        "tortilla trigo",
+        "tortillas de trigo",
+        "wrap de trigo"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "tostada",
+      "name": "Tostada",
+      "family": "pan",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "trigo",
+      "name": "Trigo",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "trigo sarraceno",
+      "name": "Trigo sarraceno",
+      "family": "cereales",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "trucha",
+      "name": "Trucha",
+      "family": "pescados",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "trucha congelado",
+      "name": "Trucha congelado",
+      "family": "pescados",
+      "aliases": [
+        "truchas congelados"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "trucha entero",
+      "name": "Trucha entero",
+      "family": "pescados",
+      "aliases": [
+        "truchas enteros"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "uva",
+      "name": "Uva",
+      "family": "frutas",
+      "aliases": [
+        "uvas"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "vainas de vainilla",
+      "name": "Vainas de vainilla",
+      "family": "reposteria",
+      "aliases": [
+        "vainas vainilla"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "vainilla en polvo",
+      "name": "Vainilla en polvo",
+      "family": "especias",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "ventresca de atun",
+      "name": "Ventresca de atún",
+      "family": "pescados",
+      "aliases": [
+        "ventresca atún"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "vieira",
+      "name": "Vieira",
+      "family": "mariscos",
+      "aliases": [
+        "vieiras"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "vinagre",
+      "name": "Vinagre",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "density": {
+        "factor": "1.01",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vinagre balsamico",
+      "name": "Vinagre balsámico",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vinagre de arroz",
+      "name": "Vinagre de arroz",
+      "family": "liquidos",
+      "aliases": [
+        "vinagre arroz"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vinagre de jerez",
+      "name": "Vinagre de Jerez",
+      "family": "liquidos",
+      "aliases": [
+        "vinagre jerez"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vinagre de manzana",
+      "name": "Vinagre de manzana",
+      "family": "liquidos",
+      "aliases": [
+        "vinagre manzana"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vinagre de vino",
+      "name": "Vinagre de vino",
+      "family": "liquidos",
+      "aliases": [
+        "vinagre vino"
+      ],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vino blanco",
+      "name": "Vino blanco",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vino para cocinar",
+      "name": "Vino para cocinar",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "vino tinto",
+      "name": "Vino tinto",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "wasabi",
+      "name": "Wasabi",
+      "family": "salsas",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "yema de huevo",
+      "name": "Yema de huevo",
+      "family": "huevos",
+      "aliases": [
+        "yema huevo"
+      ],
+      "factors": {},
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "yogur",
+      "name": "Yogur",
+      "family": "lacteos",
+      "aliases": [
+        "yogures"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "125",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "density": {
+        "factor": "1.03",
+        "source": "Estimación propia de densidad aparente/culinaria; no dato publicado",
+        "kind": "approximate"
+      },
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "yogur desnatado",
+      "name": "Yogur desnatado",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "yogur griego",
+      "name": "Yogur griego",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "yogur natural",
+      "name": "Yogur natural",
+      "family": "lacteos",
+      "aliases": [
+        "yogures naturales"
+      ],
+      "factors": {
+        "unidades": {
+          "factor": "125",
+          "target": "g",
+          "source": "Estimación doméstica propia; no dato publicado; revisar con báscula",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "unidades"
+    },
+    {
+      "id": "yogur proteico",
+      "name": "Yogur proteico",
+      "family": "lacteos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "yuca",
+      "name": "Yuca",
+      "family": "verduras",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "zanahoria",
+      "name": "Zanahoria",
+      "family": "verduras",
+      "aliases": [
+        "zanahoria rallada",
+        "zanahorias"
+      ],
+      "factors": {
+        "unidades pequeña": {
+          "factor": "40",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades": {
+          "factor": "80",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        },
+        "unidades grande": {
+          "factor": "100",
+          "target": "g",
+          "source": "Estimación doméstica provisional; contraste individual pendiente; no dato publicado atribuido",
+          "kind": "approximate"
+        }
+      },
+      "preferred_unit": "g"
+    },
+    {
+      "id": "zanahoria baby",
+      "name": "Zanahoria baby",
+      "family": "verduras",
+      "aliases": [
+        "zanahorias baby"
+      ],
+      "factors": {},
+      "preferred_unit": "g"
+    },
+    {
+      "id": "zumo de limon",
+      "name": "Zumo de limón",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    },
+    {
+      "id": "zumo de naranja",
+      "name": "Zumo de naranja",
+      "family": "liquidos",
+      "aliases": [],
+      "factors": {},
+      "preferred_unit": "ml"
+    }
+  ]
+}
