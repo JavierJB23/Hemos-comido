@@ -28,6 +28,7 @@ a = Analysis(
     binaries=pdf_bins + raw_bins,
     datas=[
         (str(cover_asset), "assets"),
+        (str(project_root / "assets" / "culinary_catalog.json"), "assets"),
         (str(project_root / "assets" / "icons"), "assets/icons"),
         (str(interior_asset), "assets"),
         (str(app_icon_png), "assets"),
