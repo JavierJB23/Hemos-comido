@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK09_BUILD01)"
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK10_BUILD01)"
         required: true
-        default: "HEMOS_COMIDO_BLOCK09_BUILD01"
+        default: "HEMOS_COMIDO_BLOCK10_BUILD01"
         type: string
 
 permissions:
@@ -88,7 +88,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $langs -notcontains 'spa' -or $langs -notcontains 'eng') { throw "Faltan modelos OCR" }
           $langs
 
-      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–09 BUILD01)
+      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 BUILD01)
         shell: pwsh
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
@@ -108,6 +108,8 @@ jobs:
           $zip = Join-Path "release" "${{ inputs.build_name }}.zip"
           if (-not (Test-Path $exe)) { throw "Falta Hemos Comido.exe" }
           if (-not (Test-Path $zip)) { throw "Falta el ZIP final" }
+          $catalog = Join-Path $dir "_internal/assets/culinary_catalog.json"
+          if (-not (Test-Path $catalog)) { throw "Falta catálogo culinario" }
           $ocr = Join-Path $dir "_internal/ocr/tesseract.exe"
           if (-not (Test-Path $ocr)) { throw "Falta OCR en la distribución" }
           & $ocr --tessdata-dir (Join-Path (Split-Path $ocr) "tessdata") --list-langs
