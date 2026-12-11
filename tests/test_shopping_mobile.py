@@ -77,6 +77,8 @@ class RealShoppingExportTests(unittest.TestCase):
         for meal in (MealType.COMIDA,MealType.CENA):
             for i,row in enumerate(r.list_recipes(meal)[:7]):slots.append(PlanSlot(i,start+timedelta(days=i),meal,row['id'],row['name']))
         planrepo.replace_active(WeeklyPlan(start,123,tuple(slots)))
+        from test_shopping import add_qualitative_pantry
+        add_qualitative_pantry(self.db,slots[0].recipe_id)
         self.service=ShoppingApplicationService(planrepo,ShoppingRequirementService(SQLiteShoppingIngredientRepository(self.db),PantryCatalog(),log),PantryService(SQLiteActivePlanPantryRepository(self.db,log),log),ShoppingListService(),log)
     def snapshot(self):
         with closing(sqlite3.connect(self.db)) as c:return tuple(c.iterdump())
@@ -92,7 +94,7 @@ class RealShoppingExportTests(unittest.TestCase):
         self.assertEqual([i['name'] for i in p['items']],[i.display_name for i in actual.items])
         for pitem,item in zip(p['items'],actual.items):
             if item.quantity is not None:
-                self.assertEqual((pitem['quantity'].replace('.',','),pitem['unit']),display_quantity(item.quantity,item.unit))
+                self.assertEqual((pitem['quantity'].replace('.',','),pitem['unit']),display_quantity(item.quantity,item.unit,item.approximate))
         self.assertEqual(before,self.snapshot());self.assertEqual(p['start_date'],plan.start_date.isoformat())
     def test_real_export_is_read_only_even_when_served(self):
         before=self.snapshot();p=ShoppingListExportService(self.service).build();s=MobileTransferService(host='127.0.0.1');self.addCleanup(s.close);url=s.open(allow_upload=False);s.manager.prepare_shopping(p,URL)

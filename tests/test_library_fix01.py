@@ -57,11 +57,11 @@ class LibraryFixTests(unittest.TestCase):
     def test_active_edit_updates_structured_needs_only(self):
         plans,rid=self.plan(); plan=plans.load_active(); service=ShoppingRequirementService(SQLiteShoppingIngredientRepository(self.db),PantryCatalog(),self.log)
         stock=SQLiteActivePlanPantryRepository(self.db,self.log); pantry=PantryService(stock,self.log)
-        stock.replace_for_plan([PantryEntry('pantry:ACEITE',RequirementKind.PANTRY,have=True)])
+        oil=next(r for r in service.build(plan.slots) if r.display_name.startswith('Aceite') and r.kind==RequirementKind.QUANTIFIED);stock.replace_for_plan([PantryEntry(oil.key,oil.kind,oil.required_quantity,unit=oil.unit)])
         before_stock=stock.load_for_plan(); before=service.build(plan.slots)
         d=self.lib.draft_for(rid); d.ingredients.append(IngredientDraft('Ingrediente exclusivo','12','g')); d.preparation='Añadir 3 huevos'; self.lib.edit(rid,reviewed_recipe(d))
         after=service.build(plan.slots); item=next(i for i in after if i.display_name=='Ingrediente exclusivo'); self.assertEqual(item.required_quantity,Decimal(12)); self.assertEqual(tuple(i for i in after if i.key!=item.key),before)
-        buy=ShoppingListService().build(after,pantry.load(after)); self.assertEqual(next(i for i in buy.items if i.key==item.key).quantity,Decimal(12)); self.assertNotIn('Aceite',[i.display_name for i in buy.items]); self.assertEqual(stock.load_for_plan(),before_stock); self.assertEqual(plans.load_active(),plan)
+        buy=ShoppingListService().build(after,pantry.load(after)); self.assertEqual(next(i for i in buy.items if i.key==item.key).quantity,Decimal(12)); self.assertNotIn(oil.key,[i.key for i in buy.items]); self.assertEqual(stock.load_for_plan(),before_stock); self.assertEqual(plans.load_active(),plan)
     def test_dulces_and_null_kcal_generation(self):
         self.plan(); self.save(self.draft()); self.save(self.draft(MealType.COMIDA)); catalog=SQLiteRecipeCatalogRepository(self.db); self.assertTrue(any(r.kcal is None for r in catalog.list_catalog_recipes(MealType.COMIDA))); gen=WeeklyPlanningService(catalog,SQLiteActiveWeeklyPlanRepository(self.db,self.log),RecipeClassifier(),WeeklyPlanGenerator(WeekScorer(),GeneratorConfig(candidate_count=30)),self.log); p=gen.generate_and_persist(date(2026,9,3),generation_seed=42); self.assertEqual(len(p.slots_for(MealType.COMIDA)),7); self.assertEqual(len(p.slots_for(MealType.CENA)),7); self.assertFalse(p.slots_for(MealType.DULCES)); self.assertNotIn(self.repo.list_recipes(MealType.DULCES)[0]["id"],p.recipe_counts())
     def test_image_manual_dulces(self):

@@ -97,6 +97,11 @@ class ShoppingMobileUiTests(unittest.TestCase):
         from app.shopping_models import PantryEntry, RequirementKind
         helper=test_ui.Block02UiTests();tmp,w=helper.build_window();self.addCleanup(tmp.cleanup);self.addCleanup(self.cleanup,w)
         w.service.apply(w.service.analyze(str(test_ui.FIXTURE)));w.planning_service.generate_and_persist(date(2026,12,7),generation_seed=123);w.show();w.show_shopping();self.app.processEvents()
+        from test_shopping import add_qualitative_pantry
+        # All existing recipes are in the test DB; use a slot actually chosen by the active plan.
+        active,_,_=w.shopping_service.load_active_context()
+        add_qualitative_pantry(Path(tmp.name)/'hemos.sqlite3',active.slots[0].recipe_id)
+        w.shopping_page.enter()
         original=w.shopping_page.export_snapshot
         _,reqs,_=w.shopping_service.load_active_context();a,b=[x for x in reqs if x.kind==RequirementKind.QUANTIFIED and x.required_quantity>0][:2];pantry=next(x for x in reqs if x.kind==RequirementKind.PANTRY)
         w.shopping_service.save_pantry((PantryEntry(a.key,a.kind,a.required_quantity,unit=a.unit),PantryEntry(b.key,b.kind,b.required_quantity/2,unit=b.unit),PantryEntry(pantry.key,pantry.kind,have=True)))

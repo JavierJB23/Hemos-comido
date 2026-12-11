@@ -50,6 +50,12 @@ def ing(recipe_id, name, qty=None, unit=None, raw=None):
     )
 
 
+
+def add_qualitative_pantry(db,rid):
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO recipe_ingredients(recipe_id,position,raw_text,name,quantity_value,unit_raw,unit_normalized,parse_status) VALUES (?,(SELECT COALESCE(MAX(position),0)+1 FROM recipe_ingredients WHERE recipe_id=?),'Sal: al gusto','Sal',NULL,'al gusto','al gusto','OK')",(rid,rid))
+        conn.commit()
+
 class FakeIngredientRepo:
     def __init__(self, mapping):
         self.mapping = mapping
@@ -118,17 +124,21 @@ class ShoppingDomainTests(unittest.TestCase):
             },
             [1, 2, 3],
         )
-        self.assertEqual(len(requirements), 1)
-        self.assertEqual(requirements[0].kind, RequirementKind.PANTRY)
-        self.assertEqual(requirements[0].pantry_family, "ACEITE")
+        # Generic oil is not necessarily AOVE; quantified quantities are not covered by a yes/no answer.
+        self.assertEqual(len(requirements), 3)
+        q={r.display_name:r for r in requirements if r.kind==RequirementKind.QUANTIFIED}
+        self.assertEqual(q['Aceite de oliva virgen extra'].required_quantity,Decimal(15))
+        self.assertEqual(q['Aceite'].required_quantity,Decimal(30))
+        self.assertTrue(q['Aceite'].approximate)
+        self.assertEqual(next(r for r in requirements if r.kind==RequirementKind.PANTRY).display_name,'Aceite de oliva virgen extra')
 
     def test_08_oil_have_yes_is_not_in_shopping_list(self):
-        req = self.build_requirements({1: [ing(1, "Aceite", 15, "ml")]}, [1])[0]
+        req = self.build_requirements({1: [ing(1, "Aceite", None, "al gusto")]}, [1])[0]
         stored = {req.key: PantryEntry(req.key, RequirementKind.PANTRY, have=True)}
         self.assertEqual(ShoppingListService().build((req,), stored).items, ())
 
     def test_09_oil_have_no_is_listed_without_quantity(self):
-        req = self.build_requirements({1: [ing(1, "Aceite", 15, "ml")]}, [1])[0]
+        req = self.build_requirements({1: [ing(1, "Aceite", None, "al gusto")]}, [1])[0]
         stored = {req.key: PantryEntry(req.key, RequirementKind.PANTRY, have=False)}
         item = ShoppingListService().build((req,), stored).items[0]
         self.assertEqual(item.display_name, "Aceite")
@@ -136,15 +146,15 @@ class ShoppingDomainTests(unittest.TestCase):
 
     def test_10_salt_from_multiple_recipes_is_one_family(self):
         reqs = self.build_requirements({1: [ing(1, "Sal", 2, "g")], 2: [ing(2, "Sal fina", 1, "g")]}, [1, 2])
-        self.assertEqual([(r.pantry_family, r.kind) for r in reqs], [("SAL", RequirementKind.PANTRY)])
+        self.assertEqual({(r.display_name,r.required_quantity,r.kind) for r in reqs},{("Sal",Decimal(2),RequirementKind.QUANTIFIED),("Sal fina",Decimal(1),RequirementKind.QUANTIFIED)})
 
     def test_11_cumin_aliases_are_one_pantry_family(self):
         reqs = self.build_requirements(
             {1: [ing(1, "Comino", 1, "g")], 2: [ing(2, "Cominos", 2, "g")], 3: [ing(3, "Comino molido", 3, "g")]},
             [1, 2, 3],
         )
-        self.assertEqual(len(reqs), 1)
-        self.assertEqual(reqs[0].pantry_family, "COMINO")
+        self.assertEqual(len(reqs), 2)
+        self.assertEqual({r.display_name:r.required_quantity for r in reqs},{'Comino':Decimal(3),'Comino molido':Decimal(3)})
 
     def test_12_tomato_and_cherry_tomato_stay_separate(self):
         reqs = self.build_requirements({1: [ing(1, "Tomate", 100, "g")], 2: [ing(2, "Tomate cherry", 100, "g")]}, [1, 2])
@@ -153,8 +163,10 @@ class ShoppingDomainTests(unittest.TestCase):
 
     def test_13_non_pantry_incompatible_units_never_merge(self):
         reqs = self.build_requirements({1: [ing(1, "Yogur", 30, "ml")], 2: [ing(2, "Yogur", 2, "cucharadas")]}, [1, 2])
-        self.assertEqual(len(reqs), 2)
-        self.assertEqual({r.unit for r in reqs}, {"ml", "cucharadas"})
+        self.assertEqual(len(reqs), 1)
+        self.assertEqual((reqs[0].required_quantity,reqs[0].unit,reqs[0].approximate),(Decimal(60),"ml",True))
+        unknown=self.build_requirements({1:[ing(1,"Ingrediente desconocido",30,"ml"),ing(1,"Ingrediente desconocido",2,"unidades")]},[1])
+        self.assertEqual({r.unit for r in unknown},{"ml","unidades"})
 
     def test_14_unquantified_non_pantry_never_disappears(self):
         reqs = self.build_requirements({1: [ing(1, "Perejil", None, None, "Perejil: una pizca")]}, [1])
@@ -389,6 +401,7 @@ class ShoppingPersistenceTests(unittest.TestCase):
         self.assertEqual(reset_item.unit, quantified.unit)
 
     def test_32_reset_preserves_pantry_catalog_semantics(self):
+        add_qualitative_pantry(self.db,self.plan.slots[0].recipe_id)
         ingredient_repo = SQLiteShoppingIngredientRepository(self.db)
         requirement_service = ShoppingRequirementService(ingredient_repo, PantryCatalog(), self.log)
         pantry_service = PantryService(self.pantry_repo, self.log)
@@ -396,9 +409,7 @@ class ShoppingPersistenceTests(unittest.TestCase):
             self.plan_repo, requirement_service, pantry_service, ShoppingListService(), self.log
         )
         _, requirements, _ = app.load_active_context()
-        pantry_req = next((r for r in requirements if r.kind == RequirementKind.PANTRY), None)
-        if pantry_req is None:
-            self.skipTest("El plan de fixture no contiene pantry")
+        pantry_req = next(r for r in requirements if r.kind == RequirementKind.PANTRY)
         app.save_pantry((PantryEntry(pantry_req.key, RequirementKind.PANTRY, have=True),))
         app.reset_active_pantry()
         _, shopping = app.build_active_shopping_list()

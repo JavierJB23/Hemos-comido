@@ -179,7 +179,7 @@ class Block05Tests(unittest.TestCase):
         self.assertEqual(self.snapshot(),before)
     def test_stock_disappears_then_returns_without_historical_inventory(self):
         self.set_stock();old=self.active();target=old.slots[0];alt=self.pools[C][7];changed=replace(old,slots=(replace(target,recipe_id=alt.recipe_id,recipe_name=alt.name),)+old.slots[1:]);self.plans.update_active(old,changed)
-        _,reqs,stock=self.shopping.load_active_context();self.assertIn('pantry:CURRY',stock);self.assertFalse(stock['pantry:CURRY'].have);self.assertIn('ingredient:tomate:count',stock);self.assertEqual(stock['ingredient:tomate:count'].available_quantity,Decimal(0));self.assertEqual(stock['ingredient:tomate:mass'].available_quantity,Decimal('6000.125'))
+        _,reqs,stock=self.shopping.load_active_context();self.assertIn('pantry:CURRY',stock);self.assertFalse(stock['pantry:CURRY'].have);self.assertNotIn('ingredient:tomate:count',stock);self.assertTrue(next(r for r in reqs if r.key=='ingredient:tomate:mass').approximate);self.assertEqual(stock['ingredient:tomate:mass'].available_quantity,Decimal('6000.125'))
         current=self.active();self.plans.update_active(current,old);_,_,stock=self.shopping.load_active_context();self.assertEqual(stock['ingredient:ingrediente comida 0:mass'].available_quantity,Decimal(0));self.assertNotIn('pantry:CURRY',stock)
     def test_excess_stock_not_clamped_after_needs_change(self):
         self.shopping.save_pantry([PantryEntry('ingredient:huevos:count',RequirementKind.QUANTIFIED,Decimal('13.75'),unit='unidades')]);old=self.active();target=old.slots[0];alt=self.pools[C][7];new=replace(old,slots=(replace(target,recipe_id=alt.recipe_id,recipe_name=alt.name),)+old.slots[1:]);self.plans.update_active(old,new)
