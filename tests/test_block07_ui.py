@@ -303,3 +303,25 @@ class PeerUiTests(unittest.TestCase):
             QTest.keyClicks(editor,' fresco');self.assertEqual(editor.text(),'Pollo fresco')
         finally:d.hide();d.deleteLater();self.app.processEvents()
         self.until(lambda:b.repository.find_recipe_id(C,'receta remota durante escritura') is not None and cb._status=='Sincronizado')
+
+    def test_fix02_unit_popup_survives_remote_recipe(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from app.manual_recipe_ui import ManualRecipeDialog
+        from app.recipe_library_service import RecipeLibraryService
+        from app.ingredient_table import UnitCombo
+        from test_block08 import draft
+        a,b,ca,cb=self.pair();b.show_library()
+        d=ManualRecipeDialog(b.library_page.library_service,b);d.setModal(True);d.show();d.activateWindow();self.app.processEvents()
+        try:
+            for col,value in enumerate(('Ternera','2','')):d.table.item(0,col).setText(value)
+            d.table.setCurrentCell(0,2);d.table.editItem(d.table.item(0,2));self.app.processEvents()
+            combo=d.table.indexWidget(d.table.currentIndex());self.assertIsInstance(combo,UnitCombo)
+            QTest.keyClicks(combo.lineEdit(),'file');self.app.processEvents();self.assertTrue(combo.unit_completer.popup().isVisible())
+            RecipeLibraryService(a.repository).create(draft(C,'Receta remota popup FIX02'))
+            self.until(lambda:cb.pending is not None)
+            self.assertFalse(cb._safe());self.assertIsNone(b.repository.find_recipe_id(C,'receta remota popup fix02'))
+            self.assertIs(d.table.indexWidget(d.table.currentIndex()),combo);self.assertEqual(combo.lineEdit().text(),'file');self.assertTrue(combo.unit_completer.popup().isVisible())
+            QTest.keyClick(combo.lineEdit(),Qt.Key.Key_Escape);self.app.processEvents();self.assertTrue(d.isVisible())
+        finally:d.hide();d.deleteLater();self.app.processEvents()
+        self.until(lambda:b.repository.find_recipe_id(C,'receta remota popup fix02') is not None and cb._status=='Sincronizado')

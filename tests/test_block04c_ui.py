@@ -128,7 +128,7 @@ class LibraryPresentationTests(QtCase):
         self.settle()
         for editor,expected in ((self.page.notes_preview,'18'),(dlg.notes_editor,'18'),(edit.preparation,'18'),(review.preparation,'12')):
             self.assertIsInstance(editor,RichTextEditor); editor.edit.moveCursor(QTextCursor.MoveOperation.End); self.assertEqual(editor.size.currentText(),expected); FontSelectorTests.assert_label_painted(self,editor.size)
-        self.assertTrue(review.raw.isReadOnly()); self.assertEqual(review.table.columnCount(),4)
+        self.assertTrue(review.raw.isReadOnly()); self.assertEqual(review.table.columnCount(),3)
     def test_real_plan_pantry_and_notes_survive_calendar_and_resize(self):
         rid=self.page.selected_recipe_id(); self.repo.save_note(rid,RecipeNote('<p><b>Nota</b></p>','html')); self.page.notes_controller.select(rid); service=self.window.planning_service; shopping=self.window.shopping_service; plan=service.generate_and_persist(date(2026,12,9),generation_seed=314); _,reqs,_=shopping.load_active_context(); item=next(r for r in reqs if r.kind==RequirementKind.QUANTIFIED); shopping.save_pantry([PantryEntry(item.key,item.kind,Decimal('1'),unit=item.unit)])
         def snapshot():

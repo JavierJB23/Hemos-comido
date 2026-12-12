@@ -225,3 +225,16 @@ class ImportIntegrationTests(unittest.TestCase):
         def different(d): d.preparation.setPlainText('Nuevo texto'); d.preparation.edit.selectAll(); d.preparation.buttons['underline'].click()
         self.run_import([DATA/'receta.txt'],modify=different); self.assertEqual(self.repo.note_for(rid),before)
         self.run_import([DATA/'receta.txt'],modify=different,replace_note=True); after=self.repo.note_for(rid); self.assertEqual(after.format,'html'); self.assertIn('Nuevo texto',after.content); self.assertIn('underline',after.content); self.assertNotEqual(after,before)
+
+    def test_fix02_mobile_review_custom_unit_commits_original(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from app.ingredient_table import UnitCombo
+        path=Path(self.tmp.name)/'unidades.txt';path.write_text('Receta de prueba FIX02\nIngredientes\nArroz: 2 g',encoding='utf-8')
+        def modify(d):
+            d.table.setCurrentCell(0,2);d.table.editItem(d.table.item(0,2));self.app.processEvents()
+            combo=d.table.indexWidget(d.table.currentIndex());self.assertIsInstance(combo,UnitCombo)
+            edit=combo.lineEdit();QTest.keyClick(edit,Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier);QTest.keyClicks(edit,'kg')
+        self.run_import([path],mobile=True,modify=modify)
+        rid=self.repo.list_recipes(MealType.COMIDA)[0]['id'];row=self.repo.get_recipe(rid)[1][0]
+        self.assertEqual((row['quantity_value'],row['unit_raw']),('2','kg'));self.assertNotIn('2 g',row['raw_text'])

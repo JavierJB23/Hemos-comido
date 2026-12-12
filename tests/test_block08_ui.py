@@ -187,6 +187,10 @@ class ManualRecipeUiTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual((table.currentRow(),table.currentColumn()),(row,column))
         editor=table.indexWidget(table.currentIndex())
+        if column==2:
+            from app.ingredient_table import UnitCombo
+            self.assertIsInstance(editor,UnitCombo)
+            self.assertIn(self.app.focusWidget(),(editor,editor.lineEdit()));return editor.lineEdit()
         self.assertIsInstance(editor,QLineEdit)
         self.assertIs(self.app.focusWidget(),editor)
         return editor
