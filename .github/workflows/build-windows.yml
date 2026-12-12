@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK10_FIX01)"
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK10_FIX02)"
         required: true
-        default: "HEMOS_COMIDO_BLOCK10_FIX01"
+        default: "HEMOS_COMIDO_BLOCK10_FIX02"
         type: string
 
 permissions:
@@ -92,7 +92,11 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $langs -notcontains 'spa' -or $langs -notcontains 'eng') { throw "Faltan modelos OCR" }
           $langs
 
-      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 FIX01)
+      - name: Verificar sintaxis Python
+        shell: pwsh
+        run: python -m compileall -q app tests scripts hemos_comido.py
+
+      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 FIX02)
         shell: pwsh
         run: python -u -m scripts.run_tests
 
