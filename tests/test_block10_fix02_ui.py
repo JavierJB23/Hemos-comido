@@ -70,3 +70,100 @@ class Fix02UnitUiTests(unittest.TestCase):
         d=self.show(RecipeReviewDialog(drafts,self.window));combo=self.editor(d,0,2);self.type_unit(combo,'cucharadita');d.next.click();self.assertEqual(d.index,1);self.assertEqual(drafts[0].ingredients[0].unit,'cucharadita');self.assertEqual(drafts[0].ingredients[0].raw,'')
         d.previous.click();self.assertEqual(d.table.item(0,2).text(),'cucharadita');d.approve.click();self.assertEqual(d.index,1);d.discard.click();self.guard.assert_clean();self.assertEqual(len(d.approved_recipes),1);self.assertEqual(d.approved_recipes[0].ingredients[0].unit_raw,'cucharadita')
         m=self.manual('Al gusto');m.table.item(0,1).setText('');combo=self.editor(m,0,2);self.type_unit(combo,'al gusto');m.save_button.click();self.guard.assert_clean();self.assertEqual(m.result(),QDialog.DialogCode.Accepted);row=self.window.repository.get_recipe(m.recipe_id)[1][0];self.assertIsNone(row['quantity_value']);self.assertEqual(row['unit_raw'],'al gusto')
+
+    def assert_keyboard_cell(self,d,row,column):
+        """Check both the immediate editor and the state after queued Qt work."""
+        self.app.processEvents()
+        for _ in range(2):
+            table=d.table
+            self.assertEqual((table.currentRow(),table.currentColumn()),(row,column))
+            editor=table.indexWidget(table.currentIndex())
+            self.assertIsInstance(editor,UnitCombo if column==2 else QLineEdit)
+            self.assertIs(table.active_editor,editor)
+            self.assertEqual((table.active_index.row(),table.active_index.column()),(row,column))
+            if column==2:self.assertIn(self.app.focusWidget(),(editor,editor.lineEdit()))
+            else:self.assertIs(self.app.focusWidget(),editor)
+            QTest.qWait(85)
+        self.guard.assert_clean()
+        return editor
+
+    def step_keyboard(self,d,widget,key,row,column,modifiers=Qt.KeyboardModifier.NoModifier):
+        changes=[]
+        def changed(r,c,*args):changes.append((r,c))
+        d.table.currentCellChanged.connect(changed)
+        try:
+            QTest.keyClick(widget,key,modifiers)
+            editor=self.assert_keyboard_cell(d,row,column)
+            self.assertEqual(changes,[(row,column)],'Una pulsación debe producir un único desplazamiento')
+            return editor
+        finally:d.table.currentCellChanged.disconnect(changed)
+
+    def test_repeated_tab_backtab_on_nonfirst_row_with_and_without_completion(self):
+        d=self.manual('Navegacion repetida')
+        QTest.mouseClick(d.add_button,Qt.MouseButton.LeftButton)
+        name=self.assert_keyboard_cell(d,1,0);QTest.keyClicks(name,'Pechuga de pollo')
+        amount=self.step_keyboard(d,name,Qt.Key.Key_Tab,1,1);QTest.keyClicks(amount,'250')
+        combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
+        for unit,key,modifiers,has_popup in (
+                ('g',Qt.Key.Key_Backtab,Qt.KeyboardModifier.NoModifier,True),
+                ('montoncitos',Qt.Key.Key_Tab,Qt.KeyboardModifier.ShiftModifier,False),
+                ('g',Qt.Key.Key_Tab,Qt.KeyboardModifier.ShiftModifier,True),
+                ('montoncitos',Qt.Key.Key_Backtab,Qt.KeyboardModifier.NoModifier,False)):
+            edit=self.type_unit(combo,unit)
+            self.assertEqual(combo.unit_completer.popup().isVisible(),has_popup)
+            amount=self.step_keyboard(d,edit,key,1,1,modifiers)
+            self.assertEqual(amount.text(),'250');self.assertEqual(d.table.item(1,2).text(),unit)
+            combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
+            self.assertEqual(combo.lineEdit().text(),unit)
+        d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        rows=self.window.repository.get_recipe(d.recipe_id)[1]
+        self.assertEqual((rows[1]['name'],rows[1]['quantity_value'],rows[1]['unit_raw']),('Pechuga de pollo','250','montoncitos'))
+
+    def test_tab_from_completion_popup_and_stale_editor_session(self):
+        d=self.manual('Popup y sesion de edicion')
+        QTest.mouseClick(d.add_button,Qt.MouseButton.LeftButton)
+        name=self.assert_keyboard_cell(d,1,0);QTest.keyClicks(name,'Arroz')
+        amount=self.step_keyboard(d,name,Qt.Key.Key_Tab,1,1);QTest.keyClicks(amount,'150')
+        combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
+        self.type_unit(combo,'g');pop=combo.unit_completer.popup();self.assertTrue(pop.isVisible())
+        token=d.table._editor_token
+        # Deliver the key to the popup itself, not just the line edit.
+        amount=self.step_keyboard(d,pop,Qt.Key.Key_Backtab,1,1)
+        self.assertEqual(amount.text(),'150')
+        combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
+        self.assertEqual(combo.currentText(),'g')
+        # Exercise the exact deferred callback with the previous session token.
+        d.table.itemDelegate().commit_if_outside(token)
+        self.assertIs(self.assert_keyboard_cell(d,1,2),combo)
+        QTest.mouseClick(d.add_button,Qt.MouseButton.LeftButton)
+        name=self.assert_keyboard_cell(d,2,0);QTest.keyClicks(name,'Sal')
+        d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        rows=self.window.repository.get_recipe(d.recipe_id)[1]
+        self.assertEqual((rows[1]['quantity_value'],rows[1]['unit_raw']),('150','g'))
+        self.assertEqual(rows[2]['name'],'Sal')
+
+    def test_review_and_library_edit_repeat_keyboard_navigation(self):
+        rid=self.lib.create(RecipeDraft('manual','Navegación biblioteca','',MealType.COMIDA,[IngredientDraft('Arroz','150','g'),IngredientDraft('Ternera','2','filete')]))
+        for edit_mode in (True,False):
+            drafts=[self.lib.draft_for(rid)] if edit_mode else [RecipeDraft('PC','Importación teclado','',MealType.COMIDA,[IngredientDraft('Arroz','150','g'),IngredientDraft('Ternera','2','filete')])]
+            dialog=self.show(RecipeReviewDialog(drafts,self.window,edit_mode=edit_mode))
+            # Select an initial cell normally; all subsequent movement is QTest.
+            dialog.activateWindow();self.app.processEvents()
+            table=dialog.table
+            pos=table.visualItemRect(table.item(1,1)).center()
+            QTest.mouseClick(table.viewport(),Qt.MouseButton.LeftButton,pos=pos)
+            self.app.processEvents()
+            if table.active_editor is None:QTest.mouseDClick(table.viewport(),Qt.MouseButton.LeftButton,pos=pos)
+            amount=self.assert_keyboard_cell(dialog,1,1)
+            for _ in range(3):
+                combo=self.step_keyboard(dialog,amount,Qt.Key.Key_Tab,1,2)
+                self.assertEqual(combo.currentText(),'filete')
+                amount=self.step_keyboard(dialog,combo.lineEdit(),Qt.Key.Key_Backtab,1,1)
+                self.assertEqual(amount.text(),'2')
+            combo=self.step_keyboard(dialog,amount,Qt.Key.Key_Tab,1,2)
+            self.type_unit(combo,'g');dialog.approve.click();self.guard.assert_clean()
+            self.assertEqual(dialog.result(),QDialog.DialogCode.Accepted)
+            self.assertEqual(dialog.approved_recipes[0].ingredients[1].unit_raw,'g')
+            if edit_mode:
+                self.lib.edit(rid,dialog.approved_recipes[0]);rows=self.window.repository.get_recipe(rid)[1]
+                self.assertEqual((rows[1]['quantity_value'],rows[1]['unit_raw']),('2','g'))
