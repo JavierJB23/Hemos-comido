@@ -1,0 +1,45 @@
+HEMOS COMIDO v0.1 — BLOCK 10 — FIX02
+Validación manual: marcar OK / FALLO / PENDIENTE.
+
+45. Checklist manual de Windows
+[ ] 1. HOME y biblioteca mantienen su diseño.
+[ ] 2. HEMOS REDACTADO solo está dentro de HEMOS PENSADO.
+[ ] 3. El diálogo abre con el foco en Nombre.
+[ ] 4. + Ingrediente abre directamente la edición del nombre de la fila.
+[ ] 5. La primera pulsación se conserva.
+[ ] 6. Tab y Mayús+Tab permiten recorrer las celdas.
+[ ] 7. El desplegable se abre y responde a ratón y teclado.
+[ ] 8. Las unidades comunes se encuentran fácilmente.
+[ ] 9. El autocompletado permite elegir una coincidencia.
+[ ] 10. Se puede escribir y guardar una unidad personalizada.
+[ ] 11. kg y g son opciones distintas y se guardan correctamente.
+[ ] 12. Cucharada y cucharadita son opciones distintas.
+[ ] 13. Taza métrica y estadounidense conservan su significado.
+[ ] 14. Al gusto, opcional y unidad vacía funcionan según el modelo.
+[ ] 15. Las sugerencias se actualizan cuando cambia el ingrediente.
+[ ] 16. Cambiar de ingrediente no sustituye automáticamente la unidad.
+[ ] 17. La vista previa utiliza el factor real y marca las estimaciones.
+[ ] 18. Guardar con un editor activo conserva el último texto escrito.
+[ ] 19. Añadir y eliminar filas conserva los valores de las demás.
+[ ] 20. Escape cierra primero el desplegable; Cancelar no guarda.
+[ ] 21. El editor de preparación y las cuatro categorías siguen funcionando.
+[ ] 22. No hay desbordamientos ni solapamientos a escalados habituales.
+[ ] 23. Los avisos y confirmaciones aparecen en español.
+46. Checklist manual de integración
+[ ] 24. Las recetas anteriores conservan cantidades, unidades, kcal y anotaciones.
+[ ] 25. Una receta abierta y guardada sin cambiar ingredientes no pierde raw_text ni pesos explícitos.
+[ ] 26. Se puede editar una unidad desconocida previamente guardada.
+[ ] 27. La revisión de recetas importadas desde PC permite seleccionar y corregir unidades.
+[ ] 28. La revisión de recetas recibidas desde móvil dispone del mismo control.
+[ ] 29. Dos filetes de ternera y 300 g se agregan en aproximadamente 600 g cuando son compatibles.
+[ ] 30. La compra descuenta correctamente 100 g de existencias del ejemplo.
+[ ] 31. Las claras de huevo, queso crema, cucharadas y puñados siguen funcionando.
+[ ] 32. Las conversiones exactas no aparecen como aproximadas.
+[ ] 33. Los factores específicos conservan prioridad sobre 1:1.
+[ ] 34. Las cantidades incompatibles se conservan; productos distintos no se fusionan.
+[ ] 35. El plan activo, sus bloqueos y existencias se conservan o se reconcilian correctamente.
+[ ] 36. Los tres periodos, refrescos y regeneración parcial funcionan.
+[ ] 37. Ambos PC conservan su vinculación y sincronizan cantidades y unidades originales.
+[ ] 38. No reaparecen parpadeos, interrupciones de escritura ni pérdidas de foco.
+[ ] 39. El QR HCQ2 se genera y se importa en iPhone sin perder listas anteriores.
+[ ] 40. El programa funciona sin Internet y sin costes adicionales.

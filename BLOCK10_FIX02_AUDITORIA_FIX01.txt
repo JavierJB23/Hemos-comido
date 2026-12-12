@@ -1,0 +1,16 @@
+11 escenarios de aceptación: resultados, identidades, aproximación y trazabilidad idénticos FIX01/FIX02.
+Carne picada de pollo : 750.0 g
+Clara de huevo : ≈ 861 g
+Harina : ≈ 122.5 g
+Huevos : 5 unidades
+Merluza : ≈ 520 g
+Miel : ≈ 41.0 g
+Peso explícito : 300 g
+Queso crema : ≈ 65 g
+Salsa de soja : ≈ 65 ml
+Ternera : ≈ 600 g
+XYZ : 2 unidades; 200 g
+Dos bases con recetas compartidas, pesos explícitos, HTML, plan mensual y existencias creadas/vinculadas por FIX01 exacto.
+Abrir la base B con FIX02 no altera el volcado SQLite; exportación mensual exacta idéntica FIX01/FIX02.
+TCP real entre intérpretes FIX01 y FIX02: autenticación, cambios independientes, convergencia y credenciales conservadas.
+Ambas bases SQLite v7 íntegras; unidad kg y montoncitos preservadas; compra idéntica; HCQ2 codificado/decodificado y matriz generada. No se ha usado iPhone físico.

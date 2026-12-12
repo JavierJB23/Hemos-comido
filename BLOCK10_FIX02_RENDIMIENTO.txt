@@ -1,0 +1,9 @@
+HEMOS COMIDO v0.1 — BLOCK 10 — FIX02 | Rendimiento capa de presentación (Linux, Python 3.13.5)
+Medición local de una ejecución con time.perf_counter y media de 30 iteraciones en escenarios repetidos.
+Opciones: 75 generales, 75–77 según ingrediente. 70 semánticas distintas; 176 claves UNITS. Se conserva el catálogo original de 332082 bytes.
+655 listas contextuales en frío: 447,117 ms (total; aprox. 0,68 ms/ingrediente).
+100 vistas previas reales: 10,177 ms de media (aprox. 0,10 ms/fila).
+100 búsquedas con caché: 22,848 ms de media.
+100 listas contextuales calientes: 0,008 ms de media.
+La UI crea un solo editor activo, no un combo por fila. Actualización de ayuda con debounce de 60 ms; índices del catálogo y opciones cacheadas, LRU acotada a 512 nombres.
+No se ha medido el rendimiento de widgets, memoria del proceso Qt ni escalados Windows (PySide6 ausente). FIX01 no tenía esta capa de presentación; no hay una medida comparable directa. El motor de agregación se conserva byte por byte y no se cambia el generador ni la compra.
