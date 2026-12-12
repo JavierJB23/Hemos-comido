@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $false)]
-    [string]$BuildName = "HEMOS_COMIDO_BLOCK10_FIX01"
+    [string]$BuildName = "HEMOS_COMIDO_BLOCK10_FIX02"
 )
 
 $ErrorActionPreference = "Stop"
