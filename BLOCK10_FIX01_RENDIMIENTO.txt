@@ -1,0 +1,15 @@
+Misma carga sintética de 31 ingredientes/slot, 30 iteraciones, Linux, trazado de memoria Python (no RAM total), tiempos sin UI.
+BUILD01
+Carga con trazado 15.153 ms; memoria retenida 553980 bytes; pico 768892 bytes; recurso 153055 bytes
+Normalización e interpretación 31 ingredientes: 0.377 ms
+7 días | 434 apariciones | 28 necesidades | agregación 6.557 ms | reconciliación 0.032 ms | compra 0.093 ms
+14 días | 868 apariciones | 28 necesidades | agregación 12.808 ms | reconciliación 0.027 ms | compra 0.092 ms
+30 días | 1860 apariciones | 28 necesidades | agregación 28.680 ms | reconciliación 0.027 ms | compra 0.090 ms
+FIX01
+Carga con trazado 30.187 ms; memoria retenida 962192 bytes; pico 1814497 bytes; recurso 332082 bytes
+Normalización e interpretación 31 ingredientes: 0.490 ms
+7 días | 434 apariciones | 23 necesidades | agregación 9.084 ms | reconciliación 0.026 ms | compra 0.077 ms
+14 días | 868 apariciones | 23 necesidades | agregación 17.606 ms | reconciliación 0.023 ms | compra 0.075 ms
+30 días | 1860 apariciones | 23 necesidades | agregación 38.694 ms | reconciliación 0.023 ms | compra 0.076 ms
+
+No medido: apertura Qt, memoria total, tamaño EXE ni lectura física iPhone.

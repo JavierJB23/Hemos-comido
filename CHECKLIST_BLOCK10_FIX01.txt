@@ -1,0 +1,35 @@
+HEMOS COMIDO — BLOCK 10 FIX01 — VALIDACIÓN WINDOWS
+55. VALIDACIÓN MANUAL PREVISTA
+Cuando compile el ejecutable Windows, comprobaré:
+1. El programa abre normalmente y no aparece ningún error de catálogo.
+2. Se conservan todas las recetas, cantidades originales, categorías y anotaciones.
+3. Clara de huevo en unidades y gramos aparece agrupada con un factor razonable.
+4. Queso crema en gramos y mililitros aparece agrupado.
+5. Las cantidades aproximadas muestran ≈ y su explicación.
+6. Si falta una densidad, la aproximación 1:1 funciona en ambos sentidos.
+7. Los factores específicos de harina, miel y aceite siguen teniendo prioridad.
+8. Carne picada pollo y carne picada de pollo aparecen agrupadas.
+9. Pollo, ternera, merluza y salmón se interpretan correctamente cuando la unidad indica la presentación.
+10. Puñados de arroz, lentejas, pasta y hojas verdes utilizan factores diferentes y razonables.
+11. Los yogures, frutas y verduras habituales admiten equivalencias por unidad o envase cuando corresponda.
+12. Los pesos explícitos tienen prioridad y no se contabilizan dos veces.
+13. No se agrupan alimentos, cortes o estados incompatibles.
+14. Los ingredientes desconocidos y al gusto siguen funcionando.
+15. Las cantidades incompatibles no se suman artificialmente y se muestran agrupadas visualmente cuando procede.
+16. Puedo consultar el origen de una conversión.
+17. Las existencias anteriores se conservan o permiten revisarse de forma segura.
+18. Puedo guardar existencias y se conservan al cerrar y abrir.
+19. La compra descuenta correctamente las existencias y no contiene cantidades negativas.
+20. HEMOS RECULADO funciona correctamente.
+21. Los menús de 7, 14 y 30 días siguen funcionando.
+22. Los bloqueos, refrescos y regeneraciones parciales funcionan sin perder datos compatibles.
+23. Las recetas compartidas no generan duplicaciones artificiales.
+24. El QR HCQ2 único continúa funcionando en el iPhone y conserva las cantidades correctas.
+25. Las listas guardadas anteriormente en el móvil permanecen disponibles.
+26. Ambos ordenadores conservan su vinculación y calculan la misma compra.
+27. Las modificaciones se sincronizan y cada ordenador funciona independientemente.
+28. No reaparecen parpadeos, pérdida de clics ni interrupciones al escribir.
+29. Si se implementan factores personalizados, puedo modificarlos, restaurarlos y sincronizarlos.
+30. El programa funciona offline y no introduce costes adicionales.
+
+Punto 29: NO APLICA, editor personalizado aplazado. No declarar STABLE antes de validar Windows, ambos PC y QR.

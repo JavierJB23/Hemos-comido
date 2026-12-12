@@ -40,3 +40,6 @@ BLOCK 08: las recetas manuales se guardan por la transacción existente de bibli
 
 ## BLOCK 10 BUILD01
 El saludo TCP es HC7SYNC3. La versión de catálogo es 1, con hash SHA-256 fijado en app/culinary.py. Se distribuye idéntico con el portable y se valida al iniciar. Una futura modificación semántica del catálogo debe actualizar versión, hash y compatibilidad del transporte conjuntamente. No cambian el formato de revisiones, identificadores, autenticación, claves ni SQLite v7. El cliente nuevo rechaza HC7SYNC1 y HC7SYNC2 antes de transmitir datos. Actualizar los dos equipos cerrados, con respaldo privado; el cliente antiguo no entiende el nuevo saludo. No se sincronizan cantidades derivadas, sino recetas y existencias como antes. El nuevo cálculo es local y determinista. Las revisiones antiguas son interpretables y no se reescriben. Resolución de claves de existencias mediante guardado explícito; no se fusiona inventario ambiguo. Sin personalizaciones de catálogo en esta entrega.
+
+## BLOCK 10 FIX01 — actualización normativa
+Catálogo v2; saludo HC7SYNC4 y hash de catálogo en saludo y token autenticado. No cambia vinculación ni formato del historial. Se rechazan catálogos incompatibles; actualizar ambos equipos cerrados y con copia privada de cada base. SQLite v7 se conserva. Ver BLOCK10_FIX01_VALIDACION.txt.
