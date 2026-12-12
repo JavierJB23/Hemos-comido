@@ -22,7 +22,7 @@ from .shopping_models import (
 from .shopping_ports import ActivePlanPantryRepository, ShoppingIngredientRepository
 
 
-from .culinary import UnitSpec, unit_spec, identity, parse_measure, aggregate, convert, Measure
+from .culinary import UnitSpec, unit_spec, identity, parse_measure, aggregate, convert, Measure, context_identity
 
 def decimal_from_user(value: str) -> Decimal:
     cleaned = value.strip().replace(",", ".")
@@ -84,7 +84,7 @@ class ShoppingRequirementService:
                     quantified[m.identity].append((m,ingredient.raw_text))
         result=[]
         for (family,name),raws in pantry.items():
-            result.append(ShoppingRequirement('pantry:'+family,name,RequirementKind.PANTRY,pantry_family=family,raw_texts=tuple(dict.fromkeys(raws))))
+            result.append(ShoppingRequirement('pantry:'+family,name,RequirementKind.PANTRY,pantry_family=family,raw_texts=tuple(sorted(set(raws)))))
         for ident,entries in quantified.items():
             groups={}
             for m,(_,raw) in zip(aggregate([m for m,_ in entries]),entries):
@@ -92,12 +92,12 @@ class ShoppingRequirementService:
                 k=f'ingredient:{ident}:{dimension}'
                 g=groups.setdefault(k,[m.name,m.unit,dimension,Decimal(0),False,[],[]])
                 g[0]=min(g[0],m.name);g[3]+=m.quantity;g[4]|=m.approximate;g[5].append(raw)
-                if m.detail:g[6].append(m.detail)
+                g[6].append(m.detail or f'{raw} → {m.quantity} {m.unit} (cantidad original/exacta)')
             for k,(name,u,dimension,q,approx,raws,details) in groups.items():
-                result.append(ShoppingRequirement(k,name,RequirementKind.QUANTIFIED,q,u,dimension,raw_texts=tuple(dict.fromkeys(raws)),approximate=approx,conversion_details=tuple(dict.fromkeys(details))))
+                result.append(ShoppingRequirement(k,name,RequirementKind.QUANTIFIED,q,u,dimension,raw_texts=tuple(sorted(set(raws))),approximate=approx,conversion_details=tuple(sorted(details))))
         for ident,values in qualitative.items():
             name=min(n for n,_ in values)
-            result.append(ShoppingRequirement('raw:'+ident,name,RequirementKind.UNQUANTIFIED,raw_texts=tuple(dict.fromkeys(raw for _,raw in values))))
+            result.append(ShoppingRequirement('raw:'+ident,name,RequirementKind.UNQUANTIFIED,raw_texts=tuple(sorted({raw for _,raw in values}))))
 
         result.sort(key=lambda req: (accentless_key(req.display_name), req.key))
         if self.logger is not None:
@@ -111,13 +111,17 @@ class ShoppingRequirementService:
         return tuple(result)
 
 
-def _stock_identity(k):
+def _stock_name(k):
     if not k.startswith('ingredient:'):return None
     # Old dimensions for physical units contain a colon. Split at the first one.
     body=k[len('ingredient:'):]
     for marker in (':unit:',':mass',':volume',':count',':unitless'):
-        if marker in body:return identity(body.rsplit(marker,1)[0])[0]
-    return identity(body.rsplit(':',1)[0])[0]
+        if marker in body:return body.rsplit(marker,1)[0]
+    return body.rsplit(':',1)[0]
+
+def _stock_identity(k):
+    name=_stock_name(k)
+    return context_identity(name)[0] if name is not None else None
 
 
 def stock_candidates(requirements,entry):
@@ -129,9 +133,14 @@ def stock_candidates(requirements,entry):
     for r in requirements:
         if r.kind!=RequirementKind.QUANTIFIED or _stock_identity(r.key)!=ident:continue
         spec=unit_spec(entry.unit);q=entry.available_quantity or Decimal(0)
+        implicit=context_identity(_stock_name(entry.key))[4]
+        if implicit and spec.dimension=='count':spec=unit_spec(implicit)
         m=Measure(ident,r.display_name,q*spec.factor,spec.base_unit,spec.dimension,spec.kind!='exact')
-        # Never use a generic standard for a saved explicitly sized stock row.
-        if entry.key.count(':')>2 and entry.key.rsplit(':',1)[-1] in ('pequeña','grande'):continue
+        # Preserve the size of the original stock rather than applying the standard.
+        suffix=entry.key.rsplit(':',1)[-1]
+        if suffix in ('pequeña','grande'):
+            if r.unit not in ('g','ml'):continue
+            m=Measure(ident,r.display_name,q*spec.factor,spec.base_unit,spec.dimension,spec.kind!='exact',size=' '+suffix)
         c=convert(m,r.unit or '')
         if c is not None:result.append((r,c.quantity,c.approximate))
     return result
@@ -252,7 +261,7 @@ class ShoppingListService:
                     quantity=missing,
                     unit=requirement.unit,
                     approximate=requirement.approximate or bool(entry and entry.approximate),
-                    conversion_details=requirement.conversion_details,
+                    conversion_details=requirement.conversion_details + ((f"Existencias convertidas: {entry.available_quantity} {entry.unit} (aproximado); originales: " + "; ".join(f"{e.available_quantity} {e.unit}" for e in entry.original_stock),) if entry and entry.approximate else ()),
                 )
             )
 

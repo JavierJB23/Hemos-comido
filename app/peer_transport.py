@@ -26,11 +26,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 from .unicode_names import valid_name
+from .culinary import CATALOG_VERSION, CATALOG_SHA256
+
+def catalog_token():
+    return f"{CATALOG_VERSION}:{CATALOG_SHA256}"
 from .peer_sync import SyncStore, canonical, valid_uuid, valid_hash, require, fields, MAX_BYTES, PROTOCOL
 
 DISCOVERY_PORT=47872
 TCP_PORT=47873
-MAGIC=b'HC7SYNC3'
+MAGIC=b'HC7SYNC4'
 DOMAIN=b'HemosComido peer protocol v1\0'
 MAX_REQUEST=2*1024*1024
 SOCKET_TIMEOUT=3.0
@@ -204,17 +208,18 @@ class _Handler(socketserver.BaseRequestHandler):
     def handle(self):
         o=self.server.owner;s=self.request
         s.settimeout(SOCKET_TIMEOUT)
-        challenge=PRESENCE_MAGIC+secrets.token_bytes(24) if o.presence_capable else secrets.token_bytes(32);s.sendall(MAGIC+challenge)
+        challenge=PRESENCE_MAGIC+secrets.token_bytes(24) if o.presence_capable else secrets.token_bytes(32);s.sendall(MAGIC+challenge+bytes.fromhex(CATALOG_SHA256))
         req=verify_signed(o.pairing,challenge,b'request',unseal(o.pairing,challenge,b'request',read_frame(s,MAX_REQUEST)))
         extended=o.presence_capable and 'name' in req
-        fields(req,('device','target','have','port','public')+ (('name',) if extended else ()));require(valid_uuid(req['device']) and req['device']!=o.device)
+        fields(req,('device','target','have','port','public','catalog')+ (('name',) if extended else ()));require(valid_uuid(req['device']) and req['device']!=o.device)
+        if req['catalog']!=catalog_token():raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (catálogo incompatible)')
         name=clean_name(req['name']) if extended else None
         require(type(req['port']) is int and 1<=req['port']<=65535)
         require(req['target'] in ('',o.device),'El destinatario no coincide')
         o.store.authorize_peer(req['device'],req['public'])
         o.remember(req['device'],self.client_address[0],req['port'])
         o.store.capture()
-        body=dict(device=o.device,bundle=o.store.bundle(req['have']))
+        body=dict(device=o.device,bundle=o.store.bundle(req['have']),catalog=catalog_token())
         if extended:body['name']=o.local_name()
         value=signed(o.pairing,o.signer,challenge,b'response',body)
         send_frame(s,seal(o.pairing,challenge,b'response',value),MAX_BYTES+4096)
@@ -343,17 +348,20 @@ class PeerEndpoint:
         if pinned and target: require(target==pinned,'Dispositivo distinto al vinculado')
         with socket.create_connection((ip,port),timeout=SOCKET_TIMEOUT) as s:
             hello=read_exact(s,len(MAGIC)+32)
-            if hello.startswith((b'HC7SYNC1',b'HC7SYNC2')):
+            if hello.startswith((b'HC7SYNC1',b'HC7SYNC2',b'HC7SYNC3')):
                 raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (versiones incompatibles)')
             require(hello.startswith(MAGIC),'Servicio incompatible')
             challenge=hello[len(MAGIC):]
+            if read_exact(s,32)!=bytes.fromhex(CATALOG_SHA256):
+                raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (catálogo incompatible)')
             extended=self.presence_capable and challenge.startswith(PRESENCE_MAGIC)
-            body=dict(device=self.device,target=target or pinned,have=self.store.manifest(),port=self.port)
+            body=dict(device=self.device,target=target or pinned,have=self.store.manifest(),port=self.port,catalog=catalog_token())
             if extended:body['name']=self.local_name()
             req=signed(self.pairing,self.signer,challenge,b'request',body)
             send_frame(s,seal(self.pairing,challenge,b'request',req),MAX_REQUEST)
             result=verify_signed(self.pairing,challenge,b'response',unseal(self.pairing,challenge,b'response',read_frame(s,MAX_BYTES+4096)))
-            fields(result,('device','bundle','public')+(('name',) if extended else ()));d=result['device'];require(valid_uuid(d) and d!=self.device)
+            fields(result,('device','bundle','public','catalog')+(('name',) if extended else ()));d=result['device'];require(valid_uuid(d) and d!=self.device)
+            if result['catalog']!=catalog_token():raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (catálogo incompatible)')
             name=clean_name(result['name']) if extended else None
             fields(result['bundle'],('head','revisions'));require(valid_hash(result['bundle']['head']) and isinstance(result['bundle']['revisions'],list))
             require(not (target or pinned) or d==(target or pinned),'Dispositivo distinto al vinculado')

@@ -160,7 +160,7 @@ class SQLiteActivePlanPantryRepository:
 def backup_before_block10(path):
     """One local, consistent safety copy before opening an existing installation."""
     import os
-    path=Path(path);target=path.with_name(path.name+'.pre-block10.bak')
+    path=Path(path);target=path.with_name(path.name+'.pre-block10-fix01.bak')
     if not path.is_file() or target.exists():return None
     tmp=target.with_suffix('.tmp')
     source=sqlite3.connect(path);destination=sqlite3.connect(tmp)

@@ -2147,7 +2147,7 @@ class PantryPage(BackgroundImagePage):
         )
         number_validator = QRegularExpressionValidator(QRegularExpression(r"^\d*(?:[\.,]\d{0,4})?$"), self)
 
-        for requirement in requirements:
+        for requirement, destination, grouped in _ingredient_visual_groups(self.rows_layout,requirements,1010):
             row = QFrame()
             row.setObjectName("PantryRequirementRow")
             row.setMinimumWidth(720)
@@ -2166,7 +2166,8 @@ class PantryPage(BackgroundImagePage):
             layout.setColumnStretch(3, 0)
             layout.setColumnStretch(4, 0)
 
-            name = QLabel(requirement.display_name)
+            name = QLabel("" if grouped else requirement.display_name)
+            name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             name.setMinimumWidth(190)
             name.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {TEXT}; background: transparent;")
@@ -2191,7 +2192,10 @@ class PantryPage(BackgroundImagePage):
                 combo.currentIndexChanged.connect(lambda *_: setattr(self,"sync_dirty",True))
                 layout.addWidget(combo, 0, 3, 1, 2)
             elif requirement.kind == RequirementKind.QUANTIFIED:
-                required_text = decimal_text_es(requirement.required_quantity or Decimal("0"))
+                required_value = requirement.required_quantity or Decimal("0")
+                if requirement.approximate and required_value >= Decimal("0.001"):
+                    required_value=required_value.quantize(Decimal("0.001"))
+                required_text = decimal_text_es(required_value)
                 need = QLabel(f"Necesitamos: {'≈ ' if requirement.approximate else ''}{required_text} {requirement.unit or ''}".strip())
                 if requirement.conversion_details:need.setToolTip('\n'.join(requirement.conversion_details))
                 need.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
@@ -2238,7 +2242,7 @@ class PantryPage(BackgroundImagePage):
                 fallback.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
                 layout.addWidget(fallback, 0, 1, 1, 4)
 
-            self.rows_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
+            destination.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
         self.rows_layout.addStretch(1)
 
     def sync_refresh(self):
@@ -2332,6 +2336,27 @@ class PantryPage(BackgroundImagePage):
         finally:
             self.reset_button.setEnabled(True)
             self.save_button.setEnabled(True)
+
+
+def _ingredient_visual_groups(rows_layout, entries, maximum_width):
+    """One visual block per repeated display name, independent mathematical rows."""
+    from collections import Counter
+    counts=Counter(x.display_name for x in entries)
+    layouts={}
+    for item in entries:
+        name=item.display_name
+        if counts[name]==1:
+            yield item,rows_layout,False
+            continue
+        if name not in layouts:
+            group=QFrame();group.setObjectName("CulinaryIngredientGroup")
+            group.setMaximumWidth(maximum_width)
+            group.setStyleSheet("QFrame#CulinaryIngredientGroup {background:rgba(255,253,248,224); border:1px solid rgba(224,214,199,155); border-radius:13px;}")
+            layout=QVBoxLayout(group);layout.setContentsMargins(8,8,8,8);layout.setSpacing(3)
+            title=QLabel(name);title.setTextFormat(Qt.TextFormat.PlainText);title.setWordWrap(True)
+            title.setStyleSheet(f"font-size:14px;font-weight:700;color:{TEXT};background:transparent;padding:4px 8px;")
+            layout.addWidget(title);rows_layout.addWidget(group,0,Qt.AlignmentFlag.AlignHCenter);layouts[name]=layout
+        yield item,layouts[name],True
 
 
 class ShoppingListPage(BackgroundImagePage):
@@ -2499,7 +2524,7 @@ class ShoppingListPage(BackgroundImagePage):
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty.setStyleSheet(f"font-size: 14px; color: {MUTED}; padding: 24px; background: transparent;")
             self.rows_layout.addWidget(empty)
-        for item in shopping_list.items:
+        for item, destination, grouped in _ingredient_visual_groups(self.rows_layout,shopping_list.items,850):
             row = QFrame()
             row.setObjectName("ShoppingListRow")
             row.setMinimumWidth(600)
@@ -2511,7 +2536,8 @@ class ShoppingListPage(BackgroundImagePage):
             layout = QHBoxLayout(row)
             layout.setContentsMargins(16, 9, 16, 9)
             layout.setSpacing(18)
-            label = QLabel(item.display_name)
+            label = QLabel("" if grouped and item.kind!=RequirementKind.PANTRY else "Al gusto / despensa" if grouped else item.display_name)
+            label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
             label.setStyleSheet(f"font-size: 14px; font-weight: 680; color: {TEXT}; background: transparent;")
             layout.addWidget(label, 4)
@@ -2529,7 +2555,7 @@ class ShoppingListPage(BackgroundImagePage):
                 raw.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 raw.setStyleSheet(f"font-size: 12px; color: {MUTED}; background: transparent;")
                 layout.addWidget(raw, 2)
-            self.rows_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
+            destination.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
         self.rows_layout.addStretch(1)
 
 
@@ -2548,7 +2574,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 10 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 10 FIX01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():

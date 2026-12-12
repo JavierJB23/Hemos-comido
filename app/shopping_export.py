@@ -22,7 +22,7 @@ def _id(value):
 
 
 def export_list(plan, shopping_list, *, period_type=None, end_date=None, created_at=None, recipe_keys=None):
-    """Use exactly the rows rendered by Windows, including its existing display units."""
+    """Use the same rows and scale as Windows, without display-only rounding."""
     period_type = period_type or getattr(plan, "period_type", "weekly")
     end = end_date or max((slot.slot_date for slot in plan.slots), default=plan.start_date)
     plan_id = _id([period_type, plan.start_date.isoformat(), end.isoformat(), str(plan.generation_seed),
@@ -31,7 +31,7 @@ def export_list(plan, shopping_list, *, period_type=None, end_date=None, created
     for item in shopping_list.items:
         quantity, unit, detail = None, None, None
         if item.kind == RequirementKind.QUANTIFIED and item.quantity is not None:
-            quantity, unit = display_quantity(item.quantity, item.unit, item.approximate)
+            quantity, unit = display_quantity(item.quantity, item.unit, False)
             quantity = quantity.replace(',', '.')
         elif item.kind == RequirementKind.UNQUANTIFIED and item.raw_texts:
             detail = item.raw_texts[0]

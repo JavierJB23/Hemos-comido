@@ -217,16 +217,21 @@ def _ingredient(line, *, ocr_list=False, list_evidence=False, strong_letter_evid
         from .culinary import identity
         n=m.group(2).strip()
         if identity(n)[3]:return IngredientDraft(n,m.group(1),'unidad',line)
-    m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+(yogures?|tarrinas? de yogur(?: natural)?)\s+de\s+(\d+(?:[.,]\d+)?)\s*(g|gramos?|kg)(?:\s+cada un[oa])?',clean,re.I)
-    if m:return IngredientDraft('Yogur natural' if 'natural' in m.group(2) else 'Yogur',m.group(1),'unidad',line)
+    m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+(yogures?(?:\s+(?:natural(?:es)?|proteicos?|griegos?|desnatados?))?|tarrinas? de yogur(?:\s+(?:natural|proteico|griego|desnatado))?)\s+de\s+(\d+(?:[.,]\d+)?)\s*(g|gramos?|kg)(?:\s+cada un[oa])?',clean,re.I)
+    if m:
+        name=re.sub(r'^tarrinas? de ','',m.group(2),flags=re.I)
+        return IngredientDraft(name,m.group(1),'unidad',line)
     m=re.fullmatch(r'(\d+(?:[.,]\d+)?)\s+(tazas?|vasos?)\s+de\s+(\d+(?:[.,]\d+)?)\s*(ml|mililitros?)\s+de\s+(.+)',clean,re.I)
     if m:return IngredientDraft(m.group(5),decimal_text(culinary_amount(m.group(1))[0]*culinary_amount(m.group(3))[0]),'ml',line)
+    # A spoon/cup plus half (before the normal parser can mistake 'y media' for a food).
+    m=re.fullmatch(r'(un|una|uno|dos|tres|\d+)\s+(cucharadas?|cucharaditas?|tazas?|vasos?|puñados?)\s+y\s+medi[oa]\s+(?:de\s+)?(.+)',clean,re.I)
+    if m:return IngredientDraft(m.group(3),decimal_text(culinary_amount(m.group(1))[0]+Decimal('0.5')),unit(m.group(2)),line)
     # A bare half of a known food is a physical half-unit.
     m=re.fullmatch(r'(medio|media|un cuarto|tres cuartos|[¼½¾⅓⅔])\s+(?:de\s+)?(.+)',clean,re.I)
     if m:
         from .culinary import identity
         if identity(m.group(2))[3]:return IngredientDraft(m.group(2),decimal_text(culinary_amount(m.group(1))[0]),'unidad',line)
-    extended = re.compile(r'(?P<q>'+AMOUNT_PATTERN+r')\s*(?P<u>filetes?|lomos?|rodajas?|puñados?|pizcas?|chorritos?|docenas?|tarrinas?|tarros?|paquetes?|sobres?|briks?|botellas?|bandejas?|bolsas?|ramas?|hojas?|manojos?|cabezas?|cdas?|cdtas?|tbsp|tsp|cup|cl|dl|cc|mg|'+UNITS[3:-1]+r')(?!\w)',re.I)
+    extended = re.compile(r'(?P<q>'+AMOUNT_PATTERN+r')\s*(?P<u>cucharadas?\s+(?:soperas?|rasas?|colmadas?)|cucharaditas?\s+(?:rasas?|colmadas?|de cafe|de café|de postre)|filetes?\s+(?:pequeñ[oa]s?|grandes?|median[oa]s?|finos?|gruesos?)|vasos?\s+(?:pequeños?|grandes?)|tazas?\s+(?:metricas?|métricas?|estadounidenses?)|filetes?|lomos?|rodajas?|puñados?|pizcas?|chorritos?|docenas?|tarrinas?|tarros?|paquetes?|sobres?|briks?|botellas?|bandejas?|bolsas?|ramas?|hojas?|manojos?|cabezas?|tallos?|ramilletes?|racimos?|bolas?|láminas?|laminas?|nidos?|tiras?|tacos?|dados?|gajos?|cuñas?|porciones?|tabletas?|anillas?|tentáculos?|tentaculos?|envases?|cdas?|cdtas?|tbsp|tsp|cup|cl|dl|cc|mg|'+UNITS[3:-1]+r')(?!\w)',re.I)
     matches = list(extended.finditer(clean))
     if not matches:
         from .culinary import identity

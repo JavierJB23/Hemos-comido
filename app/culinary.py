@@ -1,12 +1,12 @@
 """Deterministic offline culinary identity and conversion; no recipe writes."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal as D, InvalidOperation
 from functools import lru_cache
 import json,re,unicodedata,hashlib
 from .resources import resource_path
 from .pantry_catalog import accentless_key
-CATALOG_VERSION=1
-CATALOG_SHA256='720951b7b8aa9ca5034badb9c54c79f68161d10e2739788c3d381396d33389e3'
+CATALOG_VERSION=2
+CATALOG_SHA256='ebe95a816d15acb3e7330f19f82510bd9473e49ed638fcc00164078ac306d6ea'
 
 def key(s):
     # Keep meaningful punctuation inside names (e.g. 0%, gluten-free).
@@ -37,13 +37,14 @@ units('count','unidades',1,'unidad|unidades|ud|uds|pieza|piezas')
 units('count','unidades',12,'docena|docenas')
 units('count','unidades',6,'media docena|medias docenas')
 units('volume','ml',15,'cucharada|cucharadas|cucharada sopera|cucharadas soperas|cucharada rasa|cucharadas rasas|cda|cdas|tbsp','conventional')
-units('volume','ml',5,'cucharadita|cucharaditas|cdta|cdtas|cdita|tsp','conventional')
+units('volume','ml',5,'cucharadita|cucharaditas|cucharadita rasa|cucharaditas rasas|cdta|cdtas|cdita|cditas|tsp','conventional')
 units('volume','ml',250,'taza|tazas|taza metrica','conventional')
 units('volume','ml',240,'cup|cups|taza estadounidense','conventional')
 units('volume','ml',200,'vaso|vasos','approximate')
-PHYSICAL={'filete':'filetes','lomo':'lomos','rodaja':'rodajas','loncha':'lonchas','rebanada':'rebanadas','porcion':'porciones','diente':'dientes','cabeza':'cabezas','tallo':'tallos','rama':'ramas','ramita':'ramitas','hoja':'hojas','manojo':'manojos','ramillete':'ramilletes','racimo':'racimos','bola':'bolas','lamina':'láminas','nido':'nidos','tira':'tiras','taco':'tacos','dado':'dados','gajo':'gajos','cuña':'cuñas','puñado':'puñados','pizca':'pizcas','pellizco':'pellizcos','chorrito':'chorritos','chorro':'chorros','lata':'latas','bote':'botes','tarro':'tarros','bolsa':'bolsas','bandeja':'bandejas','paquete':'paquetes','sobre':'sobres','brik':'briks','brick':'briks','botella':'botellas','tarrina':'tarrinas','tableta':'tabletas','cucharada colmada':'cucharadas colmadas','onza':'onzas','anilla':'anillas','tentaculo':'tentáculos'}
+PHYSICAL={'filete':'filetes','lomo':'lomos','rodaja':'rodajas','loncha':'lonchas','rebanada':'rebanadas','porcion':'porciones','diente':'dientes','cabeza':'cabezas','tallo':'tallos','rama':'ramas','ramita':'ramitas','hoja':'hojas','manojo':'manojos','ramillete':'ramilletes','racimo':'racimos','bola':'bolas','lamina':'láminas','nido':'nidos','tira':'tiras','taco':'tacos','dado':'dados','gajo':'gajos','cuña':'cuñas','puñado':'puñados','pizca':'pizcas','pellizco':'pellizcos','chorrito':'chorritos','chorro':'chorros','lata':'latas','bote':'botes','tarro':'tarros','bolsa':'bolsas','bandeja':'bandejas','paquete':'paquetes','sobre':'sobres','brik':'briks','brick':'briks','botella':'botellas','tarrina':'tarrinas','tableta':'tabletas','cucharada colmada':'cucharadas colmadas','onza':'onzas','anilla':'anillas','tentaculo':'tentáculos','chuleta':'chuletas','hamburguesa':'hamburguesas','albondiga':'albóndigas','envase':'envases','cucharadita de cafe':'cucharaditas de café','cucharadita de postre':'cucharaditas de postre','cuchara de postre':'cucharas de postre','cucharadita colmada':'cucharaditas colmadas','punta de cuchillo':'puntas de cuchillo','barra':'barras'}
 for singular,plural in PHYSICAL.items():
     units('unit:'+key(plural),plural,1,singular+'|'+plural)
+# Distinguish unspecified household coffee/dessert spoons from measuring spoons.
 # Preserve old dimension identifiers for nonstandard units, with aliases unified.
 def unit_spec(unit):
     k=key(unit)
@@ -84,10 +85,16 @@ def load_catalog(path, *, report=False):
             v=D(f['factor'])
             if not v.is_finite() or not 0<v<=10000 or f['target'] not in ('g','ml') or not f['source']:raise ValueError('Factor inválido: '+i)
             base=u.removesuffix(' pequeña').removesuffix(' grande')
-            if key(base) not in UNITS or (base in ('filetes','lonchas','dientes','puñados','cucharadas') and v>({'filetes':600,'lonchas':150,'dientes':30,'puñados':200,'cucharadas':100}[base])):raise ValueError('Unidad o magnitud incoherente: '+i+' '+u)
+            if key(base) not in UNITS or base in ('g','ml') or (base in ('filetes','lonchas','dientes','puñados','cucharadas') and v>({'filetes':600,'lonchas':150,'dientes':30,'puñados':200,'cucharadas':100}[base])):raise ValueError('Unidad o magnitud incoherente: '+i+' '+u)
         if 'density' in r:
             v=D(r['density']['factor'])
             if not v.is_finite() or not 0<v<=3 or not r['density']['source']:raise ValueError('Densidad inválida: '+i)
+    for i,r in records.items():
+        if 'context_identity' in r:
+            dest=records.get(r['context_identity'])
+            if not dest or dest is r or 'context_identity' in dest or dest['family']!=r['family']:
+                raise ValueError('Contexto incompatible o circular: '+i)
+            if key(r.get('implicit_unit','')) not in UNITS:raise ValueError('Medida contextual inválida: '+i)
     if report:
         print(f"Validación correcta | Versión: {obj['version']} | Identidades: {len(records)}",flush=True)
     return records,index
@@ -108,6 +115,15 @@ def identity(name):
     if r:return r['id'],r['name'],size,r
     return k,name.strip(),'',{}
 
+def context_identity(name):
+    """Resolve product separately from presentation of the measure. No menu-dependent inference."""
+    i,display,size,r=identity(name)
+    target=r.get('context_identity')
+    if target:
+        dest=catalog()[0][target]
+        return target,dest['name'],size,dest,r.get('implicit_unit','')
+    return i,display,size,r,''
+
 @dataclass(frozen=True)
 class Measure:
     identity:str
@@ -118,6 +134,9 @@ class Measure:
     approximate:bool=False
     detail:str=''
     size:str=''
+    source_unit:str=''
+    source_quantity:D|None=None
+    blocked:bool=False
 
 # Explicit weight only for clear parentheses / each / total. If net only in canned goods,
 # retain original measure instead of assuming drained weight.
@@ -128,7 +147,14 @@ RANGE=re.compile(r'(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:[-–]|\ba\b|\bo\b|\by\b)\s*(\d
 def _decimal(s):return D(s.replace(',','.'))
 def parse_measure(ing):
     n=ing.name; q=ing.quantity; u=ing.unit_raw or ing.unit_normalized or ''; raw=ing.raw_text or ''
-    i,display,size,r=identity(n); spec=unit_spec(u); approx=False; detail=''
+    i,display,size,r,implicit=context_identity(n); spec=unit_spec(u); approx=False; detail=''
+    if implicit and spec.dimension=='count':
+        spec=replace(unit_spec(implicit),factor=spec.factor)
+    um=SIZE.search(key(u))
+    if um:
+        base=unit_spec(key(u)[:um.start()]); sz=um.group(1)
+        suffix=' pequeña' if sz.startswith('pequen') else ' grande' if sz.startswith('grande') else '' if sz.startswith(('median','normal')) else ' '+sz
+        if base.base_unit+suffix in r.get('factors',{}):spec=base;size=suffix
     # Raw alternatives may be stale after editing; require the explicit primary
     # quantity/unit in raw to agree with the structured value, or a mass alternative
     # already chosen by the import parser. Current structured value has priority.
@@ -136,17 +162,17 @@ def parse_measure(ing):
     if m and q is not None:
         explicit=unit_spec(m.group(2)); x=_decimal(m.group(1)); qualifier=' '.join(z or '' for z in m.groups()[2:])
         prefix=raw[:m.start()]; primary=re.search(r'(?<![\d.,])(\d+(?:[.,]\d+)?)\s*([^\d:()]+)',prefix.split(':',1)[-1])
-        compatible=primary and _decimal(primary.group(1))==q and (key(u) in key(primary.group(2)) or spec.dimension=='count')
+        compatible=primary and _decimal(primary.group(1))==q and (key(u) in key(primary.group(2)) or unit_spec(u).dimension=='count' or key(spec.base_unit) in key(primary.group(2)))
         canned=any(w in key(prefix) for w in ('lata','bote','tarro','conserva')) or spec.base_unit in ('latas','botes','tarros')
         if compatible and (not canned or 'escurrid' in qualifier):
             if canned and i in ('atún','atun','atún en conserva','atun en conserva'):
                 i,display,size,r=identity('Atún escurrido')
-            each=bool('cada' in qualifier or (m.re is EACH and spec.base_unit in ('unidades','latas','botes','tarros','tazas','tarrinas')))
+            each=bool('cada' in qualifier or (m.re is EACH and spec.base_unit in ('unidades','latas','botes','tarros','tazas','tarrinas','filetes','lomos','rodajas')))
             if m.re is EXPLICIT or each or 'total' in qualifier:
                 return Measure(i,display,x*explicit.factor*(q if each else 1),explicit.base_unit,explicit.dimension,False,raw+' → peso explícito',size)
     if spec.base_unit in ('latas','botes','tarros') and i in ('atún','atun'):
         i,display,size,r=identity('Atún en conserva')
-    if q is None:
+    if q is None or key(u) in ('al gusto','opcional','cantidad necesaria','sin cantidad indicada','c/n','algusto'):
         return Measure(i,display,None,u,'qualitative',False,raw,size)
     if not q.is_finite() or q<0:return Measure(i,display,None,u,'qualitative',False,raw,size)
     if spec.kind!='exact':approx=True
@@ -156,39 +182,53 @@ def parse_measure(ing):
         if estimated:detail=raw+' → estimación de cantidad'
     if spec.kind!='exact' or spec.factor!=1:detail=f'{raw} → {q*spec.factor} {spec.base_unit} ({spec.kind})'
     # Keep raw unknown measures; known conventional volumes are valid even for unknown solids.
-    return Measure(i,display,q*spec.factor,spec.base_unit,spec.dimension,approx,detail,size)
+    source_unit='cucharadas' if spec.kind=='conventional' and spec.factor==15 else 'cucharaditas' if spec.kind=='conventional' and spec.factor==5 else ''
+    blocked=spec.base_unit in ('latas','botes','tarros') and bool(re.search(r'\b(?:net[oa]s?|brut[oa]s?)\b',key(raw))) and 'escurrid' not in key(raw)
+    return Measure(i,display,q*spec.factor,spec.base_unit,spec.dimension,approx,detail,'' if spec.dimension in ('mass','volume') else size,source_unit,q if source_unit else None,blocked)
 
 def convert(m,target):
-    """Return converted measure or None, never assume an unknown density."""
+    """Direct factor, density, then 1:1 ONLY between mass and volume."""
     if m.quantity is None:return None
-    if m.unit==target and not m.size:return m
+    if m.unit==target and (not m.size or target in ('g','ml')):
+        return replace(m,size='') if target in ('g','ml') else m
+    if m.blocked:return None
     r=catalog()[0].get(m.identity,{})
-    if m.unit==target:return Measure(m.identity,m.name,m.quantity,m.unit,m.dimension,m.approximate,m.detail,'') if target in ('g','ml') else m
-    f=r.get('factors',{}).get(m.unit+m.size)
-    if f and f['target']==target:
-        factor=D(f['factor']);return Measure(m.identity,m.name,m.quantity*factor,target,'mass' if target=='g' else 'volume',True,f'{m.detail or str(m.quantity)+" "+m.unit} × {factor} {target}/{m.unit} · {f["source"]}')
-    inverse=r.get('factors',{}).get(target)
+    factors=r.get('factors',{})
+    direct=factors.get(m.source_unit) if m.source_unit and m.source_quantity is not None else None
+    if direct and target=='g' and direct['target']=='g':
+        factor=D(direct['factor']);return Measure(m.identity,m.name,m.source_quantity*factor,'g','mass',True,f'{m.detail or m.name} · {m.source_quantity} {m.source_unit} × {factor} g/{m.source_unit} · {direct["source"]}')
+    f=factors.get(m.unit+m.size)
+    if f:
+        factor=D(f['factor']); dest=f['target']
+        intermediate=Measure(m.identity,m.name,m.quantity*factor,dest,'mass' if dest=='g' else 'volume',True,f'{m.detail or str(m.quantity)+" "+m.unit} × {factor} {dest}/{m.unit} · {f["source"]}')
+        if dest==target:return intermediate
+        if target in ('g','ml'):return convert(intermediate,target)
+    inverse=factors.get(target)
     if inverse and inverse['target']==m.unit and not m.size:
         factor=D(inverse['factor']);spec=unit_spec(target)
-        return Measure(m.identity,m.name,m.quantity/factor,target,spec.dimension,True,f'{m.quantity} {m.unit} ÷ {factor} · {inverse["source"]}')
-    density=r.get('density')
-    if density and (m.unit,target) in (('ml','g'),('g','ml')):
-        factor=D(density['factor']);q=m.quantity*factor if target=='g' else m.quantity/factor
-        return Measure(m.identity,m.name,q,target,'mass' if target=='g' else 'volume',True,f'{m.detail or str(m.quantity)+" "+m.unit} · densidad {factor} g/ml · {density["source"]}')
+        return Measure(m.identity,m.name,m.quantity/factor,target,spec.dimension,True,f'{m.detail or str(m.quantity)+" "+m.unit} ÷ {factor} · {inverse["source"]}')
+    if (m.unit,target) in (('ml','g'),('g','ml')):
+        density=r.get('density')
+        factor=D(density['factor']) if density else D(1)
+        q=m.quantity*factor if target=='g' else m.quantity/factor
+        reason=f'densidad {factor} g/ml · {density["source"]}' if density else 'respaldo universal 1:1 (1 ml ≈ 1 g; aproximación doméstica, no densidad verificada)'
+        return Measure(m.identity,m.name,q,target,'mass' if target=='g' else 'volume',True,f'{m.detail or str(m.quantity)+" "+m.unit} · {reason} → {q} {target}')
     return None
 
+
 def aggregate(measures):
-    # Same unit stays in natural units, unless conventional volumes of a solid or
-    # sizes need converting; different units merge only with ingredient-specific factors.
     if not measures:return []
     r=catalog()[0].get(measures[0].identity,{})
-    unitset={m.unit for m in measures}; liquid=r.get('family') in ('liquidos','grasas') and measures[0].identity not in ('mantequilla','margarina','ghee','manteca de cerdo') or measures[0].identity.startswith(('leche','salsa de soja','vinagre','caldo','zumo'))
-    target='ml' if liquid else 'g'
-    if len(unitset)==1 and not any(m.size for m in measures) and not (unitset=={'ml'} and not liquid and all(m.approximate for m in measures) and r.get('density')):return measures
-    # Preserve exact quantities as preferred dimension when no other base is present.
-    if unitset=={'ml'} and liquid:return measures
-    if 'g' not in unitset and 'ml' in unitset and not any(m.unit not in ('g','ml') for m in measures) and not r.get('density'):return measures
-    # if only sizes of same product, convert to grams; unknown sizes remain separated upstream
+    unitset={m.unit for m in measures}
+    target='ml' if r.get('preferred_unit')=='ml' else 'g'
+    if len(unitset)==1 and not any(m.size for m in measures):
+        if unitset.issubset({'puñados','pizcas','chorritos','cucharadas colmadas','cucharaditas colmadas','pellizcos','chorros'}):
+            return [convert(m,target) or m for m in measures]
+        if unitset!={'ml'} or target=='ml' or not all(m.approximate for m in measures) or not (r.get('density') or any(r.get('factors',{}).get(m.source_unit) for m in measures)):
+            return measures
+        return [convert(m,'g') or m for m in measures]
+    if unitset.intersection(('g','ml'))=={'ml'} and not any(convert(m,'ml') for m in measures if m.unit not in ('g','ml')):
+        return measures
     return [convert(m,target) or m for m in measures]
 
 
@@ -198,7 +238,7 @@ def culinary_amount(text):
     v=str(text).strip().lower().replace(',', '.')
     v=re.sub(r'(?<=\d)([¼½¾⅓⅔])',r' \1',v)
     for a,b in {'¼':'1/4','½':'1/2','¾':'3/4','⅓':'1/3','⅔':'2/3'}.items():v=v.replace(a,b)
-    words={'medio':'0.5','media':'0.5','un cuarto':'0.25','tres cuartos':'0.75','una y media':'1.5','uno y medio':'1.5','dos y media':'2.5','dos y medio':'2.5'}
+    words={'un':'1','una':'1','uno':'1','dos':'2','tres':'3','cuatro':'4','cinco':'5','seis':'6','siete':'7','ocho':'8','nueve':'9','diez':'10','medio':'0.5','media':'0.5','un cuarto':'0.25','tres cuartos':'0.75','una y media':'1.5','uno y medio':'1.5','dos y media':'2.5','dos y medio':'2.5'}
     v=words.get(v,v)
     approx=False
     if v.startswith('aproximadamente '):v=v[16:].strip();approx=True
@@ -218,7 +258,7 @@ def culinary_amount(text):
     if not q.is_finite() or not 0<=q<=D('10000000') or q.as_tuple().exponent < -12:raise ValueError('Cantidad no válida.')
     return q,approx
 
-AMOUNT_PATTERN=r'(?:aproximadamente\s+\d+(?:[.,]\d+)?|(?:entre\s+)?\d+(?:[.,]\d+)?\s*(?:[-–]|\s+a\s+|\s+o\s+|\s+y\s+)\s*\d+(?:[.,]\d+)?|\d+\s+\d+/\d+|\d+/\d+|\d*\s*[¼½¾⅓⅔]|una y media|dos y media|un cuarto|tres cuartos|medio|media|\d+(?:[.,]\d+)?)'
+AMOUNT_PATTERN=r'(?:aproximadamente\s+\d+(?:[.,]\d+)?|(?:entre\s+)?\d+(?:[.,]\d+)?\s*(?:[-–]|\s+a\s+|\s+o\s+|\s+y\s+)\s*\d+(?:[.,]\d+)?|\d+\s+\d+/\d+|\d+/\d+|\d*\s*[¼½¾⅓⅔]|una y media|dos y media|un cuarto|tres cuartos|medio|media|\b(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b|\d+(?:[.,]\d+)?)'
 
 def original_amount(raw,quantity):
     """Recover original expression only when consistent with saved numeric amount."""
