@@ -10,7 +10,7 @@ from .modern_controls import ModernComboBox
 from .resources import resource_path
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QLineEdit, QTableWidgetItem, QHeaderView, QPlainTextEdit,
-    QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget)
+    QProgressBar, QSplitter, QAbstractItemView, QToolButton, QTabWidget, QWidget)
 from .models import MealType, RECIPE_TYPES
 from .rich_text_editor import RichTextEditor
 from .recipe_notes import RecipeNote
@@ -153,12 +153,15 @@ class RecipeReviewDialog(QDialog):
         self.kcal=QLineEdit(); self.kcal.setPlaceholderText('Opcional'); self.kcal.setAccessibleName('Kcal'); self.kcal.setMaximumWidth(110)
         form.addWidget(QLabel('Receta')); form.addWidget(self.name,1); form.addWidget(self.kind); form.addWidget(QLabel('Kcal')); form.addWidget(self.kcal); layout.addLayout(form)
         split=QSplitter(Qt.Orientation.Horizontal)
-        self.table=IngredientTable(0,4); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad','Texto de origen'])
-        self.table.verticalHeader().hide(); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table=IngredientTable(0,3); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad'])
+        self.table.verticalHeader().hide(); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.SelectedClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.AnyKeyPressed)
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
-        for col in (1,2): self.table.horizontalHeader().setSectionResizeMode(col,QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.ResizeMode.Stretch)
-        split.addWidget(self.table)
+        for col in (1,2):
+            self.table.horizontalHeader().setSectionResizeMode(col,QHeaderView.ResizeMode.Interactive); self.table.setColumnWidth(col,125)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        left=QWidget(); left_layout=QVBoxLayout(left); left_layout.setContentsMargins(0,0,0,0); left_layout.addWidget(self.table,1); left_layout.addWidget(self.table.preview_label)
+        split.addWidget(left)
         self.text_tabs=QTabWidget()
         self.preparation=RichTextEditor()
         self.raw=QPlainTextEdit(); self.raw.setReadOnly(True); self.raw.setPlaceholderText('Texto extraído del archivo')
@@ -186,12 +189,7 @@ class RecipeReviewDialog(QDialog):
             self.states[self.index]='Pendiente'; self.update_state()
     def add_row(self,row, *, edit=False):
         if edit:self.table.finish_edit()
-        r=self.table.rowCount(); self.table.insertRow(r)
-        for c,v in enumerate((row.name,row.quantity,row.unit,row.raw)):
-            item=QTableWidgetItem(v)
-            if c==3: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            if c==0: item.setData(Qt.ItemDataRole.UserRole, [row.name,row.quantity,row.unit])
-            self.table.setItem(r,c,item)
+        r=self.table.add_draft(row)
         self.mark_pending()
         if edit:self.table.edit_ingredient(r)
     def remove_rows(self):
@@ -202,14 +200,7 @@ class RecipeReviewDialog(QDialog):
         self.table.finish_edit()
         d=self.drafts[self.index]; d.name=self.name.text(); d.kcal=self.kcal.text(); d.meal_type=MealType(self.kind.currentText()) if self.kind.currentIndex() else None
         note=self.preparation.note(); d.preparation=note.content; d.preparation_format=note.format
-        rows=[]
-        for r in range(self.table.rowCount()):
-            values=[self.table.item(r,c).text() if self.table.item(r,c) else '' for c in range(4)]
-            first=self.table.item(r,0)
-            if first is not None and first.data(Qt.ItemDataRole.UserRole)!=values[:3]:
-                values[3]=''  # regenerate stale source text when editing structured fields
-            rows.append(IngredientDraft(*values))
-        d.ingredients=rows
+        d.ingredients=[self.table.draft_row(r) for r in range(self.table.rowCount())]
     def load_current(self):
         self._loading=True; d=self.drafts[self.index]
         self.heading.setText(f'Receta {self.index+1} de {len(self.drafts)} · {d.source}')

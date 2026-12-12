@@ -1,6 +1,7 @@
 """Recipe library operations; no UI or plan generation dependencies."""
 from dataclasses import replace
-from .models import MealType
+from .models import MealType, Ingredient
+from decimal import Decimal
 from .recipe_extraction import RecipeDraft, IngredientDraft, reviewed_recipe
 
 class RecipeLibraryService:
@@ -14,8 +15,13 @@ class RecipeLibraryService:
         r, rows = data
         note = self.repository.note_for(rid)
         from .culinary import original_amount
+        drafts=[]
+        for i in rows:
+            values=(i['name'], original_amount(i['raw_text'],i['quantity_value']) or i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text'])
+            original=Ingredient(i['position'],i['raw_text'],i['name'],Decimal(i['quantity_value']) if i['quantity_value'] is not None else None,i['unit_raw'],i['unit_normalized'],i['parse_status'])
+            drafts.append(IngredientDraft(*values,original=original,original_fields=values))
         return RecipeDraft('Biblioteca', r['name'], '' if r['kcal'] is None else str(r['kcal']), MealType(r['meal_type']),
-            [IngredientDraft(i['name'], original_amount(i['raw_text'],i['quantity_value']) or i['quantity_value'] or '', i['unit_raw'] or '', i['raw_text']) for i in rows],
+            drafts,
             preparation=note.content if note else '', replace_preparation=True, allow_unitless=True, preparation_format=note.format if note else 'plain', allow_unquantified=True)
 
     def create(self, draft):

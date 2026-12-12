@@ -62,6 +62,8 @@ class IngredientDraft:
     quantity: str = ''
     unit: str = ''
     raw: str = ''
+    original: Ingredient | None = None
+    original_fields: tuple | None = None
 
 @dataclass
 class RecipeDraft:
@@ -360,6 +362,42 @@ def identify_recipe(text, source, meal_type=None):
     return draft
 
 
+def reviewed_ingredient(row, i, allow_unitless=False, allow_unquantified=False):
+    from dataclasses import replace
+    from .culinary import key
+    fields=(row.name,row.quantity,row.unit,row.raw)
+    if row.original is not None and row.original_fields==fields:
+        return replace(row.original,position=i)
+    # Explicit source text from an existing ingredient must not outlive edits.
+    if row.original_fields is not None and fields[:3]!=row.original_fields[:3]:
+        row=replace(row,raw='')
+    n=' '.join(row.name.split())
+    u=unit(row.unit.strip()) if row.unit.strip() else None
+    if not n: raise ValueError(f'Ingrediente {i}: falta nombre.')
+    amount=row.quantity.strip()
+    unit_raw=row.unit.strip() or None
+    if allow_unquantified and amount in ('-', '—', '–'):
+        amount=''
+    try: numeric_amount=culinary_amount(amount) if amount else None
+    except (ValueError,InvalidOperation): numeric_amount=None
+    if allow_unquantified and numeric_amount is None and amount and amount[0].isalpha() and not any(c.isdigit() for c in amount) and amount.casefold() not in ('nan','inf','infinity'):
+        # Qualitative amounts have no numerical value. Store their wording in
+        # the existing unit/raw fields so the library and shopping keep it.
+        if unit_raw and unit(unit_raw)!=unit(amount):
+            raise ValueError(f'Ingrediente {i}: para una cantidad textual deja la unidad vacía o escribe el texto en Unidad.')
+        unit_raw=amount;u=unit(amount);amount=''
+    qualitative=key(unit_raw) in ('al gusto','opcional','cantidad necesaria','sin cantidad indicada','c/n','algusto')
+    if amount and qualitative:
+        raise ValueError(f'Ingrediente {i}: borra la cantidad numérica para usar una unidad cualitativa.')
+    if amount:
+        q=culinary_amount(amount)[0]
+        if not u and not allow_unitless: raise ValueError(f'Ingrediente {i}: falta unidad.')
+    elif qualitative or allow_unquantified: q=None
+    else: raise ValueError(f'Ingrediente {i}: revisa cantidad o usa al gusto si corresponde a la fuente.')
+    raw=row.raw or (f'{n}: {amount} {unit_raw or ""}'.strip().rstrip(':') if allow_unquantified else f'{n}: {row.quantity} {row.unit}'.strip())
+    return Ingredient(i,raw,n,q,unit_raw,u)
+
+
 def reviewed_recipe(draft):
     from .unicode_names import valid_name
     if not valid_name(draft.name): raise ValueError("Nombre de receta no válido.")
@@ -367,29 +405,8 @@ def reviewed_recipe(draft):
     if not name or not isinstance(draft.meal_type,MealType): raise ValueError('Faltan nombre o categoría de la receta.')
     kcal=None if draft.kcal.strip() in ("", "-") else quantity(draft.kcal)
     ingredients=[]
-    for i, row in enumerate(draft.ingredients,1):
-        n=' '.join(row.name.split())
-        u=unit(row.unit.strip()) if row.unit.strip() else None
-        if not n: raise ValueError(f'Ingrediente {i}: falta nombre.')
-        amount=row.quantity.strip()
-        unit_raw=row.unit.strip() or None
-        if draft.allow_unquantified and amount in ('-', '—', '–'):
-            amount=''
-        try: numeric_amount=culinary_amount(amount) if amount else None
-        except (ValueError,InvalidOperation): numeric_amount=None
-        if draft.allow_unquantified and numeric_amount is None and amount and amount[0].isalpha() and not any(c.isdigit() for c in amount) and amount.casefold() not in ('nan','inf','infinity'):
-            # Qualitative amounts have no numerical value. Store their wording in
-            # the existing unit/raw fields so the library and shopping keep it.
-            if unit_raw and unit(unit_raw)!=unit(amount):
-                raise ValueError(f'Ingrediente {i}: para una cantidad textual deja la unidad vacía o escribe el texto en Unidad.')
-            unit_raw=amount;u=unit(amount);amount=''
-        if amount:
-            q=culinary_amount(amount)[0]
-            if not u and not draft.allow_unitless: raise ValueError(f'Ingrediente {i}: falta unidad.')
-        elif u=='al gusto' or draft.allow_unquantified: q=None
-        else: raise ValueError(f'Ingrediente {i}: revisa cantidad o usa al gusto si corresponde a la fuente.')
-        raw=row.raw or (f'{n}: {amount} {unit_raw or ""}'.strip().rstrip(':') if draft.allow_unquantified else f'{n}: {row.quantity} {row.unit}'.strip())
-        ingredients.append(Ingredient(i,raw,n,q,unit_raw,u))
+    for i,row in enumerate(draft.ingredients,1):
+        ingredients.append(reviewed_ingredient(row,i,draft.allow_unitless,draft.allow_unquantified))
     if not ingredients: raise ValueError('La receta no tiene ingredientes.')
     key=canonical_text(name)
     return Recipe(draft.meal_type,name,key,kcal,tuple(ingredients),ImportService._fingerprint(draft.meal_type,key,kcal,ingredients),draft.preparation,draft.replace_preparation,draft.preparation_format)

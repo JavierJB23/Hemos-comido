@@ -39,7 +39,7 @@ class ManualRecipeDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for c in (1,2):self.table.horizontalHeader().setSectionResizeMode(c,QHeaderView.ResizeMode.Interactive);self.table.setColumnWidth(c,150)
         self.table.verticalHeader().setDefaultSectionSize(34);self.table.setMinimumHeight(100);il.addWidget(self.table,1)
-        hint=QLabel('Cantidad opcional: escribe un número, «al gusto», «opcional» o déjala vacía.');hint.setWordWrap(True);hint.setStyleSheet('color:#746d58;font-size:11px;');il.addWidget(hint)
+        hint=QLabel('Cantidad opcional: escribe un número, «al gusto», «opcional» o déjala vacía.');hint.setWordWrap(True);hint.setStyleSheet('color:#746d58;font-size:11px;');il.addWidget(hint);il.addWidget(self.table.preview_label)
         split.addWidget(ingredients)
         preparation=QWidget();pl=QVBoxLayout(preparation);pl.setContentsMargins(0,0,0,0);pl.setSpacing(5)
         label=QLabel('PREPARACIÓN Y ANOTACIONES');label.setStyleSheet('font-weight:750;color:#4d563c;');pl.addWidget(label)
@@ -52,8 +52,7 @@ class ManualRecipeDialog(QDialog):
 
     def add_row(self, *, edit=False):
         self.table.finish_edit()
-        r=self.table.rowCount();self.table.insertRow(r)
-        for c in range(3):self.table.setItem(r,c,QTableWidgetItem(''))
+        r=self.table.add_draft(IngredientDraft())
         self.table.setCurrentCell(r,0)
         if edit:self.table.edit_ingredient(r)
 
@@ -65,8 +64,8 @@ class ManualRecipeDialog(QDialog):
     def draft(self):
         rows=[]
         for r in range(self.table.rowCount()):
-            values=[self.table.item(r,c).text().strip() if self.table.item(r,c) else '' for c in range(3)]
-            if any(values):rows.append(IngredientDraft(*values))
+            row=self.table.draft_row(r)
+            if any(v.strip() for v in (row.name,row.quantity,row.unit)):rows.append(row)
         note=self.preparation.note()
         return RecipeDraft('HEMOS REDACTADO',self.name.text(),self.kcal.text(),MealType(self.kind.currentText()) if self.kind.currentIndex()>0 else None,rows,preparation=note.content,preparation_format=note.format,allow_unitless=True,allow_unquantified=True)
 

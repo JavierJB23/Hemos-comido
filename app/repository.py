@@ -434,8 +434,19 @@ class RecipeRepository:
             if (old["meal_type"],old["name_key"])!=(recipe.meal_type.value,recipe.name_key) and self._matching(conn,recipe.meal_type,recipe.name_key,exclude=rid):
                 raise ValueError("Ya existe otra receta con ese nombre y categoría.")
             conn.execute("UPDATE recipes SET meal_type=?,name=?,name_key=?,kcal=?,fingerprint=?,updated_at=? WHERE id=?", (recipe.meal_type.value,recipe.name,recipe.name_key,None if recipe.kcal is None else float(recipe.kcal),recipe.fingerprint,now,rid))
-            conn.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
-            self._insert_ingredients(conn,rid,recipe)
+            # Preserve unchanged rows (including legacy normalized values and IDs).
+            existing={row['position']:row for row in conn.execute('SELECT * FROM recipe_ingredients WHERE recipe_id=?',(rid,))}
+            fields=('raw_text','name','quantity_value','unit_raw','unit_normalized','parse_status')
+            positions={ing.position for ing in recipe.ingredients}
+            for pos in existing.keys()-positions:
+                conn.execute('DELETE FROM recipe_ingredients WHERE recipe_id=? AND position=?',(rid,pos))
+            for ing in recipe.ingredients:
+                values=(ing.raw_text,ing.name,decimal_text(ing.quantity),ing.unit_raw,ing.unit_normalized,ing.parse_status)
+                prior=existing.get(ing.position)
+                if prior is None:
+                    conn.execute('INSERT INTO recipe_ingredients(recipe_id,position,raw_text,name,quantity_value,unit_raw,unit_normalized,parse_status) VALUES (?,?,?,?,?,?,?,?)',(rid,ing.position,*values))
+                elif tuple(prior[f] for f in fields)!=values:
+                    conn.execute('UPDATE recipe_ingredients SET raw_text=?,name=?,quantity_value=?,unit_raw=?,unit_normalized=?,parse_status=? WHERE recipe_id=? AND position=?',(*values,rid,ing.position))
             self._save_preparation(conn,rid,recipe,now)
 
     def delete_recipe(self, rid):
