@@ -39,3 +39,18 @@ class CulinaryQtTests(unittest.TestCase):
         self.assertFalse(page.sync_refresh());self.assertEqual(page.quantity_inputs,inputs)
         for size in [(1024,720),(1440,850)]:
             self.w.resize(*size);self.app.processEvents();self.assertTrue(page.scroll.widgetResizable());self.assertTrue(all(x.width()>0 for x in inputs.values()))
+    def test_fix01_visual_group_preserves_independent_fields_and_qr(self):
+        from PySide6.QtWidgets import QFrame
+        service=self.w.library_page.library_service
+        # Add an isolated active plan with two recipes sharing an unknown product.
+        from app.planning_models import PlanSlot,WeeklyPlan
+        from datetime import timedelta
+        a=service.create(RecipeDraft('manual','Grupo A','',MealType.SHARED,[IngredientDraft('Producto desconocido especial','200','g'),IngredientDraft('Clara de huevo','630','g')]))
+        b=service.create(RecipeDraft('manual','Grupo B','',MealType.SHARED,[IngredientDraft('Producto desconocido especial','2','piezas'),IngredientDraft('Claras de huevo','7','unidades')]))
+        start=date(2027,2,1);slots=tuple(PlanSlot(i,start+timedelta(days=i),meal,rid,'Grupo') for i in range(7) for meal,rid in ((MealType.COMIDA,a),(MealType.CENA,b)))
+        self.w.shopping_service.active_plan_repository.replace_active(WeeklyPlan(start,42,slots))
+        self.w.show_pantry();self.app.processEvents();page=self.w.pantry_page
+        self.assertEqual(len([k for k in page.quantity_inputs if 'producto desconocido especial' in k]),2)
+        self.assertTrue(page.findChildren(QFrame,'CulinaryIngredientGroup'))
+        self.w.show_shopping();self.app.processEvents();p=self.w.shopping_page
+        self.assertTrue(p.findChildren(QFrame,'CulinaryIngredientGroup'));self.assertEqual(sum(i['name']=='Producto desconocido especial' for i in p.export_snapshot['items']),2)

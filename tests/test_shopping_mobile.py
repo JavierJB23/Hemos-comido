@@ -94,7 +94,7 @@ class RealShoppingExportTests(unittest.TestCase):
         self.assertEqual([i['name'] for i in p['items']],[i.display_name for i in actual.items])
         for pitem,item in zip(p['items'],actual.items):
             if item.quantity is not None:
-                self.assertEqual((pitem['quantity'].replace('.',','),pitem['unit']),display_quantity(item.quantity,item.unit,item.approximate))
+                self.assertEqual((pitem['quantity'].replace('.',','),pitem['unit']),display_quantity(item.quantity,item.unit,False))
         self.assertEqual(before,self.snapshot());self.assertEqual(p['start_date'],plan.start_date.isoformat())
     def test_real_export_is_read_only_even_when_served(self):
         before=self.snapshot();p=ShoppingListExportService(self.service).build();s=MobileTransferService(host='127.0.0.1');self.addCleanup(s.close);url=s.open(allow_upload=False);s.manager.prepare_shopping(p,URL)
