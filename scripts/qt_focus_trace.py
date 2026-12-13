@@ -1,8 +1,9 @@
 """Bounded, observational Qt focus diagnostics for selected unittest cases.
 
-No production hooks and no focus/selection changes. Printed only on failure.
+Observes Qt and the component debug logger; no focus/selection changes. Printed only on failure.
 """
 from collections import deque
+import logging
 from PySide6.QtCore import QObject, QEvent, Qt
 from PySide6.QtWidgets import QApplication
 from shiboken6 import isValid, getCppPointer
@@ -22,6 +23,20 @@ def coordinates(index):
     return (index.row(),index.column()) if index is not None and index.isValid() else None
 
 
+class _NavigationLog(logging.Handler):
+    def __init__(self, trace):
+        super().__init__(logging.DEBUG)
+        self.trace=trace
+    def emit(self, record):
+        message='ROUTER '+record.getMessage()
+        if 'field destroyed' in message:
+            # Do not inspect potentially half-destroyed Qt objects in a destructor.
+            self.trace.sequence+=1
+            self.trace.records.append(f'{self.trace.sequence:04d} {message}')
+        else:
+            self.trace.record(message)
+
+
 class FocusTrace(QObject):
     def __init__(self):
         super().__init__()
@@ -29,12 +44,19 @@ class FocusTrace(QObject):
         self.records=deque(maxlen=240)
         self.sequence=0
         self.installed=False
+        self.logger=logging.getLogger('app.ingredient_table')
+        self.old_level=self.logger.level
+        self.handler=_NavigationLog(self)
+        self.logger.addHandler(self.handler)
+        self.logger.setLevel(logging.DEBUG)
         if self.app is not None:
             self.app.installEventFilter(self)
             self.app.focusChanged.connect(self.focus_changed)
             self.installed=True
 
     def close(self):
+        self.logger.removeHandler(self.handler)
+        self.logger.setLevel(self.old_level)
         if self.installed:
             self.app.removeEventFilter(self)
             self.app.focusChanged.disconnect(self.focus_changed)
@@ -46,17 +68,15 @@ class FocusTrace(QObject):
         for table in self.app.allWidgets():
             if not isinstance(table,IngredientTable) or not isValid(table) or not table.isVisible():continue
             editor=table.active_editor
-            pending=table._pending_navigation
             details=[f'table={describe(table)}',f'current={(table.currentRow(),table.currentColumn())}',
                      f'active_index={coordinates(table.active_index)}',f'editor={describe(editor)}',
                      f'session={id(table._editor_token):x}' if table._editor_token is not None else 'session=None',
-                     f'transition={table._transition}']
-            if pending is not None:
-                details.append(f'pending={id(pending[0]):x} {coordinates(pending[1])}->{coordinates(pending[2])}')
+                     'navigation=persistent']
             if isinstance(editor,UnitCombo) and isValid(editor):
                 details.extend([f'lineEdit={describe(editor.lineEdit())}',
-                    f'completion_popup={editor.unit_completer.popup().isVisible()}',
-                    f'combo_popup={editor.view().isVisible()}'])
+                    f'suggestion_list={editor.unit_completer.popup().isVisible()}',
+                    f'suggestion_mode={editor.unit_completer.mode}',
+                    f'native_combo_popup={editor.view().isVisible()}'])
             if key is not None and table.active_index is not None and table.active_index.isValid():
                 r,c=coordinates(table.active_index);cols=table.columnCount();rows=table.rowCount()
                 if rows and cols:
@@ -80,9 +100,9 @@ class FocusTrace(QObject):
         if kind in (QEvent.Type.FocusIn,QEvent.Type.FocusOut):
             self.record(f'{kind.name} {describe(obj)} reason={event.reason().name}')
         elif kind in (QEvent.Type.ShortcutOverride,QEvent.Type.KeyPress,QEvent.Type.KeyRelease):
-            if event.key() in (Qt.Key.Key_Tab,Qt.Key.Key_Backtab):
+            if event.key() in (Qt.Key.Key_Tab,Qt.Key.Key_Backtab,Qt.Key.Key_Escape,Qt.Key.Key_F4,Qt.Key.Key_Up,Qt.Key.Key_Down,Qt.Key.Key_Return,Qt.Key.Key_Enter):
                 self.record(f'{kind.name} key={Qt.Key(event.key()).name} modifiers={event.modifiers()} receiver={describe(obj)}',
-                            event.key() if kind==QEvent.Type.KeyPress else None,event.modifiers())
+                            event.key() if kind==QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Tab,Qt.Key.Key_Backtab) else None,event.modifiers())
         return False
 
     def failure_report(self,test):
