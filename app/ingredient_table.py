@@ -1,6 +1,6 @@
 """Shared ingredient editor: transient, editable unit selector and real preview."""
 from dataclasses import replace
-from PySide6.QtCore import Qt, QTimer, QEvent, QPersistentModelIndex
+from PySide6.QtCore import Qt, QTimer, QEvent, QPersistentModelIndex, QObject
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemDelegate, QAbstractItemView, QTableWidget,
     QStyledItemDelegate, QComboBox, QCompleter, QLineEdit, QTableWidgetItem, QLabel, QApplication)
@@ -147,11 +147,21 @@ class IngredientDelegate(QStyledItemDelegate):
         self.table.finish_edit()
 
 
+class _NavigationGuard(QObject):
+    """Observe user input only while a single keyboard handoff is pending."""
+    def eventFilter(self,obj,event):
+        return self.parent()._pending_event(obj,event)
+
+
 class IngredientTable(QTableWidget):
     def __init__(self,rows,columns,parent=None):
         super().__init__(rows,columns,parent)
         self.active_editor=None;self.active_index=None;self._editor_token=None
         self._transition=False
+        self._pending_navigation=None
+        self._navigation_timer=None
+        self._navigation_guard=_NavigationGuard(self)
+        self.currentCellChanged.connect(self._cancel_navigation)
         self.setItemDelegate(IngredientDelegate(self))
         self.preview_label=QLabel('Selecciona un ingrediente para consultar su equivalencia.',self)
         self.preview_label.setWordWrap(True)
@@ -163,6 +173,7 @@ class IngredientTable(QTableWidget):
         self.currentCellChanged.connect(self.schedule_preview);self.itemChanged.connect(self.schedule_preview)
 
     def track_editor(self,editor,index):
+        self._cancel_navigation()
         token=object();self._editor_token=token;self.active_editor=editor;self.active_index=QPersistentModelIndex(index)
         def clear(*args):
             if self._editor_token is token:
@@ -187,31 +198,103 @@ class IngredientTable(QTableWidget):
         if self.active_editor is editor:
             self.closeEditor(editor,QAbstractItemDelegate.EndEditHint.NoHint)
 
+    def _cancel_navigation(self,*args):
+        if self._pending_navigation is None:return
+        self._pending_navigation=None
+        timer=self._navigation_timer
+        self._navigation_timer=None
+        if timer is not None:
+            timer.stop();timer.deleteLater()
+        app=QApplication.instance()
+        if app is not None:app.removeEventFilter(self._navigation_guard)
+
+    def _pending_event(self,obj,event):
+        # Installed on QApplication only for the short, pending transition.
+        # Never reclaim focus after an intentional click or a new selection.
+        if self._pending_navigation is not None:
+            kind=event.type()
+            if kind in (QEvent.Type.MouseButtonPress,QEvent.Type.MouseButtonDblClick,
+                        QEvent.Type.TouchBegin):
+                self._cancel_navigation()
+            elif kind==QEvent.Type.KeyPress and event.key() not in (
+                    Qt.Key.Key_Shift,Qt.Key.Key_Control,Qt.Key.Key_Alt,Qt.Key.Key_Meta):
+                if obj is self or (hasattr(obj,'isWidgetType') and obj.isWidgetType() and self.isAncestorOf(obj)):
+                    # If the next real keystroke arrives before the zero timer,
+                    # complete the SAME pending transition before delivering it.
+                    self._complete_navigation(self._pending_navigation[0])
+                    editor=self.active_editor
+                    focus=QApplication.focusWidget()
+                    if editor is not None and focus is not obj and (
+                            focus is editor or (focus is not None and editor.isAncestorOf(focus))):
+                        QApplication.sendEvent(focus,event.clone())
+                        event.accept();return True
+                else:self._cancel_navigation()
+        return False
+
     def navigate_editor(self,editor,direction):
         if self._transition or self.active_editor is not editor:return
         origin=self.active_index
         if origin is None or not origin.isValid():return
-        # Compute the destination from the real editing index BEFORE commit
-        # and close. All three columns are editable, in row-major order.
         columns=self.columnCount();rows=self.rowCount()
         if not columns or not rows:return
         offset=origin.row()*columns+origin.column()
-        destination=(offset+direction)%(rows*columns)
-        row,column=divmod(destination,columns)
-        item=self.item(row,column)
-        if item is None:return
+        row,column=divmod((offset+direction)%(rows*columns),columns)
+        if self.item(row,column) is None:return
+        source=QPersistentModelIndex(origin)
+        destination=QPersistentModelIndex(self.model().index(row,column))
+        self._cancel_navigation()
         self._transition=True
         try:
             self._commit_and_close(editor)
             if self.active_editor is not None:return
-            self.setFocus(Qt.FocusReason.BacktabFocusReason if direction<0 else Qt.FocusReason.TabFocusReason)
+            # Do NOT create the successor inside the original KeyPress. Qt
+            # can still restore the focus of the disappearing combo/popup.
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
+            if not source.isValid() or QPersistentModelIndex(self.currentIndex())!=source:return
+            token=object()
+            self._pending_navigation=(token,source,destination)
+            timer=QTimer(self);timer.setSingleShot(True)
+            timer.timeout.connect(lambda t=token:self._complete_navigation(t))
+            self._navigation_timer=timer
+            QApplication.instance().installEventFilter(self._navigation_guard)
+            timer.start(0)
+        finally:self._transition=False
+
+    def _complete_navigation(self,token):
+        pending=self._pending_navigation
+        if pending is None or pending[0] is not token or self._transition:return
+        _,source,destination=pending
+        self._cancel_navigation()
+        if self.active_editor is not None or not self.isVisible():return
+        if not source.isValid() or not destination.isValid() or QPersistentModelIndex(self.currentIndex())!=source:return
+        focus=QApplication.focusWidget()
+        if focus is not None and focus is not self and not self.isAncestorOf(focus):return
+        # No focus can occur briefly when a popup is dismissed (including
+        # offscreen Qt). Do not activate a window; just avoid another dialog.
+        active_window=QApplication.activeWindow()
+        if focus is None and active_window is not None and active_window is not self.window():return
+        row,column=destination.row(),destination.column()
+        item=self.item(row,column)
+        if item is None:return
+        self._transition=True
+        try:
             self.setCurrentCell(row,column)
             self.scrollToItem(item)
             self.editItem(item)
+            # editItem alone does not guarantee keyboard focus. Assign it
+            # explicitly after the old editor's KeyPress has unwound.
+            editor=self.active_editor
+            session=self._editor_token
+            if editor is not None and self.active_index==destination:
+                target=editor.lineEdit() if isinstance(editor,UnitCombo) else editor
+                if self._editor_token is session and self.active_editor is editor:
+                    target.setFocus(Qt.FocusReason.OtherFocusReason)
         finally:self._transition=False
 
     def finish_edit(self):
-        # Programmatic button.click() need not transfer focus from the line edit.
+        # Saving/adding/removing/navigating drafts must never reopen a cell
+        # from a previous keyboard action, even with no editor active.
+        self._cancel_navigation()
         editor=self.active_editor
         if editor is None or self._transition:return
         self._transition=True
