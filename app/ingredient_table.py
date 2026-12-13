@@ -7,7 +7,7 @@ QCompleter popup windows, deferred focus handoffs or event replay are used.
 from dataclasses import replace
 import logging
 
-from PySide6.QtCore import Qt, QTimer, QEvent, QPersistentModelIndex, QModelIndex, QPoint, QObject
+from PySide6.QtCore import Qt, QEvent, QPersistentModelIndex, QModelIndex, QPoint, QObject
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QTableWidget, QComboBox,
     QLineEdit, QTableWidgetItem, QLabel, QApplication, QListView, QStyle,
@@ -112,6 +112,9 @@ class UnitSuggestions:
         value = str(index.data())
         self.hide()
         combo.setEditText(value)
+        # The textChanged signal writes the model synchronously. Refresh even
+        # if the confirmed value was already present (no signal in that case).
+        self.table.update_preview('suggestion confirmed')
         combo.lineEdit().setFocus(Qt.FocusReason.OtherFocusReason)
         log.debug('suggestion confirmed explicitly')
 
@@ -191,10 +194,8 @@ class IngredientTable(QTableWidget):
         self.preview_label.setTextFormat(Qt.TextFormat.PlainText)
         self.preview_label.setStyleSheet('color:#746d58;font-size:11px;')
         self.preview_label.setAccessibleName('Equivalencia orientativa del ingrediente')
-        self._preview_timer = QTimer(self)
-        self._preview_timer.setSingleShot(True)
-        self._preview_timer.setInterval(60)
-        self._preview_timer.timeout.connect(self.update_preview)
+        # A preview is a cheap, synchronous projection of the selected draft
+        # row. No queued timer can outlive a row, a draft or a dialog.
         self.currentCellChanged.connect(self._selection_changed)
         self.itemChanged.connect(self._model_changed)
         self.verticalScrollBar().valueChanged.connect(self._hide_suggestions)
@@ -215,6 +216,7 @@ class IngredientTable(QTableWidget):
             app.focusChanged.connect(self._focus_changed)
             self._filter_installed = True
             self._focus_changed(None, app.focusWidget())
+        self.update_preview('table shown')
 
     def hideEvent(self, event):
         self.finish_edit()
@@ -264,7 +266,7 @@ class IngredientTable(QTableWidget):
         if (self.currentRow() != idx.row() or self.currentColumn() != idx.column()
                 or not self.selectionModel().isSelected(self.model().index(idx.row(), idx.column()))):
             self.setCurrentCell(idx.row(), idx.column())
-        self.schedule_preview()
+        self.update_preview('cell selected')
         return True
 
     @staticmethod
@@ -285,7 +287,7 @@ class IngredientTable(QTableWidget):
                 (row, column) != (self.active_index.row(), self.active_index.column())):
             self._hide_suggestions()
             self._clear_active()
-        self.schedule_preview()
+        self.update_preview('selection changed')
 
     def _focus_changed(self, old, new):
         editor = self._cell(new)
@@ -412,6 +414,7 @@ class IngredientTable(QTableWidget):
             self._write_item(self.active_editor)
             item = self.item(self.active_index.row(), self.active_index.column())
             if item is not None: self._session_start_text = item.text()
+        self.update_preview('edit finished')
 
     def _write_item(self, editor):
         idx = editor._ingredient_index
@@ -427,7 +430,8 @@ class IngredientTable(QTableWidget):
             if editor.currentText() != item.text(): editor.setEditText(item.text())
         elif isinstance(editor, QLineEdit):
             if editor.text() != item.text(): editor.setText(item.text())
-        self.schedule_preview()
+        if item.row() == self.currentRow():
+            self.update_preview('model changed')
 
     def add_draft(self, row):
         r = self.rowCount(); self.insertRow(r)
@@ -454,9 +458,10 @@ class IngredientTable(QTableWidget):
             field.setAutoFillBackground(True)
             self.setCellWidget(r, c, field)
             self._mark_current(field, (r, c) == (self.currentRow(), self.currentColumn()))
-            log.debug('persistent field created (%d,%d) %s#%x', r, c, type(field).__name__, id(field))
-            field.destroyed.connect(lambda _obj=None, ident=id(field):
-                                    log.debug('persistent field destroyed #%x', ident))
+            log.debug('persistent field created table=%x (%d,%d) %s#%x', id(self), r, c, type(field).__name__, id(field))
+            field.destroyed.connect(lambda _obj=None, ident=id(field), table_id=id(self):
+                                    log.debug('persistent field destroyed table=%x #%x', table_id, ident))
+        self.update_preview('row added')
         return r
 
     def removeRow(self, row):
@@ -467,12 +472,15 @@ class IngredientTable(QTableWidget):
         # An untouched field may still own focus after an earlier row moves.
         editor = self._cell(QApplication.focusWidget())
         if editor is not None: self._select(editor)
+        self.update_preview('row removed')
 
     def setRowCount(self, rows):
         if hasattr(self, '_suggestions') and rows < self.rowCount():
             self.finish_edit(); self._clear_active()
             log.debug('persistent rows resized %d -> %d', self.rowCount(), rows)
         super().setRowCount(rows)
+        if hasattr(self, 'preview_label'):
+            self.update_preview('row count changed')
 
     def draft_row(self, r, *, live=False):
         values = [self.item(r,c).text() if self.item(r,c) else '' for c in range(3)]
@@ -481,14 +489,28 @@ class IngredientTable(QTableWidget):
             return replace(baseline)
         return IngredientDraft(*values)
 
-    def schedule_preview(self, *args): self._preview_timer.start()
+    def update_preview(self, reason='explicit refresh'):
+        """Project the current model row now, without changing focus or data.
 
-    def update_preview(self):
+        All input/model signals run on the GUI thread. There is no delayed
+        result to overwrite the next row or a newly loaded draft. Avoid
+        redundant label/layout changes during repeated focus notifications.
+        """
         r = self.currentRow()
-        if r < 0 or r >= self.rowCount():
-            self.preview_label.setText('Selecciona un ingrediente para consultar su equivalencia.')
-            self.preview_label.setToolTip(''); return
-        p = preview(self.draft_row(r, live=True))
-        self.preview_label.setText(p.text); self.preview_label.setToolTip(p.detail)
+        log.debug('preview request table=%x reason=%s row=%d timer=none', id(self), reason, r)
+        if not 0 <= r < self.rowCount():
+            text, detail = 'Selecciona un ingrediente para consultar su equivalencia.', ''
+        else:
+            row = self.draft_row(r, live=True)
+            log.debug('preview input table=%x row=%d name=%r quantity=%r unit=%r',
+                      id(self), r, row.name, row.quantity, row.unit)
+            p = preview(row)
+            text, detail = p.text, p.detail
+        if self.preview_label.text() != text:
+            self.preview_label.setText(text)
+        if self.preview_label.toolTip() != detail:
+            self.preview_label.setToolTip(detail)
+        log.debug('preview applied table=%x row=%d result=%r label=%r',
+                  id(self), r, text, self.preview_label.text())
 
     def edit_ingredient(self, row): self.activate_cell(self.cellWidget(row, 0))

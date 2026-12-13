@@ -208,6 +208,11 @@ class RecipeReviewDialog(QDialog):
         self.name.setText(d.name); self.kcal.setText(d.kcal); self.kind.setCurrentIndex(0 if d.meal_type is None else self.kind.findText(d.meal_type.value))
         self.raw.setPlainText(d.source_text); self.preparation.load_note(RecipeNote(d.preparation,d.preparation_format)); self.table.setRowCount(0)
         for row in d.ingredients: self.add_row(row)
+        # A newly loaded draft has its own selection and preview, even while
+        # the dialog is hidden. Selecting a cell here does not move focus.
+        if self.table.rowCount() and self.table.currentRow() < 0:
+            self.table.setCurrentCell(0,0)
+        self.table.update_preview('draft loaded')
         self._loading=False; self.previous.setEnabled(self.index>0); self.next.setEnabled(self.index+1<len(self.drafts)); self.update_state()
     def update_state(self):
         self.state.setText(f'{self.states[self.index]} · Aprobadas: {self.states.count("Aprobada")} · Descartadas: {self.states.count("Descartada")} · Pendientes: {self.states.count("Pendiente")}')
