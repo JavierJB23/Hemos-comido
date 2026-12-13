@@ -155,7 +155,7 @@ class RecipeReviewDialog(QDialog):
         split=QSplitter(Qt.Orientation.Horizontal)
         self.table=IngredientTable(0,3); self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad'])
         self.table.verticalHeader().hide(); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.SelectedClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.AnyKeyPressed)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for col in (1,2):
             self.table.horizontalHeader().setSectionResizeMode(col,QHeaderView.ResizeMode.Interactive); self.table.setColumnWidth(col,125)

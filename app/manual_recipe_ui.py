@@ -35,7 +35,7 @@ class ManualRecipeDialog(QDialog):
         self.add_button=button('+ Ingrediente');self.remove_button=button('Eliminar fila');heading.addWidget(self.add_button);heading.addWidget(self.remove_button);il.addLayout(heading)
         self.table=IngredientTable(0,3);self.table.setHorizontalHeaderLabels(['Ingrediente','Cantidad','Unidad']);self.table.verticalHeader().hide();self.table.setAlternatingRowColors(True);self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.SelectedClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.AnyKeyPressed)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for c in (1,2):self.table.horizontalHeader().setSectionResizeMode(c,QHeaderView.ResizeMode.Interactive);self.table.setColumnWidth(c,150)
         self.table.verticalHeader().setDefaultSectionSize(34);self.table.setMinimumHeight(100);il.addWidget(self.table,1)

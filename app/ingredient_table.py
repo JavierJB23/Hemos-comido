@@ -1,332 +1,494 @@
-"""Shared ingredient editor: transient, editable unit selector and real preview."""
+"""Persistent ingredient fields and a single, in-dialog unit suggestion list.
+
+The QTableWidget items are the draft's source of truth. Cell widgets live for
+that row's lifetime, not for each keypress. No native item-editor navigation,
+QCompleter popup windows, deferred focus handoffs or event replay are used.
+"""
 from dataclasses import replace
-from PySide6.QtCore import Qt, QTimer, QEvent, QPersistentModelIndex, QObject
+import logging
+
+from PySide6.QtCore import Qt, QTimer, QEvent, QPersistentModelIndex, QModelIndex, QPoint, QObject
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemDelegate, QAbstractItemView, QTableWidget,
-    QStyledItemDelegate, QComboBox, QCompleter, QLineEdit, QTableWidgetItem, QLabel, QApplication)
+from PySide6.QtWidgets import (QAbstractItemView, QTableWidget, QComboBox,
+    QLineEdit, QTableWidgetItem, QLabel, QApplication, QListView, QStyle,
+    QStyleOptionComboBox, QFrame, QWidget)
 from .modern_controls import ModernComboBox
 from .recipe_extraction import IngredientDraft
 from .unit_editing import options_for, matching_options, preview
 
 
-class UnitCompleter(QCompleter):
-    """One visible suggestion per option; alias search is accent-insensitive."""
-    def __init__(self, combo, name):
-        super().__init__(combo)
-        self.name=name
-        self.matches=QStandardItemModel(self)
-        self.setModel(self.matches)
-        self.setCompletionMode(QCompleter.CompletionMode.UnfilteredPopupCompletion)
-        self.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.setMaxVisibleItems(8)
-        combo.lineEdit().textEdited.connect(self.refill)
+log = logging.getLogger(__name__)
 
-    def refill(self,text):
-        self.matches.clear()
-        for o in matching_options(self.name,text) if text.strip() else ():
-            self.matches.appendRow(QStandardItem(o.value))
-        if self.matches.rowCount():
-            self.setCompletionPrefix(text);self.complete()
-        else:self.popup().hide()
+
+def _option_tip(option):
+    return (option.group + (' · Equivalencia específica disponible' if option.specific
+            else ' · Recomendada' if option.recommended else '')) if option.value else 'Sin unidad'
+
+
+class UnitSuggestions:
+    """One ordinary child view per table, used for both search and full list.
+
+    It is intentionally not a Qt.Popup/QCompleter or a separate window. The
+    keyboard remains with the owning combo; mouse selection is explicit.
+    """
+    def __init__(self, table):
+        self.table = table
+        self.owner = None
+        self.mode = None
+        self.keyboard_selected = False
+        self._view = QListView(table.window())
+        self._view.setObjectName('ingredientUnitSuggestions')
+        self._view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._view.viewport().setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._view.setFrameShape(QFrame.Shape.StyledPanel)
+        self._view.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self._view.setStyleSheet('''QListView#ingredientUnitSuggestions {background:#fffaf1;color:#3f4635;
+            border:1px solid #b48e69;border-radius:5px;outline:0;selection-background-color:#e4d7c5;
+            selection-color:#3f4635;} QListView#ingredientUnitSuggestions::item {min-height:26px;padding:3px 7px;}''')
+        self.model = QStandardItemModel(self._view)
+        self._view.setModel(self.model)
+        self._view.clicked.connect(self.choose)
+        self._view.hide()
+
+    def popup(self):
+        return self._view
+
+    def show(self, combo, mode, text=''):
+        name = combo.ingredient_name()
+        options = matching_options(name, text) if mode == 'search' and text.strip() else (
+            options_for(name) if mode == 'all' else ())
+        if not options:
+            self.hide(); return
+        self.owner, self.mode = combo, mode
+        self.keyboard_selected = False
+        self.model.clear()
+        for option in options:
+            item = QStandardItem(option.value)
+            item.setToolTip(_option_tip(option))
+            item.setEditable(False)
+            self.model.appendRow(item)
+        self._view.setCurrentIndex(QModelIndex())
+        self._view.clearSelection()
+        parent = self._view.parentWidget()
+        anchor = combo.mapTo(parent, QPoint(0, 0))
+        bounds = parent.rect()
+        row_height = max(28, self._view.sizeHintForRow(0))
+        desired = min(8 if mode == 'search' else 10, len(options)) * row_height + 6
+        below = bounds.bottom() - anchor.y() - combo.height() - 3
+        above = anchor.y() - 3
+        use_below = below >= desired or below >= above
+        height = max(1, min(desired, below if use_below else above))
+        width = min(max(combo.width(), 240), max(1, bounds.width() - 6))
+        x = max(3, min(anchor.x(), bounds.width() - width - 3))
+        y = anchor.y() + combo.height() if use_below else anchor.y() - height
+        self._view.setGeometry(x, max(0, y), width, height)
+        self._view.show()
+        self._view.raise_()
+        log.debug('suggestions show mode=%s count=%d', mode, len(options))
+
+    def hide(self):
+        if self.owner is not None:
+            log.debug('suggestions hide mode=%s', self.mode)
+        self.owner = None
+        self.mode = None
+        self.keyboard_selected = False
+        self._view.hide()
+
+    def move(self, delta):
+        count = self.model.rowCount()
+        if not count: return
+        current = self._view.currentIndex()
+        row = current.row() + delta if self.keyboard_selected and current.isValid() else (0 if delta > 0 else count - 1)
+        self.keyboard_selected = True
+        index = self.model.index(max(0, min(count - 1, row)), 0)
+        self._view.setCurrentIndex(index)
+        self._view.scrollTo(index)
+
+    def choose(self, index):
+        combo = self.owner
+        if combo is None or not index.isValid(): return
+        value = str(index.data())
+        self.hide()
+        combo.setEditText(value)
+        combo.lineEdit().setFocus(Qt.FocusReason.OtherFocusReason)
+        log.debug('suggestion confirmed explicitly')
 
 
 class UnitCombo(ModernComboBox):
-    def __init__(self, parent, name):
+    def __init__(self, table, index, parent):
         super().__init__(parent)
+        self._table = table
+        self._ingredient_index = QPersistentModelIndex(index)
+        self.unit_completer = table.suggestions  # shared controller, NOT QCompleter
         self.setObjectName('ingredientUnitEditor')
         self.setAccessibleName('Unidad del ingrediente')
         self.setEditable(True)
         self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        # No native completion/index selection, including on focus loss.
+        # The editable text is independent of the (empty) native item model;
+        # options exist only in the shared suggestion view.
+        self.setCompleter(None)
+        self.lineEdit().setCompleter(None)
         self.setMaxVisibleItems(10)
+        self.setMinimumWidth(0)
         self.setStyleSheet(self.styleSheet()+'''
 QComboBox#ingredientUnitEditor {padding:0px 25px 0px 4px;min-height:0px;border-radius:5px;}
+QComboBox#ingredientUnitEditor[hcCurrent="true"] {border-color:#75825a;}
 QComboBox#ingredientUnitEditor QLineEdit {border:0;padding:0px;background:transparent;}
 ''')
-        for o in options_for(name):
-            self.addItem(o.value)
-            self.setItemData(self.count()-1, o.group+(' · Equivalencia específica disponible' if o.specific else ' · Recomendada' if o.recommended else '') if o.value else 'Sin unidad', Qt.ItemDataRole.ToolTipRole)
         self.lineEdit().setPlaceholderText('Elegir unidad')
-        # Completion candidates have a separate filtered model. Attach it to
-        # the line edit, not to the combo index mapping.
-        self.setCompleter(None)
-        self.unit_completer=UnitCompleter(self,name)
-        self.lineEdit().setCompleter(self.unit_completer)
+        self.lineEdit().textEdited.connect(self.search)
 
+    def ingredient_name(self):
+        idx = self._ingredient_index
+        item = self._table.item(idx.row(), 0) if idx.isValid() else None
+        return item.text() if item is not None else ''
 
-class IngredientDelegate(QStyledItemDelegate):
-    def __init__(self, table):
-        super().__init__(table); self.table=table
+    def search(self, text):
+        if self._table.active_editor is self:
+            self.unit_completer.show(self, 'search', text)
 
-    def createEditor(self,parent,option,index):
-        if index.column()==2:
-            name=index.siblingAtColumn(0).data(Qt.ItemDataRole.EditRole) or ''
-            editor=UnitCombo(parent,name)
-            # Popup key events can arrive at either the view or its viewport.
-            for widget in (editor.lineEdit(), editor.view(), editor.view().viewport(),
-                           editor.unit_completer.popup(), editor.unit_completer.popup().viewport()):
-                widget.installEventFilter(self)
-            editor.lineEdit().textChanged.connect(self.table.schedule_preview)
+    def showPopup(self):
+        # Override the virtual QComboBox method as well as handling its arrow
+        # in the table filter. No QComboBoxPrivateContainer is shown.
+        if not hasattr(self, '_table'): return
+        self._table.activate_cell(self, select_all=False)
+        if self.unit_completer.owner is self and self.unit_completer.mode == 'all':
+            self.unit_completer.hide()
         else:
-            editor=super().createEditor(parent,option,index)
-            if isinstance(editor,QLineEdit):editor.textChanged.connect(self.table.schedule_preview)
-        if editor is not None:self.table.track_editor(editor,index)
-        return editor
+            self.unit_completer.show(self, 'all')
 
-    def setEditorData(self,editor,index):
-        if isinstance(editor,UnitCombo):
-            text=index.data(Qt.ItemDataRole.EditRole) or ''
-            editor.setCurrentIndex(editor.findText(text,Qt.MatchFlag.MatchExactly))
-            editor.setEditText(text)
-            editor.lineEdit().selectAll()
-        else:super().setEditorData(editor,index)
+    def hidePopup(self):
+        if hasattr(self, 'unit_completer') and self.unit_completer.owner is self:
+            self.unit_completer.hide()
 
-    def setModelData(self,editor,model,index):
-        if isinstance(editor,UnitCombo):
-            model.setData(index,editor.lineEdit().text(),Qt.ItemDataRole.EditRole)
-        else:super().setModelData(editor,model,index)
-
-    def eventFilter(self,obj,event):
-        editor=self.table.active_editor
-        if editor is None:
-            return False
-        combo=isinstance(editor,UnitCombo)
-        if combo:
-            pop=editor.unit_completer.popup()
-            view=editor.view()
-            owned=obj in (editor,editor.lineEdit(),pop,pop.viewport(),view,view.viewport())
-        else:
-            owned=obj is editor
-        # A closed editor may still receive queued focus/key events until Qt
-        # deletes it. Never feed these into the base delegate as a new session.
-        if not owned or self.table._transition:
-            return False
-        event_type=event.type()
-        if event_type in (QEvent.Type.ShortcutOverride,QEvent.Type.KeyPress):
-            k=event.key()
-            if k in (Qt.Key.Key_Tab,Qt.Key.Key_Backtab):
-                if event_type==QEvent.Type.ShortcutOverride:
-                    event.accept();return True
-                backwards=(k==Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
-                # One path for ordinary line edits and combos, independent of
-                # the native visual cursor and popup focus restoration.
-                self.table.navigate_editor(editor,-1 if backwards else 1)
-                event.accept();return True
-        if combo:
-            if event_type==QEvent.Type.KeyPress:
-                k=event.key()
-                if k==Qt.Key.Key_Escape:
-                    if pop.isVisible():pop.hide();return True
-                    if view.isVisible():editor.hidePopup();return True
-                    self.closeEditor.emit(editor,QAbstractItemDelegate.EndEditHint.RevertModelCache);return True
-                if k in (Qt.Key.Key_Return,Qt.Key.Key_Enter) and pop.isVisible():
-                    # Confirm only an explicit keyboard selection, not the first
-                    # suggestion on focus loss. The actual text is the model value.
-                    selected=pop.currentIndex()
-                    if selected.isValid():editor.setEditText(str(selected.data()))
-                    self.table.finish_edit()
-                    return True
-                if k in (Qt.Key.Key_Return,Qt.Key.Key_Enter) and not view.isVisible():
-                    self.table.finish_edit();return True
-            if event_type==QEvent.Type.FocusOut and obj in (editor,editor.lineEdit()):
-                # Defer only for this exact editor session, never its successor.
-                if event.reason()!=Qt.FocusReason.PopupFocusReason:
-                    token=self.table._editor_token
-                    QTimer.singleShot(0,lambda t=token:self.commit_if_outside(t))
-                return False
-            # Never let the base delegate treat the child or popup as an editor.
-            if obj is not editor:return False
-        return super().eventFilter(obj,event)
-
-    def commit_if_outside(self,token):
-        if token is not self.table._editor_token or self.table._transition:return
-        editor=self.table.active_editor
-        if not isinstance(editor,UnitCombo):return
-        focus=QApplication.focusWidget()
-        if focus is editor or (focus is not None and editor.isAncestorOf(focus)):return
-        if editor.view().isVisible() or editor.unit_completer.popup().isVisible():return
-        self.table.finish_edit()
+    def wheelEvent(self, event):
+        event.ignore()
 
 
-class _NavigationGuard(QObject):
-    """Observe user input only while a single keyboard handoff is pending."""
-    def eventFilter(self,obj,event):
-        return self.parent()._pending_event(obj,event)
+class _IngredientInputRouter(QObject):
+    """One dialog-scoped keyboard router, before widget/native filters."""
+    def eventFilter(self, obj, event):
+        return self.parent().route_event(obj, event)
 
 
 class IngredientTable(QTableWidget):
-    def __init__(self,rows,columns,parent=None):
-        super().__init__(rows,columns,parent)
-        self.active_editor=None;self.active_index=None;self._editor_token=None
-        self._transition=False
-        self._pending_navigation=None
-        self._navigation_timer=None
-        self._navigation_guard=_NavigationGuard(self)
-        self.currentCellChanged.connect(self._cancel_navigation)
-        self.setItemDelegate(IngredientDelegate(self))
-        self.preview_label=QLabel('Selecciona un ingrediente para consultar su equivalencia.',self)
+    def __init__(self, rows, columns, parent=None):
+        super().__init__(rows, columns, parent)
+        self.active_editor = None
+        self.active_index = None
+        self._editor_token = None
+        self._suggestions = None
+        self._filter_installed = False
+        self._router = _IngredientInputRouter(self)
+        self._session_start_text = None
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setTabKeyNavigation(False)
+        self.preview_label = QLabel('Selecciona un ingrediente para consultar su equivalencia.', self)
         self.preview_label.setWordWrap(True)
         self.preview_label.setTextFormat(Qt.TextFormat.PlainText)
         self.preview_label.setStyleSheet('color:#746d58;font-size:11px;')
         self.preview_label.setAccessibleName('Equivalencia orientativa del ingrediente')
-        self._preview_timer=QTimer(self);self._preview_timer.setSingleShot(True);self._preview_timer.setInterval(60)
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(60)
         self._preview_timer.timeout.connect(self.update_preview)
-        self.currentCellChanged.connect(self.schedule_preview);self.itemChanged.connect(self.schedule_preview)
+        self.currentCellChanged.connect(self._selection_changed)
+        self.itemChanged.connect(self._model_changed)
+        self.verticalScrollBar().valueChanged.connect(self._hide_suggestions)
+        self.horizontalScrollBar().valueChanged.connect(self._hide_suggestions)
+        self.horizontalHeader().sectionResized.connect(self._hide_suggestions)
 
-    def track_editor(self,editor,index):
-        self._cancel_navigation()
-        token=object();self._editor_token=token;self.active_editor=editor;self.active_index=QPersistentModelIndex(index)
-        def clear(*args):
-            if self._editor_token is token:
-                self.active_editor=None;self.active_index=None;self._editor_token=None
-        editor.destroyed.connect(clear)
+    @property
+    def suggestions(self):
+        if self._suggestions is None:
+            self._suggestions = UnitSuggestions(self)
+        return self._suggestions
 
-    def closeEditor(self,editor,hint):
-        # Never let an obsolete navigation hint move a newly opened cell.
-        if self.active_editor is not editor:return
-        self.active_editor=None;self.active_index=None;self._editor_token=None
-        super().closeEditor(editor,hint)
+    def showEvent(self, event):
+        super().showEvent(event)
+        app = QApplication.instance()
+        if not self._filter_installed and app is not None:
+            app.installEventFilter(self._router)
+            app.focusChanged.connect(self._focus_changed)
+            self._filter_installed = True
+            self._focus_changed(None, app.focusWidget())
+
+    def hideEvent(self, event):
+        self.finish_edit()
+        self._clear_active()
+        app = QApplication.instance()
+        if self._filter_installed and app is not None:
+            app.removeEventFilter(self._router)
+            app.focusChanged.disconnect(self._focus_changed)
+            self._filter_installed = False
+        super().hideEvent(event)
+
+    def _hide_suggestions(self, *args):
+        if self._suggestions is not None: self._suggestions.hide()
+
+    def _cell(self, obj):
+        # Resolve the actual receiver, including the editable combo's child.
+        # A persistent model index survives insertion/removal above its row.
+        while isinstance(obj, QWidget) and obj is not self:
+            idx = getattr(obj, '_ingredient_index', None)
+            if idx is not None and idx.isValid() and self.cellWidget(idx.row(), idx.column()) is obj:
+                return obj
+            obj = obj.parentWidget()
+        return None
+
+    def _is_suggestion_widget(self, obj):
+        return (self._suggestions is not None and isinstance(obj, QWidget)
+                and (obj is self._suggestions.popup() or self._suggestions.popup().isAncestorOf(obj)))
+
+    def _in_suggestions(self, obj):
+        return self._is_suggestion_widget(obj) and self._suggestions.owner is not None
+
+    def _clear_active(self):
+        if self.active_editor is not None: log.debug('cell session ended')
+        self.active_editor = self.active_index = self._editor_token = None
+        self._session_start_text = None
+
+    def _select(self, editor):
+        idx = editor._ingredient_index
+        if not idx.isValid() or self.item(idx.row(), idx.column()) is None: return False
+        if self.active_editor is not editor:
+            self._hide_suggestions()
+            self.active_editor = editor
+            self.active_index = QPersistentModelIndex(idx)
+            self._editor_token = object()
+            self._session_start_text = self.item(idx.row(), idx.column()).text()
+            log.debug('cell session started row=%d column=%d widget=%s', idx.row(), idx.column(), type(editor).__name__)
+        if (self.currentRow() != idx.row() or self.currentColumn() != idx.column()
+                or not self.selectionModel().isSelected(self.model().index(idx.row(), idx.column()))):
+            self.setCurrentCell(idx.row(), idx.column())
+        self.schedule_preview()
+        return True
+
+    @staticmethod
+    def _mark_current(widget, current):
+        if widget is None or widget.property('hcCurrent') == current: return
+        widget.setProperty('hcCurrent', current)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
+
+    def _selection_changed(self, row, column, previous_row, previous_column):
+        if previous_row >= 0 and previous_column >= 0:
+            self._mark_current(self.cellWidget(previous_row, previous_column), False)
+        if row >= 0 and column >= 0:
+            self._mark_current(self.cellWidget(row, column), True)
+        log.debug('currentCellChanged (%d,%d)->(%d,%d)', previous_row, previous_column, row, column)
+        if self.active_index is not None and (not self.active_index.isValid() or
+                (row, column) != (self.active_index.row(), self.active_index.column())):
+            self._hide_suggestions()
+            self._clear_active()
         self.schedule_preview()
 
-    def _commit_and_close(self,editor):
-        # Commit before dismissing either popup: hiding a popup is not an
-        # explicit selection and may restore focus or alter its highlight.
-        self.commitData(editor)
-        if isinstance(editor,UnitCombo) and self.active_editor is editor:
-            pop=editor.unit_completer.popup()
-            if pop.isVisible():pop.hide()
-            if editor.view().isVisible():editor.hidePopup()
-        if self.active_editor is editor:
-            self.closeEditor(editor,QAbstractItemDelegate.EndEditHint.NoHint)
+    def _focus_changed(self, old, new):
+        editor = self._cell(new)
+        if editor is not None:
+            self._select(editor)
+        elif not self._in_suggestions(new):
+            self._hide_suggestions()
+            self._clear_active()
 
-    def _cancel_navigation(self,*args):
-        if self._pending_navigation is None:return
-        self._pending_navigation=None
-        timer=self._navigation_timer
-        self._navigation_timer=None
-        if timer is not None:
-            timer.stop();timer.deleteLater()
-        app=QApplication.instance()
-        if app is not None:app.removeEventFilter(self._navigation_guard)
+    def activate_cell(self, editor, *, select_all=True):
+        if editor is None or not self._select(editor): return
+        idx = editor._ingredient_index
+        self.scrollToItem(self.item(idx.row(), idx.column()))
+        target = editor.lineEdit() if isinstance(editor, UnitCombo) else editor
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+        if select_all: target.selectAll()
+        log.debug('activate cell (%d,%d) actual_focus=%s', idx.row(), idx.column(), type(QApplication.focusWidget()).__name__)
 
-    def _pending_event(self,obj,event):
-        # Installed on QApplication only for the short, pending transition.
-        # Never reclaim focus after an intentional click or a new selection.
-        if self._pending_navigation is not None:
-            kind=event.type()
-            if kind in (QEvent.Type.MouseButtonPress,QEvent.Type.MouseButtonDblClick,
-                        QEvent.Type.TouchBegin):
-                self._cancel_navigation()
-            elif kind==QEvent.Type.KeyPress and event.key() not in (
-                    Qt.Key.Key_Shift,Qt.Key.Key_Control,Qt.Key.Key_Alt,Qt.Key.Key_Meta):
-                if obj is self or (hasattr(obj,'isWidgetType') and obj.isWidgetType() and self.isAncestorOf(obj)):
-                    # If the next real keystroke arrives before the zero timer,
-                    # complete the SAME pending transition before delivering it.
-                    self._complete_navigation(self._pending_navigation[0])
-                    editor=self.active_editor
-                    focus=QApplication.focusWidget()
-                    if editor is not None and focus is not obj and (
-                            focus is editor or (focus is not None and editor.isAncestorOf(focus))):
-                        QApplication.sendEvent(focus,event.clone())
-                        event.accept();return True
-                else:self._cancel_navigation()
-        return False
+    def navigate_editor(self, editor, direction):
+        # The only Tab/Backtab route. No closeEditor, native EditNextItem,
+        # timer, queued event, replay, or widget destruction is involved.
+        idx = editor._ingredient_index
+        if not idx.isValid() or self._cell(editor) is not editor: return
+        columns, rows = self.columnCount(), self.rowCount()
+        if not columns or not rows: return
+        row, column = divmod((idx.row()*columns + idx.column() + direction) % (rows*columns), columns)
+        log.debug('navigate_editor (%d,%d)->(%d,%d)', idx.row(), idx.column(), row, column)
+        self._hide_suggestions()
+        self.activate_cell(self.cellWidget(row, column))
 
-    def navigate_editor(self,editor,direction):
-        if self._transition or self.active_editor is not editor:return
-        origin=self.active_index
-        if origin is None or not origin.isValid():return
-        columns=self.columnCount();rows=self.rowCount()
-        if not columns or not rows:return
-        offset=origin.row()*columns+origin.column()
-        row,column=divmod((offset+direction)%(rows*columns),columns)
-        if self.item(row,column) is None:return
-        source=QPersistentModelIndex(origin)
-        destination=QPersistentModelIndex(self.model().index(row,column))
-        self._cancel_navigation()
-        self._transition=True
-        try:
-            self._commit_and_close(editor)
-            if self.active_editor is not None:return
-            # Do NOT create the successor inside the original KeyPress. Qt
-            # can still restore the focus of the disappearing combo/popup.
-            self.setFocus(Qt.FocusReason.OtherFocusReason)
-            if not source.isValid() or QPersistentModelIndex(self.currentIndex())!=source:return
-            token=object()
-            self._pending_navigation=(token,source,destination)
-            timer=QTimer(self);timer.setSingleShot(True)
-            timer.timeout.connect(lambda t=token:self._complete_navigation(t))
-            self._navigation_timer=timer
-            QApplication.instance().installEventFilter(self._navigation_guard)
-            timer.start(0)
-        finally:self._transition=False
+    def route_event(self, obj, event):
+        kind = event.type()
+        if kind not in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick,
+                        QEvent.Type.MouseButtonRelease, QEvent.Type.KeyPress, QEvent.Type.KeyRelease,
+                        QEvent.Type.ShortcutOverride, QEvent.Type.WindowDeactivate):
+            return False
+        if not self.isVisible(): return False
+        editor = self._cell(obj)
+        in_list = self._in_suggestions(obj)
+        if in_list: editor = self._suggestions.owner
+        if kind == QEvent.Type.WindowDeactivate:
+            if obj is self.window(): self._hide_suggestions()
+            return False
+        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease):
+            if in_list: return False
+            if kind != QEvent.Type.MouseButtonRelease:
+                self._hide_suggestions_if_other(editor)
+                if editor is not None: self._select(editor)
+            if editor is not None:
+                # Handle the real arrow without opening Qt's native popup.
+                if isinstance(editor, UnitCombo) and obj is editor and event.button() == Qt.MouseButton.LeftButton:
+                    opt = QStyleOptionComboBox(); editor.initStyleOption(opt)
+                    arrow = editor.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt,
+                              QStyle.SubControl.SC_ComboBoxArrow, editor)
+                    if arrow.contains(event.position().toPoint()):
+                        if kind != QEvent.Type.MouseButtonRelease: editor.showPopup()
+                        event.accept(); return True
+            return False
+        if editor is None:
+            if (kind == QEvent.Type.KeyRelease and self._is_suggestion_widget(obj)
+                    and event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab, Qt.Key.Key_Escape,
+                                        Qt.Key.Key_Return, Qt.Key.Key_Enter)):
+                event.accept(); return True
+            return False
+        key = event.key()
+        traversal = key in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab)
+        combo = isinstance(editor, UnitCombo)
+        popup_keys = combo and key in (Qt.Key.Key_F4, Qt.Key.Key_Up, Qt.Key.Key_Down,
+                                       Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        if not traversal and not popup_keys and key not in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter): return False
+        log.debug('router %s consumed key=%s modifiers=%s receiver=%s#%x',
+                  kind.name, Qt.Key(key).name, event.modifiers(), type(obj).__name__, id(obj))
+        if kind in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyRelease):
+            event.accept(); return True
+        if not in_list and self._cell(QApplication.focusWidget()) is not editor:
+            # Never navigate from a widget that no longer receives input.
+            log.debug('ignored stale keyboard receiver')
+            event.accept(); return True
+        if traversal:
+            direction = -1 if key == Qt.Key.Key_Backtab or event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
+            self.navigate_editor(editor, direction)
+        elif key == Qt.Key.Key_F4:
+            editor.showPopup()
+        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            if self.suggestions.owner is not editor: editor.showPopup()
+            self.suggestions.move(-1 if key == Qt.Key.Key_Up else 1)
+        elif key == Qt.Key.Key_Escape:
+            if self._suggestions is not None and self._suggestions.owner is editor:
+                self._hide_suggestions()
+            elif self.active_editor is editor and self._session_start_text is not None:
+                # Cancel only this cell's current edit, not the whole recipe.
+                if combo: editor.setEditText(self._session_start_text)
+                else: editor.setText(self._session_start_text)
+                target = editor.lineEdit() if combo else editor
+                target.selectAll()
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if combo and self.suggestions.owner is editor:
+                index = self.suggestions.popup().currentIndex()
+                if self.suggestions.keyboard_selected and index.isValid(): self.suggestions.choose(index)
+                else: self._hide_suggestions()
+            self.finish_edit()
+        event.accept(); return True
 
-    def _complete_navigation(self,token):
-        pending=self._pending_navigation
-        if pending is None or pending[0] is not token or self._transition:return
-        _,source,destination=pending
-        self._cancel_navigation()
-        if self.active_editor is not None or not self.isVisible():return
-        if not source.isValid() or not destination.isValid() or QPersistentModelIndex(self.currentIndex())!=source:return
-        focus=QApplication.focusWidget()
-        if focus is not None and focus is not self and not self.isAncestorOf(focus):return
-        # No focus can occur briefly when a popup is dismissed (including
-        # offscreen Qt). Do not activate a window; just avoid another dialog.
-        active_window=QApplication.activeWindow()
-        if focus is None and active_window is not None and active_window is not self.window():return
-        row,column=destination.row(),destination.column()
-        item=self.item(row,column)
-        if item is None:return
-        self._transition=True
-        try:
-            self.setCurrentCell(row,column)
-            self.scrollToItem(item)
-            self.editItem(item)
-            # editItem alone does not guarantee keyboard focus. Assign it
-            # explicitly after the old editor's KeyPress has unwound.
-            editor=self.active_editor
-            session=self._editor_token
-            if editor is not None and self.active_index==destination:
-                target=editor.lineEdit() if isinstance(editor,UnitCombo) else editor
-                if self._editor_token is session and self.active_editor is editor:
-                    target.setFocus(Qt.FocusReason.OtherFocusReason)
-        finally:self._transition=False
+    def _hide_suggestions_if_other(self, editor):
+        if self._suggestions is not None and self._suggestions.owner is not editor:
+            self._hide_suggestions()
+
+    def mousePressEvent(self, event):
+        item = self.itemAt(event.position().toPoint())
+        super().mousePressEvent(event)
+        if item is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.activate_cell(self.cellWidget(item.row(), item.column()))
+
+    def editItem(self, item):
+        # Compatibility for callers initiating editing explicitly; the field
+        # already exists and no QAbstractItemDelegate editor is opened.
+        if item is not None: self.activate_cell(self.cellWidget(item.row(), item.column()))
 
     def finish_edit(self):
-        # Saving/adding/removing/navigating drafts must never reopen a cell
-        # from a previous keyboard action, even with no editor active.
-        self._cancel_navigation()
-        editor=self.active_editor
-        if editor is None or self._transition:return
-        self._transition=True
-        try:self._commit_and_close(editor)
-        finally:self._transition=False
+        # Every textChanged synchronously updates its item, including custom
+        # units. A save never depends on focus loss or on currentIndexChanged.
+        self._hide_suggestions()
+        if self.active_editor is not None and self.active_index is not None and self.active_index.isValid():
+            self._write_item(self.active_editor)
+            item = self.item(self.active_index.row(), self.active_index.column())
+            if item is not None: self._session_start_text = item.text()
 
-    def add_draft(self,row):
-        r=self.rowCount();self.insertRow(r)
-        for c,v in enumerate((row.name,row.quantity,row.unit)):
-            item=QTableWidgetItem(v)
-            if c==0:item.setData(Qt.ItemDataRole.UserRole,replace(row))
-            self.setItem(r,c,item)
+    def _write_item(self, editor):
+        idx = editor._ingredient_index
+        if not idx.isValid(): return
+        item = self.item(idx.row(), idx.column())
+        if item is None: return
+        text = editor.currentText() if isinstance(editor, UnitCombo) else editor.text()
+        if item.text() != text: item.setText(text)
+
+    def _model_changed(self, item):
+        editor = self.cellWidget(item.row(), item.column())
+        if isinstance(editor, UnitCombo):
+            if editor.currentText() != item.text(): editor.setEditText(item.text())
+        elif isinstance(editor, QLineEdit):
+            if editor.text() != item.text(): editor.setText(item.text())
+        self.schedule_preview()
+
+    def add_draft(self, row):
+        r = self.rowCount(); self.insertRow(r)
+        for c, value in enumerate((row.name, row.quantity, row.unit)):
+            item = QTableWidgetItem(value)
+            # Items remain selectable, but are never native delegate editors.
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            if c == 0: item.setData(Qt.ItemDataRole.UserRole, replace(row))
+            self.setItem(r, c, item)
+            index = self.model().index(r, c)
+            if c == 2:
+                field = UnitCombo(self, index, self.viewport())
+                field.setEditText(value)
+                field.lineEdit().textChanged.connect(lambda _text, w=field: self._write_item(w))
+            else:
+                field = QLineEdit(value, self.viewport())
+                field._ingredient_index = QPersistentModelIndex(index)
+                field.setAccessibleName('Ingrediente' if c == 0 else 'Cantidad del ingrediente')
+                field.setMinimumWidth(0)
+                field.setStyleSheet('''QLineEdit {background:#fffaf1;color:#3f4635;border:1px solid transparent;
+                    border-radius:4px;padding:2px 4px;} QLineEdit[hcCurrent="true"] {border-color:#75825a;}
+                    QLineEdit:focus {border:1px solid #75825a;background:#fffdf8;}''')
+                field.textChanged.connect(lambda _text, w=field: self._write_item(w))
+            field.setAutoFillBackground(True)
+            self.setCellWidget(r, c, field)
+            self._mark_current(field, (r, c) == (self.currentRow(), self.currentColumn()))
+            log.debug('persistent field created (%d,%d) %s#%x', r, c, type(field).__name__, id(field))
+            field.destroyed.connect(lambda _obj=None, ident=id(field):
+                                    log.debug('persistent field destroyed #%x', ident))
         return r
 
-    def draft_row(self,r,*,live=False):
-        values=[self.item(r,c).text() if self.item(r,c) else '' for c in range(3)]
-        if live and self.active_editor is not None and self.active_index is not None and self.active_index.isValid() and self.active_index.row()==r:
-            editor=self.active_editor; c=self.active_index.column()
-            if isinstance(editor,UnitCombo):values[c]=editor.lineEdit().text()
-            elif isinstance(editor,QLineEdit):values[c]=editor.text()
-        first=self.item(r,0); baseline=first.data(Qt.ItemDataRole.UserRole) if first else None
-        if isinstance(baseline,IngredientDraft) and tuple(values)==(baseline.name,baseline.quantity,baseline.unit):
+    def removeRow(self, row):
+        self.finish_edit()
+        self._clear_active()
+        log.debug('persistent row removed %d', row)
+        super().removeRow(row)
+        # An untouched field may still own focus after an earlier row moves.
+        editor = self._cell(QApplication.focusWidget())
+        if editor is not None: self._select(editor)
+
+    def setRowCount(self, rows):
+        if hasattr(self, '_suggestions') and rows < self.rowCount():
+            self.finish_edit(); self._clear_active()
+            log.debug('persistent rows resized %d -> %d', self.rowCount(), rows)
+        super().setRowCount(rows)
+
+    def draft_row(self, r, *, live=False):
+        values = [self.item(r,c).text() if self.item(r,c) else '' for c in range(3)]
+        first = self.item(r,0); baseline = first.data(Qt.ItemDataRole.UserRole) if first else None
+        if isinstance(baseline, IngredientDraft) and tuple(values) == (baseline.name, baseline.quantity, baseline.unit):
             return replace(baseline)
         return IngredientDraft(*values)
 
-    def schedule_preview(self,*args):self._preview_timer.start()
+    def schedule_preview(self, *args): self._preview_timer.start()
 
     def update_preview(self):
-        r=self.currentRow()
-        if r<0 or r>=self.rowCount():
-            self.preview_label.setText('Selecciona un ingrediente para consultar su equivalencia.');self.preview_label.setToolTip('');return
-        p=preview(self.draft_row(r,live=True));self.preview_label.setText(p.text);self.preview_label.setToolTip(p.detail)
+        r = self.currentRow()
+        if r < 0 or r >= self.rowCount():
+            self.preview_label.setText('Selecciona un ingrediente para consultar su equivalencia.')
+            self.preview_label.setToolTip(''); return
+        p = preview(self.draft_row(r, live=True))
+        self.preview_label.setText(p.text); self.preview_label.setToolTip(p.detail)
 
-    def edit_ingredient(self,row):
-        item=self.item(row,0);self.setCurrentCell(row,0);self.scrollToItem(item);self.setFocus();self.editItem(item)
+    def edit_ingredient(self, row): self.activate_cell(self.cellWidget(row, 0))
