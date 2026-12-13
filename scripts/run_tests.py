@@ -8,6 +8,7 @@ import faulthandler
 import unittest
 import sys
 import traceback
+from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -19,10 +20,39 @@ class WatchdogResult(unittest.TextTestResult):
         super().startTest(test)
         self.stream.flush()
         faulthandler.dump_traceback_later(TEST_TIMEOUT_SECONDS, exit=True)
+        self._focus_trace = None
+        test_id = test.id()
+        if ('test_block10_fix02_ui.' in test_id or
+                test_id.endswith('test_keyboard_entry_tab_add_and_save_active_cell') or
+                test_id.endswith('test_fix02_unit_popup_survives_remote_recipe') or
+                test_id.endswith('test_fix02_mobile_review_custom_unit_commits_original')):
+            from scripts.qt_focus_trace import FocusTrace
+            self._focus_trace = FocusTrace()
+
+    def _report_focus(self, test):
+        if getattr(self, '_focus_trace', None) is not None:
+            try:
+                self.stream.write(self._focus_trace.failure_report(test))
+                self.stream.flush()
+            except Exception:
+                traceback.print_exc(file=sys.stderr)
+
+    def addFailure(self, test, err):
+        self._report_focus(test)
+        super().addFailure(test, err)
+
+    def addError(self, test, err):
+        self._report_focus(test)
+        super().addError(test, err)
 
     def stopTest(self, test):
-        faulthandler.cancel_dump_traceback_later()
-        super().stopTest(test)
+        try:
+            if self._focus_trace is not None:
+                self._focus_trace.close()
+                self._focus_trace = None
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+            super().stopTest(test)
 
 
 @contextmanager
@@ -55,7 +85,12 @@ def trace_error_dialogs():
 
 
 def main():
-    suite = unittest.defaultTestLoader.discover('tests', pattern='test_*.py')
+    names = sys.argv[1:]
+    if names:
+        sys.path.insert(0, str(Path('tests').resolve()))
+        suite = unittest.defaultTestLoader.loadTestsFromNames(names)
+    else:
+        suite = unittest.defaultTestLoader.discover('tests', pattern='test_*.py')
     try:
         with trace_error_dialogs():
             result = unittest.TextTestRunner(verbosity=2, resultclass=WatchdogResult).run(suite)
