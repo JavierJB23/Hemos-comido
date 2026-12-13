@@ -52,14 +52,21 @@ class Fix02UnitUiTests(unittest.TestCase):
     def test_popup_escape_mouse_and_keyboard(self):
         d=self.manual('Popup');combo=self.editor(d,0,2);opt=QStyleOptionComboBox();combo.initStyleOption(opt)
         arrow=combo.style().subControlRect(QStyle.ComplexControl.CC_ComboBox,opt,QStyle.SubControl.SC_ComboBoxArrow,combo)
-        QTest.mouseClick(combo,Qt.MouseButton.LeftButton,pos=arrow.center());self.app.processEvents();self.assertTrue(combo.view().isVisible())
-        QTest.keyClick(combo.view(),Qt.Key.Key_Escape);self.app.processEvents();self.assertFalse(combo.view().isVisible());self.assertTrue(d.isVisible())
-        QTest.keyClick(combo,Qt.Key.Key_F4);self.app.processEvents();self.assertTrue(combo.view().isVisible());QTest.keyClick(combo.view(),Qt.Key.Key_Escape);self.app.processEvents();self.assertTrue(d.isVisible())
+        QTest.mouseClick(combo,Qt.MouseButton.LeftButton,pos=arrow.center());self.app.processEvents();self.assertTrue(combo.unit_completer.popup().isVisible());self.assertEqual(combo.unit_completer.mode,'all');self.assertFalse(combo.view().isVisible())
+        QTest.keyClick(combo.unit_completer.popup(),Qt.Key.Key_Escape);self.app.processEvents();self.assertFalse(combo.unit_completer.popup().isVisible());self.assertTrue(d.isVisible())
+        QTest.keyClick(combo,Qt.Key.Key_F4);self.app.processEvents();self.assertTrue(combo.unit_completer.popup().isVisible());QTest.keyClick(combo.unit_completer.popup(),Qt.Key.Key_Escape);self.app.processEvents();self.assertTrue(d.isVisible())
         if d.table.active_editor is not combo:combo=self.editor(d,0,2)
         self.type_unit(combo,'kg');d.table.finish_edit();self.assertEqual(d.table.item(0,2).text(),'kg')
         # Recompute after changing ingredient and quantity without changing unit.
         d.table.item(0,0).setText('Salmón');d.table.item(0,1).setText('0,5');QTest.qWait(100);self.assertIn('500 g',d.table.preview_label.text());self.assertEqual(d.table.item(0,2).text(),'kg')
-        combo=self.editor(d,0,2);self.assertGreaterEqual(combo.findText('lomo'),0);self.assertEqual(combo.currentText(),'kg')
+        combo=self.editor(d,0,2);self.assertEqual(combo.currentText(),'kg')
+        QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_F4);self.app.processEvents()
+        view=combo.unit_completer.popup();self.assertTrue(view.isVisible());model=view.model()
+        options=[model.index(i,0).data() for i in range(model.rowCount())]
+        self.assertIn('lomo',options)
+        from app.unit_editing import options_for
+        self.assertEqual(options,[option.value for option in options_for('Salmón')])
+        QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_Escape)
     def test_edit_preserves_raw_then_invalidates_changed_row(self):
         rid=self.lib.create(RecipeDraft('manual','Pollo explícito','',MealType.COMIDA,[_ingredient('2 filetes de pollo (300 g en total)'),IngredientDraft('XYZ','2','montoncitos')]))
         before=self.window.repository.get_recipe(rid)[1];d=self.show(RecipeReviewDialog([self.lib.draft_for(rid)],self.window,edit_mode=True));self.assertEqual(d.table.columnCount(),3)
@@ -127,13 +134,17 @@ class Fix02UnitUiTests(unittest.TestCase):
         combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
         self.type_unit(combo,'g');pop=combo.unit_completer.popup();self.assertTrue(pop.isVisible())
         token=d.table._editor_token
+        original_combo=combo
         # Deliver the key to the popup itself, not just the line edit.
         amount=self.step_keyboard(d,pop,Qt.Key.Key_Backtab,1,1)
         self.assertEqual(amount.text(),'150')
         combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2)
         self.assertEqual(combo.currentText(),'g')
-        # Exercise the exact deferred callback with the previous session token.
-        d.table.itemDelegate().commit_if_outside(token)
+        # Persistent fields have no deferred close callback. Verify the same
+        # widget survived the round trip, with a new focus session and no
+        # late movement after the event queue has drained.
+        self.assertIs(combo, original_combo)
+        self.assertIsNot(d.table._editor_token, token)
         self.assertIs(self.assert_keyboard_cell(d,1,2),combo)
         QTest.mouseClick(d.add_button,Qt.MouseButton.LeftButton)
         name=self.assert_keyboard_cell(d,2,0);QTest.keyClicks(name,'Sal')
@@ -218,16 +229,76 @@ class Fix02UnitUiTests(unittest.TestCase):
         opt=QStyleOptionComboBox();combo.initStyleOption(opt)
         arrow=combo.style().subControlRect(QStyle.ComplexControl.CC_ComboBox,opt,QStyle.SubControl.SC_ComboBoxArrow,combo)
         QTest.mouseClick(combo,Qt.MouseButton.LeftButton,pos=arrow.center());self.app.processEvents()
-        self.assertTrue(combo.view().isVisible())
-        amount=self.step_keyboard(d,combo.view(),Qt.Key.Key_Backtab,0,1)
+        self.assertTrue(combo.unit_completer.popup().isVisible())
+        amount=self.step_keyboard(d,combo.unit_completer.popup(),Qt.Key.Key_Backtab,0,1)
         self.assertEqual(amount.text(),'2');self.assertEqual(d.table.item(0,2).text(),selected)
-        # A click outside immediately after Tab must win over the queued handoff.
+        # A click outside immediately after Tab must remain authoritative.
         QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_Tab)
         QTest.mouseClick(d.name,Qt.MouseButton.LeftButton)
         self.app.processEvents();QTest.qWait(85)
         self.assertIs(self.app.focusWidget(),d.name)
-        self.assertIsNone(d.table._pending_navigation)
+        self.assertIsNone(d.table.active_editor)
+        self.assertFalse(combo.unit_completer.popup().isVisible())
         self.assertEqual(d.table.item(0,1).text(),'2')
         d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
         row=self.window.repository.get_recipe(d.recipe_id)[1][0]
         self.assertEqual((row['quantity_value'],row['unit_raw']),('2',selected))
+
+    def test_persistent_fields_and_single_child_suggestion_view(self):
+        d=self.manual('Campos persistentes')
+        QTest.mouseClick(d.add_button,Qt.MouseButton.LeftButton)
+        table=d.table
+        name=self.assert_keyboard_cell(d,1,0)
+        QTest.keyClicks(self.app.focusWidget(),'Arroz')
+        amount=self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Tab,1,1)
+        QTest.keyClicks(self.app.focusWidget(),'150')
+        combo=self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Tab,1,2)
+        self.assertIs(combo,table.cellWidget(1,2))
+        self.assertIs(name,table.cellWidget(1,0))
+        self.assertIs(amount,table.cellWidget(1,1))
+        view=combo.unit_completer.popup()
+        for unit in ('g','montoncitos','kg','g','file'):
+            QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
+            QTest.keyClicks(self.app.focusWidget(),unit)
+            self.assertEqual(combo.currentText(),unit)
+            if unit!='montoncitos':
+                self.assertTrue(view.isVisible());self.assertFalse(view.isWindow())
+                self.assertIs(view.window(),d)
+                self.assertFalse(combo.view().isVisible())
+            else:self.assertFalse(view.isVisible())
+            self.assertIs(self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Tab,1,1,Qt.KeyboardModifier.ShiftModifier),amount)
+            self.assertEqual(amount.text(),'150')
+            self.assertIs(self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Tab,1,2),combo)
+            self.assertEqual(combo.currentText(),unit)
+            self.assertIs(combo.unit_completer.popup(),view)
+        self.assertFalse(view.isVisible())
+        # The same widget and model remain coherent after changing the unit.
+        QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClicks(self.app.focusWidget(),'kg')
+        d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        row=self.window.repository.get_recipe(d.recipe_id)[1][1]
+        self.assertEqual((row['name'],row['quantity_value'],row['unit_raw']),('Arroz','150','kg'))
+
+    def test_persistent_indices_after_removing_another_row_and_cell_escape(self):
+        d=self.manual('Filas persistentes')
+        d.add_button.click();self.app.processEvents()
+        name=self.assert_keyboard_cell(d,1,0);QTest.keyClicks(name,'Arroz')
+        amount=self.step_keyboard(d,name,Qt.Key.Key_Tab,1,1);QTest.keyClicks(amount,'250')
+        combo=self.step_keyboard(d,amount,Qt.Key.Key_Tab,1,2);self.type_unit(combo,'g')
+        self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Backtab,1,1)
+        QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClicks(self.app.focusWidget(),'300')
+        QTest.keyClick(self.app.focusWidget(),Qt.Key.Key_Escape)
+        self.assertEqual(amount.text(),'250');self.assertTrue(d.isVisible())
+        # Removing the first row is a real data mutation, not simulated navigation.
+        d.table.removeRow(0)
+        self.assertIs(d.table.cellWidget(0,0),name)
+        self.assertIs(d.table.cellWidget(0,1),amount)
+        self.assertIs(d.table.cellWidget(0,2),combo)
+        self.assertEqual(d.table.draft_row(0).unit,'g')
+        self.editor(d,0,1)
+        self.assertIs(self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Tab,0,2),combo)
+        self.assertEqual(combo.currentText(),'g')
+        d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        rows=self.window.repository.get_recipe(d.recipe_id)[1]
+        self.assertEqual([(r['name'],r['quantity_value'],r['unit_raw']) for r in rows],[('Arroz','250','g')])
