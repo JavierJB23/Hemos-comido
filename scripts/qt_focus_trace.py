@@ -71,7 +71,7 @@ class FocusTrace(QObject):
             details=[f'table={describe(table)}',f'current={(table.currentRow(),table.currentColumn())}',
                      f'active_index={coordinates(table.active_index)}',f'editor={describe(editor)}',
                      f'session={id(table._editor_token):x}' if table._editor_token is not None else 'session=None',
-                     'navigation=persistent']
+                     'navigation=persistent', f'preview_timer=none preview_label={table.preview_label.text()!r}']
             if isinstance(editor,UnitCombo) and isValid(editor):
                 details.extend([f'lineEdit={describe(editor.lineEdit())}',
                     f'suggestion_list={editor.unit_completer.popup().isVisible()}',

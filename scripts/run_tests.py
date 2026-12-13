@@ -84,7 +84,21 @@ def trace_error_dialogs():
         yield
 
 
+def duplicate_test_modules(root=Path('.')):
+    """Detect import-name collisions before unittest imports anything."""
+    locations = {}
+    for path in sorted([*root.glob('test_*.py'), *(root / 'tests').rglob('test_*.py')]):
+        locations.setdefault(path.stem.casefold(), []).append(path)
+    return {name: paths for name, paths in locations.items() if len(paths) > 1}
+
+
 def main():
+    duplicates = duplicate_test_modules()
+    if duplicates:
+        print('Módulos de pruebas duplicados; corrige sus rutas antes de compilar:', file=sys.stderr)
+        for name, paths in duplicates.items():
+            print(f'  {name}: ' + ', '.join(str(path) for path in paths), file=sys.stderr)
+        return 1
     names = sys.argv[1:]
     if names:
         sys.path.insert(0, str(Path('tests').resolve()))
