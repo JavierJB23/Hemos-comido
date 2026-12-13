@@ -96,6 +96,15 @@ jobs:
         shell: pwsh
         run: python -m compileall -q app tests scripts hemos_comido.py
 
+      - name: Validación temprana Qt — foco, teclado y popups FIX02
+        shell: pwsh
+        run: >-
+          python -u -m scripts.run_tests
+          test_block08_ui.ManualRecipeUiTests.test_keyboard_entry_tab_add_and_save_active_cell
+          test_block10_fix02_ui.Fix02UnitUiTests
+          test_block07_ui.PeerUiTests.test_fix02_unit_popup_survives_remote_recipe
+          test_import_integration_ui.ImportIntegrationTests.test_fix02_mobile_review_custom_unit_commits_original
+
       - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 FIX02)
         shell: pwsh
         run: python -u -m scripts.run_tests
