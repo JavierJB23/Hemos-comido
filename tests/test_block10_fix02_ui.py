@@ -302,3 +302,90 @@ class Fix02UnitUiTests(unittest.TestCase):
         d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
         rows=self.window.repository.get_recipe(d.recipe_id)[1]
         self.assertEqual([(r['name'],r['quantity_value'],r['unit_raw']) for r in rows],[('Arroz','250','g')])
+
+    def test_preview_confirmation_repeated_same_qt_process(self):
+        # Alternate mouse and keyboard confirmation; check immediately, without
+        # waiting or calling update_preview from the test. Close each dialog
+        # and process its deferred deletion before opening the next one.
+        from PySide6.QtCore import QCoreApplication, QEvent
+        for i in range(6):
+            d=ManualRecipeDialog(self.lib,self.window)
+            try:
+                d.show();d.activateWindow();self.app.processEvents()
+                QTest.keyClicks(d.name,f'Preview repetida {i}');d.kind.setCurrentIndex(1)
+                for c,v in enumerate(('Ternera','2','')):d.table.item(0,c).setText(v)
+                combo=self.editor(d,0,2);edit=self.type_unit(combo,'file');view=combo.unit_completer.popup()
+                self.assertTrue(view.isVisible());model=view.model()
+                values=[model.index(j,0).data() for j in range(model.rowCount())]
+                self.assertIn('filete',values);index=model.index(values.index('filete'),0)
+                if i%2==0:
+                    view.scrollTo(index)
+                    QTest.mouseClick(view.viewport(),Qt.MouseButton.LeftButton,pos=view.visualRect(index).center())
+                else:
+                    for _ in range(index.row()+1):QTest.keyClick(edit,Qt.Key.Key_Down)
+                    self.assertEqual(view.currentIndex().data(),'filete')
+                    QTest.keyClick(edit,Qt.Key.Key_Return)
+                self.assertEqual(d.table.draft_row(0,live=True).unit,'filete')
+                self.assertIn('300 g',d.table.preview_label.text())
+                self.assertFalse(view.isVisible())
+                self.assertIn(self.app.focusWidget(),(combo,combo.lineEdit()))
+                self.assertIs(d.table.active_editor,combo)
+                d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+                row=self.window.repository.get_recipe(d.recipe_id)[1][0]
+                self.assertEqual((row['name'],row['quantity_value'],row['unit_raw']),('Ternera','2','filete'))
+            finally:
+                d.hide();d.deleteLater()
+                QCoreApplication.sendPostedEvents(None,QEvent.Type.DeferredDelete)
+                self.app.processEvents()
+
+    def test_preview_live_model_focus_and_row_changes(self):
+        d=self.manual('Preview filas');table=d.table
+        combo=self.editor(d,0,2);self.type_unit(combo,'filete')
+        QTest.keyClick(combo.lineEdit(),Qt.Key.Key_Return)
+        self.assertIn('300 g',table.preview_label.text())
+        amount=self.step_keyboard(d,self.app.focusWidget(),Qt.Key.Key_Backtab,0,1)
+        QTest.keyClick(amount,Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier);QTest.keyClicks(amount,'3')
+        self.assertIn('450 g',table.preview_label.text());self.assertIs(self.app.focusWidget(),amount)
+        name=self.step_keyboard(d,amount,Qt.Key.Key_Backtab,0,0)
+        QTest.keyClick(name,Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier);QTest.keyClicks(name,'Pollo')
+        self.assertIn('390 g',table.preview_label.text());self.assertIs(self.app.focusWidget(),name)
+        self.assertEqual(table.draft_row(0).unit,'filete')
+        combo=self.editor(d,0,2);self.type_unit(combo,'montoncitos')
+        self.assertIn('Sin equivalencia específica',table.preview_label.text())
+        self.assertEqual(table.draft_row(0).unit,'montoncitos')
+        table.item(0,1).setText('');self.type_unit(combo,'al gusto')
+        self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.assertEqual(table.preview_label.toolTip(),'')
+        # Change the selected row while the last typed text is fresh. No
+        # queued preview from row zero may overwrite the result of row one.
+        d.add_button.click();self.app.processEvents()
+        for c,v in enumerate(('Arroz','0,5','kg')):table.item(1,c).setText(v)
+        self.assertIn('500 g',table.preview_label.text())
+        self.editor(d,0,1);self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.editor(d,1,1);self.assertIn('500 g',table.preview_label.text())
+        QTest.qWait(100);self.assertIn('500 g',table.preview_label.text())
+        # Remove the selected row through the production action.
+        d.remove_button.click();self.assertEqual(table.rowCount(),1)
+        self.editor(d,0,2);self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.assertNotIn('500 g',table.preview_label.text())
+        d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        row=self.window.repository.get_recipe(d.recipe_id)[1][0]
+        self.assertEqual((row['name'],row['quantity_value'],row['unit_raw']),('Pollo',None,'al gusto'))
+
+    def test_preview_loaded_recipe_and_import_draft_switch(self):
+        rid=self.lib.create(RecipeDraft('manual','Preview guardada','',MealType.COMIDA,
+                [IngredientDraft('Ternera','2','filete')]))
+        d=self.show(RecipeReviewDialog([self.lib.draft_for(rid)],self.window,edit_mode=True))
+        self.assertIn('300 g',d.table.preview_label.text())
+        d.approve.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
+        drafts=[RecipeDraft('PC','Preview uno','',MealType.COMIDA,[IngredientDraft('Ternera','2','filete')]),
+                RecipeDraft('Móvil','Preview dos','',MealType.COMIDA,[IngredientDraft('Arroz','0,5','kg')])]
+        review=self.show(RecipeReviewDialog(drafts,self.window))
+        self.assertIn('300 g',review.table.preview_label.text())
+        review.next.click();self.assertEqual(review.index,1);self.assertIn('500 g',review.table.preview_label.text())
+        review.previous.click();self.assertEqual(review.index,0);self.assertIn('300 g',review.table.preview_label.text())
+        QTest.qWait(100);self.assertIn('300 g',review.table.preview_label.text())
+        self.assertEqual(d.table.preview_label.text(),review.table.preview_label.text())
+        review.approve.click();self.assertEqual(review.index,1);self.assertIn('500 g',review.table.preview_label.text())
+        review.approve.click();self.guard.assert_clean();self.assertEqual(review.result(),QDialog.DialogCode.Accepted)
+        self.assertEqual(len(review.approved_recipes),2)
