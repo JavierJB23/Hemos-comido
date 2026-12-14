@@ -102,7 +102,7 @@ class Block05UiTests(unittest.TestCase):
         w.show_shopping();self.settle();captured=[]
         def observe(d):captured.append((d.payload,d.frame));return QDialog.DialogCode.Rejected
         with patch.object(ShoppingQRDialog,'exec',observe),patch.object(w.library_page,'_ensure_mobile_controller',side_effect=AssertionError('unexpected recipe session')):
-            w.shopping_page.send_mobile_button.click()
+            w.shopping_page._send_mobile()
         self.assertEqual(len(captured),1);payload,frame=captured[0];plan,rows=w.shopping_service.build_active_shopping_list()
         self.assertEqual(payload['list_id'],export_list(plan,rows)['list_id']);self.assertEqual(frame,encode_single(payload,[i.key for i in rows.items]));self.assertEqual(SingleQRTests().decode(frame),payload)
     def test_rapid_sequential_refresh_reads_current_slot(self):

@@ -33,7 +33,7 @@ class CulinaryQtTests(unittest.TestCase):
         service=self.w.shopping_service;repo=service.pantry_service.repository
         repo.replace_for_plan([PantryEntry('ingredient:carne picada pollo:mass',RequirementKind.QUANTIFIED,D(100),unit='g'),PantryEntry('ingredient:carne picada de pollo:mass',RequirementKind.QUANTIFIED,D(200),unit='g')]);self.w.show_pantry();self.app.processEvents();page=self.w.pantry_page
         edit=page.quantity_inputs['ingredient:carne picada de pollo:mass'];self.assertEqual(edit.placeholderText(),'Revisar');self.assertIn('100',edit.toolTip());self.assertIn('200',edit.toolTip())
-        self.w.show_shopping();self.app.processEvents();self.assertFalse(self.w.shopping_page.send_mobile_button.isEnabled());self.assertIn('Revisa',self.w.shopping_page.transfer_status.text())
+        self.w.show_shopping();self.app.processEvents();self.assertIsNone(self.w.shopping_page.export_snapshot);self.assertIn('Revisa',self.w.shopping_page.transfer_status.text())
     def test_layout_and_no_reconstruction_on_unchanged_data(self):
         self.w.show_pantry();page=self.w.pantry_page;self.app.processEvents();inputs=dict(page.quantity_inputs)
         self.assertFalse(page.sync_refresh());self.assertEqual(page.quantity_inputs,inputs)

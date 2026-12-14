@@ -4,7 +4,7 @@ os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 import unittest
 from datetime import date
 from unittest.mock import patch
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QPushButton
 from app.mobile_transfer import MobileTransferService
 from app.mobile_transfer_ui import MobileTransferDialog
 from app.models import MealType
@@ -24,12 +24,12 @@ class ShoppingMobileUiTests(unittest.TestCase):
         class Service:
             def build_active_shopping_list(self):return plan,rows
         page=ShoppingListPage(Service(),test_ui.silent_logger());self.addCleanup(self.cleanup,page);page.resize(1050,680);page.show();page.enter();self.app.processEvents()
-        self.assertTrue(page.send_mobile_button.isVisible());self.assertTrue(page.send_mobile_button.isEnabled());self.assertEqual(page.send_mobile_button.text(),'HEMOS ENVIADO AL MÓVIL');self.assertFalse(page.send_mobile_button.icon().isNull())
-        got=[];page.mobile_requested.connect(got.append);page.send_mobile_button.click();self.assertEqual(len(got),1);self.assertEqual(got[0]['list_id'],export_list(plan,rows)['list_id'])
+        self.assertFalse(any(b.text() in ('HEMOS ENVIADO AL MÓVIL','HEMOS ACTUALIZADO') for b in page.findChildren(QPushButton)));self.assertTrue(page.export_snapshot['items'])
+        got=[];page.mobile_requested.connect(got.append);page._send_mobile();self.assertEqual(len(got),1);self.assertEqual(got[0]['list_id'],export_list(plan,rows)['list_id'])
     def test_empty_list_disables_sending(self):
         class Service:
             def build_active_shopping_list(self):return data.example_plan(),ShoppingList(())
-        p=ShoppingListPage(Service(),test_ui.silent_logger());self.addCleanup(self.cleanup,p);p.enter();self.assertFalse(p.send_mobile_button.isEnabled())
+        p=ShoppingListPage(Service(),test_ui.silent_logger());self.addCleanup(self.cleanup,p);p.enter();got=[];p.mobile_requested.connect(got.append);p._send_mobile();self.assertEqual(got,[]);self.assertEqual(p.export_snapshot['items'],[])
     def test_qr_shopping_only_and_reuse(self):
         now=[100.];s=MobileTransferService(host='127.0.0.1',clock=lambda:now[0]);self.addCleanup(s.close);old=s.open();now[0]+=300;p=export_list(data.example_plan(),data.example_list());d=MobileTransferDialog(s,shopping=p,app_url=data.URL);self.addCleanup(self.cleanup,d)
         self.assertEqual(d.url,old);self.assertFalse(d.qr.pixmap().isNull());self.assertIn('10:00',d.countdown.text());self.assertEqual(s.manager.status()['shopping_available'],True)
@@ -41,7 +41,7 @@ class ShoppingMobileUiTests(unittest.TestCase):
         self.assertIsNone(w.shopping_page.mobile_indicator);p=w.shopping_page.export_snapshot;self.assertTrue(p['items'])
         from app.shopping_qr_ui import ShoppingQRDialog
         before=controller.service.manager.status().copy()
-        with patch.object(ShoppingQRDialog,'exec',return_value=QDialog.DialogCode.Rejected):w.shopping_page.send_mobile_button.click()
+        with patch.object(ShoppingQRDialog,'exec',return_value=QDialog.DialogCode.Rejected):w.shopping_page._send_mobile()
         self.assertIs(w.library_page.mobile_controller,controller);self.assertEqual(controller.service.open(),old)
         self.assertEqual(controller.service.manager.status()['shopping_available'],before['shopping_available'])
         self.assertEqual(export_list(*w.shopping_service.build_active_shopping_list())['list_id'],p['list_id'])
@@ -60,7 +60,7 @@ class ShoppingMobileUiTests(unittest.TestCase):
             rows=data.example_list(3)
             def build_active_shopping_list(self):return plan,self.rows
         service=Service();page=ShoppingListPage(service,test_ui.silent_logger());self.addCleanup(self.cleanup,page);page.enter();service.rows=data.example_list(4)
-        got=[];page.mobile_requested.connect(got.append);page.send_mobile_button.click();self.assertEqual(len(got[0]['items']),4);self.assertEqual(page.export_item_keys,tuple(i.key for i in service.rows.items));self.assertEqual(page.export_snapshot['list_id'],got[0]['list_id'])
+        got=[];page.mobile_requested.connect(got.append);page._send_mobile();self.assertEqual(len(got[0]['items']),4);self.assertEqual(page.export_item_keys,tuple(i.key for i in service.rows.items));self.assertEqual(page.export_snapshot['list_id'],got[0]['list_id'])
 
     def test_capacity_fallback_keeps_full_json_and_close(self):
         from app.shopping_qr_ui import ShoppingQRDialog
@@ -111,7 +111,7 @@ class ShoppingMobileUiTests(unittest.TestCase):
         def observe(d):
             captured.append((d.payload,d.frame));return QDialog.DialogCode.Rejected
         with patch.object(ShoppingQRDialog,'exec',observe),patch.object(w.library_page,'_ensure_mobile_controller',side_effect=AssertionError('unexpected session')):
-            w.shopping_page.send_mobile_button.click()
+            w.shopping_page._send_mobile()
         self.assertEqual(len(captured),1);payload,frame=captured[0];plan,rows=w.shopping_service.build_active_shopping_list()
         self.assertEqual(payload['list_id'],export_list(plan,rows)['list_id']);self.assertNotEqual(payload['list_id'],original['list_id']);self.assertEqual(frame,encode_single(payload,[i.key for i in rows.items]))
         self.assertIsNone(w.library_page.mobile_controller);self.assertEqual(before,snapshot())
