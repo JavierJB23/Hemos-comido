@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "ingredients": [
     {
       "id": "aceite",
@@ -8755,7 +8755,10 @@
       "id": "pollo",
       "name": "Pollo",
       "family": "carnes",
-      "aliases": [],
+      "aliases": [
+        "carne pollo",
+        "carne de pollo"
+      ],
       "factors": {
         "filetes": {
           "factor": "130",
