@@ -238,3 +238,19 @@ class ImportIntegrationTests(unittest.TestCase):
         self.run_import([path],mobile=True,modify=modify)
         rid=self.repo.list_recipes(MealType.COMIDA)[0]['id'];row=self.repo.get_recipe(rid)[1][0]
         self.assertEqual((row['quantity_value'],row['unit_raw']),('2','kg'));self.assertNotIn('2 g',row['raw_text'])
+
+    def test_fix02_selection_window_click_pc_and_mobile(self):
+        from test_unit_selection_ui import open_window_units, choose_window_option
+        for mobile,unit in ((False,'kg'),(True,'g')):
+            with self.subTest(mobile=mobile):
+                title='Selección móvil' if mobile else 'Selección PC'
+                path=Path(self.tmp.name)/('mobile.txt' if mobile else 'pc.txt')
+                path.write_text(title+'\nIngredientes\nArroz: 2 ml',encoding='utf-8')
+                def modify(d):
+                    combo=d.table.cellWidget(0,2)
+                    open_window_units(self,combo);choose_window_option(self,combo,unit)
+                    self.assertEqual(d.table.draft_row(0).quantity,'2')
+                self.run_import([path],mobile=mobile,modify=modify)
+                rid=self.repo.find_recipe_id(MealType.COMIDA,title.casefold());self.assertIsNotNone(rid)
+                row=self.repo.get_recipe(rid)[1][0]
+                self.assertEqual((row['quantity_value'],row['unit_raw']),('2',unit))

@@ -351,22 +351,22 @@ class Fix02UnitUiTests(unittest.TestCase):
         self.assertIn('390 g',table.preview_label.text());self.assertIs(self.app.focusWidget(),name)
         self.assertEqual(table.draft_row(0).unit,'filete')
         combo=self.editor(d,0,2);self.type_unit(combo,'montoncitos')
-        self.assertIn('Sin equivalencia específica',table.preview_label.text())
+        self.assertEqual(table.preview_label.text(),'')
         self.assertEqual(table.draft_row(0).unit,'montoncitos')
         table.item(0,1).setText('');self.type_unit(combo,'al gusto')
-        self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.assertEqual(table.preview_label.text(),'')
         self.assertEqual(table.preview_label.toolTip(),'')
         # Change the selected row while the last typed text is fresh. No
         # queued preview from row zero may overwrite the result of row one.
         d.add_button.click();self.app.processEvents()
         for c,v in enumerate(('Arroz','0,5','kg')):table.item(1,c).setText(v)
         self.assertIn('500 g',table.preview_label.text())
-        self.editor(d,0,1);self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.editor(d,0,1);self.assertEqual(table.preview_label.text(),'')
         self.editor(d,1,1);self.assertIn('500 g',table.preview_label.text())
         QTest.qWait(100);self.assertIn('500 g',table.preview_label.text())
         # Remove the selected row through the production action.
         d.remove_button.click();self.assertEqual(table.rowCount(),1)
-        self.editor(d,0,2);self.assertIn('cantidad no especificada',table.preview_label.text())
+        self.editor(d,0,2);self.assertEqual(table.preview_label.text(),'')
         self.assertNotIn('500 g',table.preview_label.text())
         d.save_button.click();self.guard.assert_clean();self.assertEqual(d.result(),QDialog.DialogCode.Accepted)
         row=self.window.repository.get_recipe(d.recipe_id)[1][0]
