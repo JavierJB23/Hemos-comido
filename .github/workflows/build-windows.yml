@@ -105,8 +105,14 @@ jobs:
           python -u -m scripts.run_tests
           test_unit_selection_ui.WindowSelectionTests
 
+      - name: Diagnóstico obligatorio de integración — offscreen y Windows
+        shell: pwsh
+        run: python -u -m scripts.diagnose_import_selection
+
       - name: Validación temprana Qt — foco, teclado y popups FIX02
         shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: >-
           python -u -m scripts.run_tests
           test_block08_ui.ManualRecipeUiTests.test_keyboard_entry_tab_add_and_save_active_cell
@@ -117,6 +123,8 @@ jobs:
 
       - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 FIX02)
         shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: python -u -m scripts.run_tests
 
       - name: Comprobar importación de la interfaz
