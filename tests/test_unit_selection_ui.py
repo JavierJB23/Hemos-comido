@@ -20,40 +20,51 @@ from test_block08_ui import ModalWatchdog
 import test_ui
 
 
-def click_window(widget, point, *, before_release=None):
+def click_window(widget, point, *, before_release=None, trace=lambda message: None):
     """Use window-local coordinates derived from actual widget geometry."""
+    trace('obtener QWindow')
     window = widget.window().windowHandle()
     if window is None:
         raise AssertionError('No existe QWindow del diálogo')
     pos = window.mapFromGlobal(widget.mapToGlobal(point))
+    trace(f'mousePress: {pos.x()},{pos.y()}')
     QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+    trace('mousePress: retornó')
     try:
         if before_release is not None:
             before_release()
     finally:
+        trace('mouseRelease: inicio')
         QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+    trace('mouseRelease: retornó; processEvents')
     QApplication.processEvents()
+    trace('processEvents: completado')
 
 
-def open_window_units(case, combo):
+def open_window_units(case, combo, *, trace=lambda message: None):
     opt = QStyleOptionComboBox(); combo.initStyleOption(opt)
     arrow = combo.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt,
                                         QStyle.SubControl.SC_ComboBoxArrow, combo)
-    click_window(combo, arrow.center())
+    trace('flecha: pulsación')
+    click_window(combo, arrow.center(),trace=trace)
     view = combo.unit_completer.popup()
     case.assertTrue(view.isVisible(), 'La flecha real debe abrir el desplegable')
     case.assertIs(combo.unit_completer.owner, combo)
     case.assertEqual(combo.unit_completer.mode, 'all')
+    trace('lista abierta y propietario comprobado')
     return view
 
 
-def choose_window_option(case, combo, value):
+def choose_window_option(case, combo, value, *, trace=lambda message: None):
+    trace(f'localizar opción {value!r}')
     view = combo.unit_completer.popup(); model = view.model()
     case.assertTrue(view.isVisible())
     values = [model.index(i,0).data() for i in range(model.rowCount())]
     case.assertIn(value, values)
     index = model.index(values.index(value), 0)
+    trace('desplazar hasta opción')
     view.scrollTo(index); QApplication.processEvents()
+    trace('desplazamiento terminado')
     rect = view.visualRect(index)
     case.assertTrue(view.viewport().rect().contains(rect.center()))
     def after_press():
@@ -61,7 +72,9 @@ def choose_window_option(case, combo, value):
         # QListView emitted clicked on release.
         case.assertTrue(view.isVisible(), 'Se ocultó la lista antes de soltar el ratón')
         case.assertIs(combo.unit_completer.owner, combo)
-    click_window(view.viewport(), rect.center(), before_release=after_press)
+    trace('opción: pulsación')
+    click_window(view.viewport(), rect.center(), before_release=after_press, trace=trace)
+    trace('opción: comprobar confirmación')
     case.assertFalse(view.isVisible())
     case.assertEqual(combo.currentText(), value)
     case.assertEqual(combo.lineEdit().text(), value)
@@ -70,6 +83,7 @@ def choose_window_option(case, combo, value):
     case.assertEqual(table.draft_row(row,live=True).unit, value)
     case.assertEqual((table.currentRow(),table.currentColumn()),(row,2))
     case.assertIn(QApplication.focusWidget(),(combo,combo.lineEdit()))
+    trace(f'opción confirmada: visible/modelo/borrador={value!r}; foco correcto')
 
 
 class WindowSelectionTests(unittest.TestCase):

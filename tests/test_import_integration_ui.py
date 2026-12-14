@@ -9,6 +9,7 @@ import logging
 import os
 import tempfile
 import time
+import traceback
 import unittest
 from contextlib import ExitStack, closing
 from pathlib import Path
@@ -17,6 +18,7 @@ import sqlite3
 
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from PySide6.QtCore import QTimer, QObject, QEvent
+from shiboken6 import isValid
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QPushButton, QLabel
 from app.dialogs import QMessageBox
 from app.import_review_ui import SourceChoiceDialog, MealChoiceDialog, ExtractionDialog, RecipeReviewDialog
@@ -40,21 +42,30 @@ class ImportIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app=QApplication.instance() or QApplication(['hc-import-integration'])
+    def _stage(self, message):
+        if self._testMethodName.startswith('test_fix02_selection_window_click'):
+            print(f'[IMPORT {self._testMethodName}] {message}', flush=True)
+
     def setUp(self):
+        self._stage('setUp: inicio')
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.db=Path(self.tmp.name)/'db.sqlite3'
         self.log=logging.getLogger('hc.integration'); self.repo=RecipeRepository(self.db,self.log)
         self.imp=ImportService(self.repo,self.log)
         self.page=RecipeLibraryPage(self.repo,self.imp,self.log); self.page.show(); self.app.processEvents()
         self.addCleanup(self.close_page)
+        self._stage('setUp: página preparada')
     def close_page(self):
+        self._stage('limpieza: cerrar página y sesión')
         self.page.close_mobile(); self.page.close(); self.page.deleteLater(); self.app.processEvents()
+        self._stage('limpieza: terminada')
     def snapshot(self):
         with closing(sqlite3.connect(self.db)) as conn:
             return [conn.execute(f'SELECT * FROM {t} ORDER BY 1').fetchall() for t in ('recipes','recipe_ingredients','recipe_notes','active_weekly_plan','active_weekly_plan_slots','active_plan_pantry')]
     def count(self):
         return sum(len(self.repo.list_recipes(k)) for k in LIBRARY_TYPES)
     def run_import(self, paths, *, mobile=False, decisions=None, confirm=True, modify=None, cancel_review=False, expect_conflict=False, replace_note=False):
+        self._stage(f'inicio importación: mobile={mobile}')
         before=self.snapshot(); seen=[]; messages=[]; errors=[]; handled=set(); previews=[]; indicator_dialogs=[]; transferred=[]; deadline=time.monotonic()+120
         def note(parent,title,message,*args,**kwargs):
             messages.append((title,message)); return QMessageBox.StandardButton.Ok
@@ -68,6 +79,7 @@ class ImportIntegrationTests(unittest.TestCase):
             def eventFilter(observer, obj, event):
                 if event.type()==QEvent.Type.Show and isinstance(obj,(SourceChoiceDialog,MealChoiceDialog,ExtractionDialog,RecipeReviewDialog,ImportPreviewDialog)):
                     seen.append(obj)
+                    self._stage('Show: '+type(obj).__name__)
                     if mobile and isinstance(obj,(MealChoiceDialog,ExtractionDialog,RecipeReviewDialog,ImportPreviewDialog)):
                         controls=obj.findChildren(SessionIndicator)
                         if len(controls)!=1 or controls[0].isHidden():
@@ -75,7 +87,21 @@ class ImportIntegrationTests(unittest.TestCase):
                         else: indicator_dialogs.append(type(obj).__name__)
                 return False
         observer=ObserveDialogs()
+        driving=False
         def drive():
+            # QTest and processEvents can enter a nested event loop. Never run
+            # another modal action while the current action still owns the dialog.
+            nonlocal driving
+            if driving:
+                self._stage('drive: reentrada ignorada')
+                return
+            driving=True
+            try:
+                drive_once()
+            finally:
+                driving=False
+
+        def drive_once():
             d=QApplication.activeModalWidget()
             if d is None: return
             if time.monotonic()>deadline:
@@ -91,14 +117,19 @@ class ImportIntegrationTests(unittest.TestCase):
                     handled.add(marker)
                     self.assertEqual(self.snapshot(),before,'La revisión aún no debe escribir en SQLite')
                     if cancel_review and d.index==1: d.reject(); return
-                    if modify: modify(d)
+                    if modify:
+                        self._stage(f'modify: entrada borrador {d.index}')
+                        modify(d)
+                        self._stage('modify: completado')
                     action=decisions[d.index] if decisions is not None else 'approve'
+                    self._stage('revisión: '+action)
                     if action=='discard': d.discard.click()
                     else: d.approve.click()
-                    if d.isVisible() and d.index==marker[1]:
+                    if isValid(d) and d.isVisible() and d.index==marker[1]:
                         raise AssertionError('La aprobación no avanzó ni finalizó: '+str(d.warning.text()))
                 elif isinstance(d,ImportPreviewDialog) and id(d) not in handled:
                     handled.add(id(d)); self.assertEqual(self.snapshot(),before,'SQLite cambió antes de confirmar')
+                    self._stage('confirmación final: diálogo abierto, SQLite intacto')
                     previews.append('\n'.join(x.text() for x in d.findChildren(QLabel)))
                     box=d.findChild(QDialogButtonBox)
                     if expect_conflict:
@@ -106,7 +137,9 @@ class ImportIntegrationTests(unittest.TestCase):
                     else:
                         box.button(QDialogButtonBox.StandardButton.Ok if confirm else QDialogButtonBox.StandardButton.Cancel).click()
             except Exception as exc:
-                errors.append(repr(exc)); d.reject()
+                errors.append(repr(exc))
+                traceback.print_exc()
+                if isValid(d): d.reject()
         timer=QTimer(); timer.setInterval(15); timer.timeout.connect(drive)
         with ExitStack() as stack:
             stack.enter_context(patch.object(QMessageBox,'information',side_effect=note))
@@ -144,6 +177,7 @@ class ImportIntegrationTests(unittest.TestCase):
                     self.page.choose_excel()
             finally:
                 timer.stop(); self.app.removeEventFilter(observer)
+                self._stage('controlador modal: detenido')
         self.assertEqual(errors,[],str(messages))
         expect_preview = not cancel_review and (any(Path(p).suffix.lower()=='.xlsx' for p in paths) or decisions is None or 'approve' in decisions)
         self.assertEqual(len(previews),int(expect_preview))
@@ -154,6 +188,7 @@ class ImportIntegrationTests(unittest.TestCase):
             self.assertTrue(any('Importación completada.' in text for _,text in messages), messages)
         if previews and (not confirm or expect_conflict): self.assertEqual(self.snapshot(),before)
         for k in LIBRARY_TYPES: self.assertEqual(self.page.tables[k].rowCount(),len(self.repo.list_recipes(k)))
+        self._stage('importación: confirmación y comprobaciones de biblioteca completadas')
         return previews,messages
     def test_excel_pc_full_import_no_review_dialog(self):
         previews,_=self.run_import([EXCEL]); self.assertEqual(self.count(),21); self.assertIn('21 recetas nuevas',previews[0])
@@ -239,18 +274,45 @@ class ImportIntegrationTests(unittest.TestCase):
         rid=self.repo.list_recipes(MealType.COMIDA)[0]['id'];row=self.repo.get_recipe(rid)[1][0]
         self.assertEqual((row['quantity_value'],row['unit_raw']),('2','kg'));self.assertNotIn('2 g',row['raw_text'])
 
-    def test_fix02_selection_window_click_pc_and_mobile(self):
+    def _selection_window_import_case(self, mobile, unit):
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtTest import QTest
+        from app.ingredient_table import UnitCombo
         from test_unit_selection_ui import open_window_units, choose_window_option
+        backend=QGuiApplication.platformName().lower()
+        self._stage(f'subcaso={"móvil" if mobile else "PC"}, backend={backend}')
+        expected=os.environ.get('HC_EXPECT_IMPORT_BACKEND')
+        if expected: self.assertEqual(backend,expected)
+        if os.environ.get('HC_REQUIRE_NATIVE_SELECTION')=='1':
+            self.assertEqual(backend,'windows')
+        title='Selección móvil' if mobile else 'Selección PC'
+        path=Path(self.tmp.name)/('mobile.txt' if mobile else 'pc.txt')
+        path.write_text(title+'\nIngredientes\nArroz: 2 ml',encoding='utf-8')
+        self._stage('archivo creado')
+        def modify(d):
+            self._stage('esperar ventana de revisión expuesta')
+            self.assertTrue(QTest.qWaitForWindowExposed(d,3000),'Revisión no expuesta')
+            self._stage('obtener UnitCombo')
+            combo=d.table.cellWidget(0,2)
+            self.assertIsInstance(combo,UnitCombo)
+            open_window_units(self,combo,trace=self._stage)
+            choose_window_option(self,combo,unit,trace=self._stage)
+            self.assertEqual(d.table.draft_row(0).quantity,'2')
+            self._stage('modelo y cantidad comprobados')
+        self.run_import([path],mobile=mobile,modify=modify)
+        self._stage('comprobar persistencia SQLite')
+        rid=self.repo.find_recipe_id(MealType.COMIDA,title.casefold());self.assertIsNotNone(rid)
+        row=self.repo.get_recipe(rid)[1][0]
+        self.assertEqual((row['quantity_value'],row['unit_raw']),('2',unit))
+        self._stage('persistencia SQLite OK')
+
+    def test_fix02_selection_window_click_pc_and_mobile(self):
         for mobile,unit in ((False,'kg'),(True,'g')):
             with self.subTest(mobile=mobile):
-                title='Selección móvil' if mobile else 'Selección PC'
-                path=Path(self.tmp.name)/('mobile.txt' if mobile else 'pc.txt')
-                path.write_text(title+'\nIngredientes\nArroz: 2 ml',encoding='utf-8')
-                def modify(d):
-                    combo=d.table.cellWidget(0,2)
-                    open_window_units(self,combo);choose_window_option(self,combo,unit)
-                    self.assertEqual(d.table.draft_row(0).quantity,'2')
-                self.run_import([path],mobile=mobile,modify=modify)
-                rid=self.repo.find_recipe_id(MealType.COMIDA,title.casefold());self.assertIsNotNone(rid)
-                row=self.repo.get_recipe(rid)[1][0]
-                self.assertEqual((row['quantity_value'],row['unit_raw']),('2',unit))
+                self._selection_window_import_case(mobile,unit)
+
+    def test_fix02_selection_window_click_pc_only(self):
+        self._selection_window_import_case(False,'kg')
+
+    def test_fix02_selection_window_click_mobile_only(self):
+        self._selection_window_import_case(True,'g')
