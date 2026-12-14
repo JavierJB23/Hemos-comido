@@ -35,10 +35,14 @@ class SnapshotSession:
         self.summary=("ENSAYO · " if demo else "")+f"{mode} · {start} — {end} · {len(packet['recipes'])} recetas"
         self.clock=clock; self.ttl=ttl; self.token=secrets.token_urlsafe(32); self.deadline=0
         self.host=host or local_ipv4(); self.server=None; self.thread=None; self.timer=None
-        self.lock=threading.Lock(); self.downloads=0; self.closed=False
+        self.lock=threading.Lock(); self.downloads=0; self.closed=False; self._diagnostic_counts={}
         self.connections=set(); self.capacity=threading.BoundedSemaphore(4)
         # Explicit loopback accepted only for development/tests.
         if self.host!='127.0.0.1' and not private(self.host): raise ValueError('Conecta el PC a una red privada de confianza.')
+
+    def diagnostic_counts(self):
+        """Aggregate method/status only; never record IPs, tokens, URLs or content."""
+        with self.lock:return dict(self._diagnostic_counts)
 
     @property
     def remaining(self):
@@ -71,6 +75,9 @@ class SnapshotSession:
             protocol_version='HTTP/1.0'
             def log_message(self,*args): pass
             def reply(self,status,body=b'',mime='text/plain; charset=utf-8',attachment=False,cors=False,preflight=False):
+                if self.command in ('OPTIONS','GET'):
+                    with session.lock:
+                        key=(self.command,status);session._diagnostic_counts[key]=session._diagnostic_counts.get(key,0)+1
                 self.send_response(status); self.send_header('Content-Type',mime); self.send_header('Content-Length',str(len(body)))
                 self.send_header('Cache-Control','no-store'); self.send_header('Referrer-Policy','no-referrer'); self.send_header('X-Content-Type-Options','nosniff')
                 self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")

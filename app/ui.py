@@ -2580,7 +2580,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 FIX02")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2666,20 +2666,18 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.shopping_page)
 
     def send_snapshot_mobile(self):
-        from .mobile_snapshot import capture, parse_snapshot
-        from .resources import resource_path
-        from .mobile_snapshot_ui import SnapshotDialog
+        from .mobile_snapshot import capture
+        from .mobile_compact_ui import CompactSnapshotDialog
         if getattr(self.pantry_page, "sync_dirty", False):
             if QMessageBox.question(self, "HEMOS ACTUALIZADO", "Hay cambios de almacenado sin guardar. ¿Exportamos solo el último estado guardado?") != QMessageBox.StandardButton.Yes:
                 return
-        demo = False
+        preimages = {}
         try:
             names = getattr(self.sync_controller, "_names", ())
-            packet = capture(self.repository.path, source_label=(names[0] if names and names[0] else "Este PC"), logger=self.logger)
+            packet = capture(self.repository.path, source_label=(names[0] if names and names[0] else "Este PC"), logger=self.logger, item_preimages=preimages)
         except (ValueError, RuntimeError, OSError) as exc:
-            if QMessageBox.question(self, "HEMOS ACTUALIZADO", f"{exc}\n\n¿Abrimos el ensayo de transferencia con datos ficticios?") != QMessageBox.StandardButton.Yes:return
-            packet = parse_snapshot(resource_path("assets/mobile_snapshot_demo.json").read_bytes()); demo = True
-        dialog = SnapshotDialog(packet, self, sync_status=getattr(self.sync_controller, "_status", None), demo=demo)
+            QMessageBox.warning(self, "HEMOS ACTUALIZADO", str(exc));return
+        dialog = CompactSnapshotDialog(packet, self, preimages=preimages)
         try: dialog.exec()
         finally: dialog.deleteLater()
 

@@ -183,7 +183,7 @@ def _stock(conn):
             bool(r['boolean_have']), r['unit']) for r in conn.execute('SELECT * FROM active_plan_pantry WHERE plan_id=1')}
 
 
-def capture(path, *, source_label='Este PC', source_id=None, captured_at=None, logger=None):
+def capture(path, *, source_label='Este PC', source_id=None, captured_at=None, logger=None, item_preimages=None):
     """One read transaction; no temporary DB copies or calls that create sync IDs."""
     path=Path(path); logger=logger or logging.getLogger(__name__)
     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as conn:
@@ -211,6 +211,8 @@ def capture(path, *, source_label='Este PC', source_id=None, captured_at=None, l
             recipes.append(dict(id=global_ids[rid],name=r['name'],category=r['meal_type'],kcal=number(r['kcal']),ingredients=ingredients,preparation=dict(format=fmt,content=content)))
         requirements=ShoppingRequirementService(_ReadIngredients(conn),PantryCatalog(),logger).build(plan.slots)
         stored=reconcile_stock(requirements,_stock(conn))
+        if item_preimages is not None:
+            item_preimages.update({_id(r.key):r.key for r in requirements})
         # The existing service refuses an unresolved pantry review. Never invent a purchase.
         shopping=ShoppingListService().build(requirements,stored)
         now=captured_at or datetime.now(timezone.utc)
