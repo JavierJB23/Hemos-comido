@@ -2580,7 +2580,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 FIX01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
