@@ -62,7 +62,13 @@ class GlobalSnapshotUiTests(unittest.TestCase):
             before=self.rect(w.snapshot_button,page);p.render(True,'Javi','Albi',False,False,'Pausado');self.app.processEvents();self.assertEqual(self.rect(w.snapshot_button,page),before)
         self.assertIsNone(c.endpoint);self.assertIn('#bd514a',p.dots[1].styleSheet())
     def test_global_opens_saved_plan_once_and_preserves_page(self):
-        plan=self.seed();w=self.w;preimages={};expected=capture(w.repository.path,item_preimages=preimages,source_label='Este PC',logger=w.logger)
+        generated=self.seed();w=self.w
+        # Compare persisted state before/after export, not transient generator metrics.
+        plan=w.planning_service.load_active()
+        self.assertIsNotNone(plan)
+        self.assertEqual((plan.period_key,plan.generation_seed,plan.slots),
+                         (generated.period_key,generated.generation_seed,generated.slots))
+        preimages={};expected=capture(w.repository.path,item_preimages=preimages,source_label='Este PC',logger=w.logger)
         observed=[]
         def inspect(dialog):
             self.assertTrue(dialog.code.startswith('HCM1:'));self.assertEqual(decode(dialog.code),expand(project(dialog.packet,dialog.preimages)))
