@@ -8,6 +8,7 @@ import faulthandler
 import unittest
 import sys
 import traceback
+import threading
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -26,9 +27,12 @@ class WatchdogResult(unittest.TextTestResult):
                 test_id.endswith('test_keyboard_entry_tab_add_and_save_active_cell') or
                 test_id.endswith('test_fix02_unit_popup_survives_remote_recipe') or
                 test_id.endswith('test_fix02_mobile_review_custom_unit_commits_original') or
-                test_id.endswith('test_fix02_selection_window_click_pc_and_mobile')):
+                'test_fix02_selection_window_click_' in test_id):
+            live='test_fix02_selection_window_click_' in test_id
+            if live: print(f'[IMPORT launcher] inicio traza {test_id}',file=sys.stderr,flush=True)
             from scripts.qt_focus_trace import FocusTrace
-            self._focus_trace = FocusTrace()
+            self._focus_trace = FocusTrace(live=live)
+            if live: print('[IMPORT launcher] traza instalada',file=sys.stderr,flush=True)
 
     def _report_focus(self, test):
         if getattr(self, '_focus_trace', None) is not None:
@@ -45,6 +49,11 @@ class WatchdogResult(unittest.TextTestResult):
     def addError(self, test, err):
         self._report_focus(test)
         super().addError(test, err)
+
+    def addSubTest(self, test, subtest, err):
+        if err is not None:
+            self._report_focus(test)
+        super().addSubTest(test, subtest, err)
 
     def stopTest(self, test):
         try:
@@ -93,7 +102,58 @@ def duplicate_test_modules(root=Path('.')):
     return {name: paths for name, paths in locations.items() if len(paths) > 1}
 
 
+@contextmanager
+def uncaught_diagnostics():
+    """Record uncaught Python/Qt callback exceptions without accepting them."""
+    failures=[]
+    old_sys=sys.excepthook
+    old_thread=threading.excepthook
+    def hook(kind,value,tb):
+        failures.append(kind.__name__)
+        print('[Excepción no capturada]',file=sys.stderr,flush=True)
+        old_sys(kind,value,tb)
+        sys.stderr.flush()
+    def thread_hook(args):
+        failures.append(args.exc_type.__name__)
+        print('[Excepción no capturada en hilo]',file=sys.stderr,flush=True)
+        old_thread(args)
+        sys.stderr.flush()
+    sys.excepthook=hook
+    threading.excepthook=thread_hook
+    restore_qt=None
+    try:
+        try:
+            from PySide6.QtCore import qInstallMessageHandler
+        except ModuleNotFoundError as exc:
+            if exc.name!='PySide6': raise
+        else:
+            counts={}
+            def qt_message(kind,context,message):
+                # No QObject access here; Qt may be reporting a fatal error.
+                key=(kind,message)
+                counts[key]=counts.get(key,0)+1
+                if counts[key]<=3 or kind.name=='QtFatalMsg':
+                    print(f'[Qt {kind.name}] {message}',file=sys.stderr,flush=True)
+            previous=qInstallMessageHandler(qt_message)
+            restore_qt=lambda: qInstallMessageHandler(previous)
+        yield failures
+    finally:
+        if restore_qt is not None: restore_qt()
+        sys.excepthook=old_sys
+        threading.excepthook=old_thread
+
+
 def main():
+    faulthandler.enable(all_threads=True)
+    with uncaught_diagnostics() as uncaught:
+        status=run_suite()
+    if uncaught:
+        print(f'Excepciones no capturadas: {uncaught}',file=sys.stderr,flush=True)
+        return 1
+    return status
+
+
+def run_suite():
     duplicates = duplicate_test_modules()
     if duplicates:
         print('Módulos de pruebas duplicados; corrige sus rutas antes de compilar:', file=sys.stderr)
