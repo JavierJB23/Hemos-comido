@@ -1,5 +1,7 @@
-HEMOS COMIDO — BLOCK 10 FIX01 — COBERTURA REAL
-Versión de catálogo 2; SHA256 normalizado: ebe95a816d15acb3e7330f19f82510bd9473e49ed638fcc00164078ac306d6ea
+HEMOS COMIDO — BLOCK 10 FIX02 — QT_SELECTION_PATCH
+Catálogo vigente v3: solo dos alias adicionales de Pollo; 814 alias normalizados, 655 identidades, 766 factores/densidades sin cambio. SHA-256: 063b2aacf8ef454e617194ac3dd357c3a82ab666290f6be69b821d0878e006ff
+Histórico de FIX01:
+Versión histórica de catálogo 2; SHA256 normalizado: ebe95a816d15acb3e7330f19f82510bd9473e49ed638fcc00164078ac306d6ea
 Métrica | BUILD01+parche | FIX01
 Registros canónicos | 655 | 655
 Alias normalizados distintos | 433 | 812
