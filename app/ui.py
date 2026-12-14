@@ -2362,6 +2362,7 @@ def _ingredient_visual_groups(rows_layout, entries, maximum_width):
 class ShoppingListPage(BackgroundImagePage):
     back_requested = Signal()
     mobile_requested = Signal(object)
+    snapshot_requested = Signal()
 
     def __init__(self, shopping_service: ShoppingApplicationService, logger: logging.Logger, parent=None):
         super().__init__("assets/FondoInterior.png", parent)
@@ -2422,6 +2423,11 @@ class ShoppingListPage(BackgroundImagePage):
         transfer_actions = QHBoxLayout()
         transfer_actions.addStretch()
         transfer_actions.addWidget(self.send_mobile_button)
+        self.snapshot_button = QPushButton("HEMOS ACTUALIZADO")
+        self.snapshot_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.snapshot_button.setMinimumHeight(44)
+        self.snapshot_button.clicked.connect(lambda: self.snapshot_requested.emit())
+        transfer_actions.addWidget(self.snapshot_button)
         transfer_actions.addStretch()
         panel_layout.addLayout(transfer_actions)
         self.transfer_status = QLabel("")
@@ -2574,7 +2580,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 10 FIX02")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 BUILD01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2610,6 +2616,7 @@ class MainWindow(QMainWindow):
         self.pantry_page.back_requested.connect(self.show_current_period)
         self.shopping_page.back_requested.connect(self.show_current_period)
         self.shopping_page.mobile_requested.connect(self.send_shopping_mobile)
+        self.shopping_page.snapshot_requested.connect(self.send_snapshot_mobile)
 
         # Compatibilidad de diagnóstico/regresión con BLOCK 01.
         self.tables = self.library_page.tables
@@ -2657,6 +2664,24 @@ class MainWindow(QMainWindow):
         self.shopping_page.enter()
         self._normal_window_limits()
         self.stack.setCurrentWidget(self.shopping_page)
+
+    def send_snapshot_mobile(self):
+        from .mobile_snapshot import capture, parse_snapshot
+        from .resources import resource_path
+        from .mobile_snapshot_ui import SnapshotDialog
+        if getattr(self.pantry_page, "sync_dirty", False):
+            if QMessageBox.question(self, "HEMOS ACTUALIZADO", "Hay cambios de almacenado sin guardar. ¿Exportamos solo el último estado guardado?") != QMessageBox.StandardButton.Yes:
+                return
+        demo = False
+        try:
+            names = getattr(self.sync_controller, "_names", ())
+            packet = capture(self.repository.path, source_label=(names[0] if names and names[0] else "Este PC"), logger=self.logger)
+        except (ValueError, RuntimeError, OSError) as exc:
+            if QMessageBox.question(self, "HEMOS ACTUALIZADO", f"{exc}\n\n¿Abrimos el ensayo de transferencia con datos ficticios?") != QMessageBox.StandardButton.Yes:return
+            packet = parse_snapshot(resource_path("assets/mobile_snapshot_demo.json").read_bytes()); demo = True
+        dialog = SnapshotDialog(packet, self, sync_status=getattr(self.sync_controller, "_status", None), demo=demo)
+        try: dialog.exec()
+        finally: dialog.deleteLater()
 
     def send_shopping_mobile(self, payload):
         from .shopping_qr_ui import ShoppingQRDialog
