@@ -1,3 +1,10 @@
+HEMOS COMIDO v0.1 — BLOCK 11 — FIX01 (CANDIDATO, NO STABLE)
+Base: BLOCK 11 BUILD01 validado por el usuario: Windows #42, 681/681, commit bf756517284dd43906b84f6acc15f2bfbbfd62ae; PWA #8 90/90, publicación y menú real confirmados, commit e8456fad0bcbd0123ab4e62dfc306205ce62f960. No se presupone aceptación de todos los modos ni de ambos iPhones.
+HCS1: sesión local directa por escaneo dentro de la PWA; HCD1: QR de datos gzip/base64url, 900 caracteres por fragmento, máximo 256, control SHA-256, límite de 10 MiB de datos descomprimidos. Mantiene transporte anterior por archivo, HCQ1/HCQ2, importación de recetas y formato de instantánea v1. El fetch HTTPS→HTTP y la lectura física de QR requieren prueba real en iOS. HTTP no cifrado.
+Compra restaurada, limpieza de textos, IndexedDB v2 y manifest intactos. SQLite v7, catálogo v3, motor y sincronización sin cambios.
+688 pruebas Windows previstas: 681 conservadas (título adaptado), siete nuevas. 456 no gráficas superadas; 232 Qt/branding pendientes. PWA: 90 anteriores, 25 nuevas; 69/69 comprobaciones JavaScript ejecutadas (incluye caché simulada), 46 de navegador pendientes. No publicación realizada, publish=false por defecto. No comenzar BLOCK12.
+
+HISTORIAL BUILD01 (texto original, no estado vigente):
 HEMOS COMIDO v0.1 — BLOCK 11 — BUILD01 (CANDIDATO, NO STABLE)
 Base BLOCK 10 FIX02 STABLE, commit 72b711cbd2c181ce7aeb153ddec32f47cbc655bd.
 Exportador HC-MOBILE-SNAPSHOT v1, archivo local y sesión QR temporal. SQLite v7 y catálogo v3 intactos.
