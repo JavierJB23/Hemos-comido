@@ -39,7 +39,7 @@ class ManualRecipeDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         for c in (1,2):self.table.horizontalHeader().setSectionResizeMode(c,QHeaderView.ResizeMode.Interactive);self.table.setColumnWidth(c,150)
         self.table.verticalHeader().setDefaultSectionSize(34);self.table.setMinimumHeight(100);il.addWidget(self.table,1)
-        hint=QLabel('Cantidad opcional: escribe un número, «al gusto», «opcional» o déjala vacía.');hint.setWordWrap(True);hint.setStyleSheet('color:#746d58;font-size:11px;');il.addWidget(hint);il.addWidget(self.table.preview_label)
+        il.addWidget(self.table.preview_label)
         split.addWidget(ingredients)
         preparation=QWidget();pl=QVBoxLayout(preparation);pl.setContentsMargins(0,0,0,0);pl.setSpacing(5)
         label=QLabel('PREPARACIÓN Y ANOTACIONES');label.setStyleSheet('font-weight:750;color:#4d563c;');pl.addWidget(label)

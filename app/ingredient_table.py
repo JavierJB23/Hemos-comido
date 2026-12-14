@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QTableWidget, QComboBox,
     QStyleOptionComboBox, QFrame, QWidget)
 from .modern_controls import ModernComboBox
 from .recipe_extraction import IngredientDraft
-from .unit_editing import options_for, matching_options, preview
+from .unit_editing import options_for, matching_options, compact_preview, is_qualitative_option
 
 
 log = logging.getLogger(__name__)
@@ -23,6 +23,27 @@ log = logging.getLogger(__name__)
 def _option_tip(option):
     return (option.group + (' · Equivalencia específica disponible' if option.specific
             else ' · Recomendada' if option.recommended else '')) if option.value else 'Sin unidad'
+
+
+class _SuggestionView(QListView):
+    """Keep the press/release transaction alive until QListView emits clicked."""
+    def __init__(self, controller, parent):
+        super().__init__(parent)
+        self.controller = controller
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.controller.mouse_selecting = True
+            log.debug('suggestions press index=%s', self.indexAt(event.position().toPoint()).row())
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        log.debug('suggestions release index=%s', self.indexAt(event.position().toPoint()).row())
+        try:
+            super().mouseReleaseEvent(event)
+        finally:
+            if event.button() == Qt.MouseButton.LeftButton:
+                self.controller.mouse_selecting = False
 
 
 class UnitSuggestions:
@@ -36,7 +57,8 @@ class UnitSuggestions:
         self.owner = None
         self.mode = None
         self.keyboard_selected = False
-        self._view = QListView(table.window())
+        self.mouse_selecting = False
+        self._view = _SuggestionView(self, table.window())
         self._view.setObjectName('ingredientUnitSuggestions')
         self._view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._view.viewport().setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -62,6 +84,7 @@ class UnitSuggestions:
         if not options:
             self.hide(); return
         self.owner, self.mode = combo, mode
+        self.mouse_selecting = False
         self.keyboard_selected = False
         self.model.clear()
         for option in options:
@@ -88,9 +111,10 @@ class UnitSuggestions:
         self._view.raise_()
         log.debug('suggestions show mode=%s count=%d', mode, len(options))
 
-    def hide(self):
+    def hide(self, reason="explicit close"):
         if self.owner is not None:
-            log.debug('suggestions hide mode=%s', self.mode)
+            log.debug("suggestions hide mode=%s owner=%x reason=%s", self.mode, id(self.owner), reason)
+        self.mouse_selecting = False
         self.owner = None
         self.mode = None
         self.keyboard_selected = False
@@ -108,13 +132,14 @@ class UnitSuggestions:
 
     def choose(self, index):
         combo = self.owner
-        if combo is None or not index.isValid(): return
+        if (combo is None or not index.isValid() or index.model() is not self.model
+                or not self._view.isVisible() or self.table._cell(combo) is not combo):
+            log.debug('suggestion ignored: no live owner/index')
+            return
         value = str(index.data())
-        self.hide()
-        combo.setEditText(value)
-        # The textChanged signal writes the model synchronously. Refresh even
-        # if the confirmed value was already present (no signal in that case).
-        self.table.update_preview('suggestion confirmed')
+        log.debug('suggestion choose owner=%x index=%d value=%r', id(combo), index.row(), value)
+        self.table.confirm_unit(combo, value)
+        self.hide('selection confirmed')
         combo.lineEdit().setFocus(Qt.FocusReason.OtherFocusReason)
         log.debug('suggestion confirmed explicitly')
 
@@ -189,8 +214,8 @@ class IngredientTable(QTableWidget):
         self._session_start_text = None
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setTabKeyNavigation(False)
-        self.preview_label = QLabel('Selecciona un ingrediente para consultar su equivalencia.', self)
-        self.preview_label.setWordWrap(True)
+        self.preview_label = QLabel('', self)
+        self.preview_label.setWordWrap(False)
         self.preview_label.setTextFormat(Qt.TextFormat.PlainText)
         self.preview_label.setStyleSheet('color:#746d58;font-size:11px;')
         self.preview_label.setAccessibleName('Equivalencia orientativa del ingrediente')
@@ -294,6 +319,12 @@ class IngredientTable(QTableWidget):
         if editor is not None:
             self._select(editor)
         elif not self._in_suggestions(new):
+            # Native window dispatch can temporarily report no focus; a list
+            # click must complete before we discard its owner.
+            if self._suggestions is not None and self._suggestions.owner is not None:
+                if new is None or self._suggestions.mouse_selecting:
+                    log.debug('focus change ignored during suggestion interaction')
+                    return
             self._hide_suggestions()
             self._clear_active()
 
@@ -332,7 +363,22 @@ class IngredientTable(QTableWidget):
             if obj is self.window(): self._hide_suggestions()
             return False
         if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease):
+            # A native QWindow receives the mouse event BEFORE Qt forwards it
+            # to the child widget. It is not evidence of an outside click.
+            # Never hide or consume the event here; classify the QWidget delivery.
+            log.debug('mouse %s receiver=%s#%x global=%s in_list=%s owner=%s',
+                      kind.name, type(obj).__name__, id(obj), event.globalPosition().toPoint(),
+                      in_list, id(self._suggestions.owner) if self._suggestions and self._suggestions.owner else None)
+            if not isinstance(obj, QWidget):
+                return False
             if in_list: return False
+            # Ignored child mouse events can also propagate to the dialog.
+            # An ancestor delivery within the visible list is not an outside click.
+            if self._suggestions is not None and self._suggestions.owner is not None:
+                view = self._suggestions.popup()
+                if (view.isVisible() and obj.isAncestorOf(view)
+                        and view.rect().contains(view.mapFromGlobal(event.globalPosition().toPoint()))):
+                    return False
             if kind != QEvent.Type.MouseButtonRelease:
                 self._hide_suggestions_if_other(editor)
                 if editor is not None: self._select(editor)
@@ -393,7 +439,37 @@ class IngredientTable(QTableWidget):
 
     def _hide_suggestions_if_other(self, editor):
         if self._suggestions is not None and self._suggestions.owner is not editor:
-            self._hide_suggestions()
+            self._suggestions.hide('outside widget press')
+
+    def confirm_unit(self, combo, value):
+        """Commit a deliberate selection to the owning persistent row.
+
+        Only this action may clear a quantity for a qualitative option.
+        Typing, loading a recipe and highlighting a suggestion never do so.
+        """
+        idx = combo._ingredient_index
+        if not idx.isValid() or self._cell(combo) is not combo:
+            return
+        r = idx.row()
+        if not self._select(combo):
+            return
+        quantity = self.item(r, 1)
+        unit = self.item(r, 2)
+        if quantity is None or unit is None:
+            return
+        # Model writes propagate to the visible widgets through _model_changed.
+        # Commit the unit first and update explicitly even for identical text.
+        unit.setText(value)
+        if combo.currentText() != value:
+            combo.setEditText(value)
+        self._write_item(combo)
+        if is_qualitative_option(value):
+            quantity.setText('')
+        self._session_start_text = value
+        self.update_preview('suggestion confirmed')
+        draft = self.draft_row(r, live=True)
+        log.debug('selection committed row=%d visible=%r model=%r draft=%r quantity=%r',
+                  r, combo.currentText(), unit.text(), draft.unit, draft.quantity)
 
     def mousePressEvent(self, event):
         item = self.itemAt(event.position().toPoint())
@@ -499,13 +575,12 @@ class IngredientTable(QTableWidget):
         r = self.currentRow()
         log.debug('preview request table=%x reason=%s row=%d timer=none', id(self), reason, r)
         if not 0 <= r < self.rowCount():
-            text, detail = 'Selecciona un ingrediente para consultar su equivalencia.', ''
+            text, detail = '', ''
         else:
             row = self.draft_row(r, live=True)
             log.debug('preview input table=%x row=%d name=%r quantity=%r unit=%r',
                       id(self), r, row.name, row.quantity, row.unit)
-            p = preview(row)
-            text, detail = p.text, p.detail
+            text, detail = compact_preview(row)
         if self.preview_label.text() != text:
             self.preview_label.setText(text)
         if self.preview_label.toolTip() != detail:

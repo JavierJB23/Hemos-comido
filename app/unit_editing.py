@@ -19,6 +19,11 @@ _ACCENTS = {'porcion':'porción','lamina':'lámina','tentaculo':'tentáculo',
             'albondiga':'albóndiga','cucharadita de cafe':'cucharadita de café'}
 _QUALITATIVE = ('al gusto','opcional','cantidad necesaria','sin cantidad indicada')
 
+def is_qualitative_option(value):
+    """Only a deliberately confirmed qualitative unit clears the amount."""
+    return key(value) in _QUALITATIVE
+
+
 @dataclass(frozen=True)
 class UnitOption:
     value: str
@@ -140,3 +145,16 @@ def preview(row):
     elif result.approximate: text+=' (medida culinaria)' if result==m and unit_spec(row.unit).kind=='conventional' else ' (aproximada)'
     detail=(result.detail or m.detail).replace('(exact)','(exacta)').replace('(conventional)','(medida culinaria)').replace('(approximate)','(aproximada)')
     return Preview(text,detail+'\nLa compra final agrupa las cantidades compatibles del plan.',result.quantity,result.unit,result.approximate)
+
+
+def compact_preview(row):
+    """Visible result only; full explanation remains in a tooltip.
+
+    Invalid, unknown and qualitative entries have no visible equivalence.
+    Validation at save still uses reviewed_ingredient, unchanged.
+    """
+    p = preview(row)
+    if p.quantity is None or not p.text.startswith('Equivalencia orientativa:'):
+        return '', ''
+    return (('≈ ' if p.approximate else '') + _fmt(p.quantity) + ' ' + p.unit,
+            p.text + ('\n' + p.detail if p.detail else ''))

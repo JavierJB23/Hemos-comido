@@ -204,7 +204,8 @@ class RecipeReviewDialog(QDialog):
     def load_current(self):
         self._loading=True; d=self.drafts[self.index]
         self.heading.setText(f'Receta {self.index+1} de {len(self.drafts)} · {d.source}')
-        self.warning.setText(' · '.join(d.warnings) or 'Comprueba los datos con el documento antes de aprobar.')
+        self.warning.setText(' · '.join(d.warnings) or ('' if self.edit_mode else 'Comprueba los datos con el documento antes de aprobar.'))
+        self.warning.setVisible(bool(self.warning.text()))
         self.name.setText(d.name); self.kcal.setText(d.kcal); self.kind.setCurrentIndex(0 if d.meal_type is None else self.kind.findText(d.meal_type.value))
         self.raw.setPlainText(d.source_text); self.preparation.load_note(RecipeNote(d.preparation,d.preparation_format)); self.table.setRowCount(0)
         for row in d.ingredients: self.add_row(row)

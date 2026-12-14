@@ -5,8 +5,8 @@ from functools import lru_cache
 import json,re,unicodedata,hashlib
 from .resources import resource_path
 from .pantry_catalog import accentless_key
-CATALOG_VERSION=2
-CATALOG_SHA256='ebe95a816d15acb3e7330f19f82510bd9473e49ed638fcc00164078ac306d6ea'
+CATALOG_VERSION=3
+CATALOG_SHA256='063b2aacf8ef454e617194ac3dd357c3a82ab666290f6be69b821d0878e006ff'
 
 def key(s):
     # Keep meaningful punctuation inside names (e.g. 0%, gluten-free).
