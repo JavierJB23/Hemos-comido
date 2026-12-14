@@ -99,6 +99,8 @@ class FocusTrace(QObject):
         kind=event.type()
         if kind in (QEvent.Type.FocusIn,QEvent.Type.FocusOut):
             self.record(f'{kind.name} {describe(obj)} reason={event.reason().name}')
+        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick):
+            self.record(f'{kind.name} receiver={describe(obj)} pos={event.position()} global={event.globalPosition()} button={event.button()}')
         elif kind in (QEvent.Type.ShortcutOverride,QEvent.Type.KeyPress,QEvent.Type.KeyRelease):
             if event.key() in (Qt.Key.Key_Tab,Qt.Key.Key_Backtab,Qt.Key.Key_Escape,Qt.Key.Key_F4,Qt.Key.Key_Up,Qt.Key.Key_Down,Qt.Key.Key_Return,Qt.Key.Key_Enter):
                 self.record(f'{kind.name} key={Qt.Key(event.key()).name} modifiers={event.modifiers()} receiver={describe(obj)}',

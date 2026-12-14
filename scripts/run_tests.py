@@ -22,10 +22,11 @@ class WatchdogResult(unittest.TextTestResult):
         faulthandler.dump_traceback_later(TEST_TIMEOUT_SECONDS, exit=True)
         self._focus_trace = None
         test_id = test.id()
-        if ('test_block10_fix02_ui.' in test_id or
+        if ('test_block10_fix02_ui.' in test_id or 'test_unit_selection_ui.' in test_id or
                 test_id.endswith('test_keyboard_entry_tab_add_and_save_active_cell') or
                 test_id.endswith('test_fix02_unit_popup_survives_remote_recipe') or
-                test_id.endswith('test_fix02_mobile_review_custom_unit_commits_original')):
+                test_id.endswith('test_fix02_mobile_review_custom_unit_commits_original') or
+                test_id.endswith('test_fix02_selection_window_click_pc_and_mobile')):
             from scripts.qt_focus_trace import FocusTrace
             self._focus_trace = FocusTrace()
 
