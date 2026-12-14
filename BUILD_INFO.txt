@@ -1,3 +1,10 @@
+HEMOS COMIDO v0.1 — BLOCK 11 — BUILD01 (CANDIDATO, NO STABLE)
+Base BLOCK 10 FIX02 STABLE, commit 72b711cbd2c181ce7aeb153ddec32f47cbc655bd.
+Exportador HC-MOBILE-SNAPSHOT v1, archivo local y sesión QR temporal. SQLite v7 y catálogo v3 intactos.
+11 pruebas nuevas no gráficas; validación Qt, empaquetado Windows y ensayo físico pendientes.
+PWA externa: parche candidato sobre 66d71ac2c28d864fb699463c83bd0df9ab3fe301. Falta ZIP completo y validación de navegador. No publicar todavía.
+
+HISTORIAL DEL CHECKPOINT ANTERIOR:
 HEMOS COMIDO v0.1 — BLOCK 10 — FIX02
 CHECKPOINT ACTUAL — QT_SELECTION_PATCH (14/12/2026)
 Base exacta FULL_SOURCE QT_PREVIEW_PATCH SHA-256 570c271eb34bd0b3a9f52118d29db26f11af21b6e7b62e57c630f5aad4326489. Usuario comunica compilación y apertura Windows; incidencias manuales de selección.
