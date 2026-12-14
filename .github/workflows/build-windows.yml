@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK10_FIX02)"
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK11_BUILD01)"
         required: true
-        default: "HEMOS_COMIDO_BLOCK10_FIX02"
+        default: "HEMOS_COMIDO_BLOCK11_BUILD01"
         type: string
 
 permissions:
@@ -96,6 +96,10 @@ jobs:
         shell: pwsh
         run: python -m compileall -q app tests scripts hemos_comido.py
 
+      - name: Validación temprana de instantánea móvil
+        shell: pwsh
+        run: python -u -m scripts.run_tests test_mobile_snapshot
+
       - name: Validación temprana de selección por ratón — backend Windows
         shell: pwsh
         env:
@@ -121,7 +125,7 @@ jobs:
           test_import_integration_ui.ImportIntegrationTests.test_fix02_mobile_review_custom_unit_commits_original
           test_import_integration_ui.ImportIntegrationTests.test_fix02_selection_window_click_pc_and_mobile
 
-      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–10 FIX02)
+      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–11 BUILD01)
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
