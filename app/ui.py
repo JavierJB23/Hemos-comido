@@ -27,12 +27,14 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat, QIcon, QTransform
 from PySide6.QtWidgets import (
+    QApplication,
     QAbstractItemView,
     QAbstractSpinBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QCalendarWidget,
+    QBoxLayout,
     QComboBox,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -474,6 +476,12 @@ class RecipeLibraryPage(BackgroundImagePage):
         self.manual_button.clicked.connect(self.create_manual)
         header.addWidget(self.manual_button)
         main.addLayout(header)
+        self.presence_overflow_host=QWidget()
+        self.presence_overflow=QHBoxLayout(self.presence_overflow_host)
+        self.presence_overflow.setContentsMargins(0,0,0,0)
+        self.presence_overflow.addStretch()
+        self.presence_overflow_host.hide()
+        main.addWidget(self.presence_overflow_host)
         self.mobile_session_host=QWidget()
         self.mobile_session_row=QHBoxLayout(self.mobile_session_host)
         self.mobile_session_row.setContentsMargins(0,0,0,0)
@@ -2362,7 +2370,6 @@ def _ingredient_visual_groups(rows_layout, entries, maximum_width):
 class ShoppingListPage(BackgroundImagePage):
     back_requested = Signal()
     mobile_requested = Signal(object)
-    snapshot_requested = Signal()
 
     def __init__(self, shopping_service: ShoppingApplicationService, logger: logging.Logger, parent=None):
         super().__init__("assets/FondoInterior.png", parent)
@@ -2413,23 +2420,6 @@ class ShoppingListPage(BackgroundImagePage):
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.subtitle.setStyleSheet(f"font-size: 13px; color: {MUTED}; background: transparent;")
         panel_layout.addWidget(self.subtitle)
-        from .import_review_ui import vector_icon
-        self.send_mobile_button = QPushButton("HEMOS ENVIADO AL MÓVIL")
-        self.send_mobile_button.setIcon(vector_icon("assets/icons/mobile.svg"))
-        self.send_mobile_button.setStyleSheet(PRIMARY_BUTTON_STYLE)
-        self.send_mobile_button.setMinimumHeight(44)
-        self.send_mobile_button.setEnabled(False)
-        self.send_mobile_button.clicked.connect(self._send_mobile)
-        transfer_actions = QHBoxLayout()
-        transfer_actions.addStretch()
-        transfer_actions.addWidget(self.send_mobile_button)
-        self.snapshot_button = QPushButton("HEMOS ACTUALIZADO")
-        self.snapshot_button.setStyleSheet(SOFT_BUTTON_STYLE)
-        self.snapshot_button.setMinimumHeight(44)
-        self.snapshot_button.clicked.connect(lambda: self.snapshot_requested.emit())
-        transfer_actions.addWidget(self.snapshot_button)
-        transfer_actions.addStretch()
-        panel_layout.addLayout(transfer_actions)
         self.transfer_status = QLabel("")
         self.transfer_status.setWordWrap(True)
         self.transfer_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -2486,9 +2476,7 @@ class ShoppingListPage(BackgroundImagePage):
                     self.logger.warning("Identidad de compra compartida no disponible (%s); QR local",type(exc).__name__)
             self.export_snapshot=export_list(plan,shopping_list,recipe_keys=recipe_keys)
             self.export_item_keys=tuple(item.key for item in shopping_list.items)
-            if self.send_mobile_button.isEnabled()!=bool(shopping_list.items):self.send_mobile_button.setEnabled(bool(shopping_list.items))
         except (ValueError,TypeError,OverflowError):
-            self.send_mobile_button.setEnabled(False)
             self.logger.warning("No se pudo preparar la lista móvil; la lista de compra sigue disponible")
             self.transfer_status.setText("No se ha podido preparar esta lista para el móvil.")
             self.transfer_status.show()
@@ -2496,7 +2484,7 @@ class ShoppingListPage(BackgroundImagePage):
     def sync_refresh(self):
         try:plan,shopping_list=self.shopping_service.build_active_shopping_list()
         except ValueError as exc:
-            self.send_mobile_button.setEnabled(False);self._clear_rows();self.transfer_status.setText(str(exc));self.transfer_status.show();self._sync_context=None;return True
+            self.export_snapshot=None;self.export_item_keys=();self._clear_rows();self.transfer_status.setText(str(exc));self.transfer_status.show();self._sync_context=None;return True
         context=(plan.period_key,shopping_list)
         if getattr(self,'_sync_context',None)==context:
             # The export is always generated again on send; retain visible rows.
@@ -2510,7 +2498,7 @@ class ShoppingListPage(BackgroundImagePage):
 
     def enter(self):
         self.export_snapshot=None;self.export_item_keys=();self.transfer_status.hide()
-        self.send_mobile_button.setEnabled(False);self._clear_rows()
+        self._clear_rows()
         try:
             plan, shopping_list = self.shopping_service.build_active_shopping_list()
         except Exception as exc:
@@ -2580,7 +2568,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 FIX02")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 11 FIX03")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2603,6 +2591,37 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.pantry_page)
         self.stack.addWidget(self.shopping_page)
 
+        # One global control, owned by MainWindow, even without SyncController.
+        # Reserve the presence area so linking/pausing cannot move a pressed button.
+        self.global_actions = QWidget(self)
+        self.global_actions.setObjectName("GlobalMobileActions")
+        self.global_actions.setFixedSize(174, 80)
+        actions = QVBoxLayout(self.global_actions)
+        actions.setContentsMargins(0,0,0,0)
+        actions.setSpacing(4)
+        self.global_presence_slot = QWidget(self.global_actions)
+        self.global_presence_slot.setFixedSize(174,44)
+        self.global_presence_layout = QHBoxLayout(self.global_presence_slot)
+        self.global_presence_layout.setContentsMargins(0,0,0,0)
+        self.global_presence_layout.setSpacing(0)
+        actions.addWidget(self.global_presence_slot)
+        self.snapshot_button = QPushButton("HEMOS ACTUALIZADO", self.global_actions)
+        self.snapshot_button.setObjectName("GlobalSnapshotButton")
+        self.snapshot_button.setAccessibleName("HEMOS ACTUALIZADO")
+        self.snapshot_button.setFixedSize(174,32)
+        self.snapshot_button.setStyleSheet(SOFT_BUTTON_STYLE+"QPushButton {font-size:11px;padding:4px 8px;min-height:0px;}")
+        actions.addWidget(self.snapshot_button,0,Qt.AlignmentFlag.AlignVCenter)
+        self._global_compact = False
+        self._snapshot_open = False
+        self._global_page = None
+        self._global_layout = None
+        self._mounting_global = False
+        self.snapshot_button.clicked.connect(self.send_snapshot_mobile)
+        self.stack.currentChanged.connect(self._mount_global_actions)
+        for page in (self.home_page,self.weekly_page,self.library_page):
+            page.installEventFilter(self)
+        self._mount_global_actions()
+
         self.home_page.weekly_requested.connect(self.show_weekly)
         self.home_page.biweekly_requested.connect(lambda:self.show_period("biweekly"))
         self.home_page.monthly_requested.connect(lambda:self.show_period("monthly"))
@@ -2616,7 +2635,6 @@ class MainWindow(QMainWindow):
         self.pantry_page.back_requested.connect(self.show_current_period)
         self.shopping_page.back_requested.connect(self.show_current_period)
         self.shopping_page.mobile_requested.connect(self.send_shopping_mobile)
-        self.shopping_page.snapshot_requested.connect(self.send_snapshot_mobile)
 
         # Compatibilidad de diagnóstico/regresión con BLOCK 01.
         self.tables = self.library_page.tables
@@ -2665,21 +2683,69 @@ class MainWindow(QMainWindow):
         self._normal_window_limits()
         self.stack.setCurrentWidget(self.shopping_page)
 
+    def _mount_global_actions(self,*_):
+        if self._mounting_global:return
+        page=self.stack.currentWidget()
+        if page is None:return
+        self._mounting_global=True
+        try:
+            layout=None if page is self.home_page else page.presence_header
+            if page is self.weekly_page and page.width()<900:
+                layout=page.presence_overflow
+            elif page is self.library_page and page.width()<1150:
+                layout=page.presence_overflow
+            group=self.global_actions
+            focus=QApplication.focusWidget()
+            restore_focus=page is self._global_page and focus is not None and group.isAncestorOf(focus)
+            for candidate in (self.weekly_page,self.library_page):
+                visible=page is candidate and layout is candidate.presence_overflow
+                if candidate.presence_overflow_host.isHidden()==visible:
+                    candidate.presence_overflow_host.setVisible(visible)
+            compact=page is not self.home_page and layout is getattr(page,'presence_overflow',None)
+            if self._global_compact!=compact:
+                group.layout().setDirection(QBoxLayout.Direction.LeftToRight if compact else QBoxLayout.Direction.TopToBottom)
+                if compact:group.setFixedSize(352,44)
+                else:group.setFixedSize(174,80)
+                self._global_compact=compact
+            if page is not self._global_page or layout is not self._global_layout:
+                if self._global_layout is not None:self._global_layout.removeWidget(group)
+                group.hide();group.setParent(page)
+                if layout is not None:layout.addWidget(group,0,Qt.AlignmentFlag.AlignVCenter)
+                self._global_page=page;self._global_layout=layout
+                group.show()
+            if page is self.home_page:
+                group.move(max(12,page.width()-group.width()-16),12)
+                group.raise_()
+                # In local mode the existing connection action occupies the reserved upper space.
+                if not page.sync_button.isHidden():page.sync_button.raise_()
+            if restore_focus and focus.isVisible() and not focus.hasFocus():
+                focus.setFocus(Qt.FocusReason.OtherFocusReason)
+        finally:self._mounting_global=False
+
+    def eventFilter(self,obj,event):
+        if event.type()==QEvent.Type.Resize and obj is getattr(self,"_global_page",None):
+            self._mount_global_actions()
+        return super().eventFilter(obj,event)
+
     def send_snapshot_mobile(self):
         from .mobile_snapshot import capture
         from .mobile_compact_ui import CompactSnapshotDialog
-        if getattr(self.pantry_page, "sync_dirty", False):
-            if QMessageBox.question(self, "HEMOS ACTUALIZADO", "Hay cambios de almacenado sin guardar. ¿Exportamos solo el último estado guardado?") != QMessageBox.StandardButton.Yes:
-                return
-        preimages = {}
+        if self._snapshot_open:return
+        self._snapshot_open=True
         try:
-            names = getattr(self.sync_controller, "_names", ())
-            packet = capture(self.repository.path, source_label=(names[0] if names and names[0] else "Este PC"), logger=self.logger, item_preimages=preimages)
-        except (ValueError, RuntimeError, OSError) as exc:
-            QMessageBox.warning(self, "HEMOS ACTUALIZADO", str(exc));return
-        dialog = CompactSnapshotDialog(packet, self, preimages=preimages)
-        try: dialog.exec()
-        finally: dialog.deleteLater()
+            if getattr(self.pantry_page, "sync_dirty", False):
+                if QMessageBox.question(self, "HEMOS ACTUALIZADO", "Hay cambios de almacenado sin guardar. ¿Exportamos solo el último estado guardado?") != QMessageBox.StandardButton.Yes:
+                    return
+            preimages = {}
+            try:
+                names = getattr(self.sync_controller, "_names", ())
+                packet = capture(self.repository.path, source_label=(names[0] if names and names[0] else "Este PC"), logger=self.logger, item_preimages=preimages)
+            except (ValueError, RuntimeError, OSError) as exc:
+                QMessageBox.warning(self, "HEMOS ACTUALIZADO", str(exc));return
+            dialog = CompactSnapshotDialog(packet, self, preimages=preimages)
+            try: dialog.exec()
+            finally: dialog.deleteLater()
+        finally:self._snapshot_open=False
 
     def send_shopping_mobile(self, payload):
         from .shopping_qr_ui import ShoppingQRDialog

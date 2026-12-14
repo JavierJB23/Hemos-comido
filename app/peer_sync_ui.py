@@ -24,7 +24,7 @@ from .models import MealType, LIBRARY_TYPES
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 11 FIX02'
+TITLE='Hemos Comido — v0.1 BLOCK 11 FIX03'
 
 
 def _summary(state, gids=None, include_plan=True):
@@ -120,9 +120,8 @@ class SyncController(QObject):
         if self.pairing and not self.metadata_error:
             try:self._names=read_names(store)
             except Exception:self.logger.warning('No se pudieron leer los nombres de presencia')
-        self.presence_panel=PresencePanel(window,self.open_dialog)
-        self._presence_host=None;self._presence_layout=None
-        window.stack.currentChanged.connect(self._mount_presence)
+        self.presence_panel=PresencePanel(window.global_presence_slot,self.open_dialog)
+        window.global_presence_layout.addWidget(self.presence_panel,0,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self._mount_presence()
         QApplication.instance().installEventFilter(self)
         self.timer=QTimer(self);self.timer.setInterval(150);self.timer.timeout.connect(self.tick);self.timer.start()
@@ -133,29 +132,12 @@ class SyncController(QObject):
         elif self.pairing:self._set_status('Sincronización pausada')
 
     def _mount_presence(self,*_):
-        """Move the same widget only on navigation or responsive layout changes."""
-        w=self.window;page=w.stack.currentWidget();panel=self.presence_panel
-        if page is None:return
-        linked=bool(self.pairing)
+        """Presence remains independent of the always-available global action."""
+        w=self.window;linked=bool(self.pairing)
         if w.home_page.sync_button.isHidden()==(not linked):
             w.home_page.sync_button.setVisible(not linked)
-        layout=None
-        if page is not w.home_page:
-            layout=page.presence_header
-            if page is w.weekly_page and page.width()<900:
-                layout=page.presence_overflow
-        overflow=page is w.weekly_page and layout is w.weekly_page.presence_overflow
-        if w.weekly_page.presence_overflow_host.isHidden()==(overflow and linked):
-            w.weekly_page.presence_overflow_host.setVisible(overflow and linked)
-        if page is not self._presence_host or layout is not self._presence_layout:
-            if self._presence_layout is not None:self._presence_layout.removeWidget(panel)
-            panel.hide();panel.setParent(page)
-            if layout is not None:layout.addWidget(panel,0,Qt.AlignmentFlag.AlignVCenter)
-            self._presence_host=page;self._presence_layout=layout
-            panel.setVisible(linked)
-        if page is w.home_page:
-            panel.move(max(12,page.width()-panel.width()-14),12);panel.raise_()
-        if panel.isHidden()==linked:panel.setVisible(linked)
+        if self.presence_panel.isHidden()==linked:self.presence_panel.setVisible(linked)
+        w._mount_global_actions()
 
     def _set_status(self,status):
         if status==self._status:return
@@ -179,8 +161,6 @@ class SyncController(QObject):
     def eventFilter(self,obj,event):
         # Do not replace a control between press and release (including Qt test events).
         kind=event.type()
-        if kind==QEvent.Type.Resize and obj is self.window.stack.currentWidget():
-            self._mount_presence()
         if isinstance(obj,QWidget) and (obj is self.window or self.window.isAncestorOf(obj)):
             if kind==QEvent.Type.MouseButtonPress:self._pressed=True
             elif kind==QEvent.Type.MouseButtonRelease:self._pressed=False
