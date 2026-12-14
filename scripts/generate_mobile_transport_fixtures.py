@@ -12,7 +12,7 @@ from app.recipe_library_service import RecipeLibraryService
 from app.planning_models import WeeklyPlan, PlanSlot, PERIOD_DAYS
 
 
-def realistic(path, mode):
+def realistic(path, mode, *, item_preimages=None):
     # Use the same SQLite services as BUILD01 tests, not hand-crafted packets.
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
     from test_block07_sync import services
@@ -31,7 +31,7 @@ def realistic(path, mode):
             rid=lib.create(RecipeDraft('manual',name,'',meal,[IngredientDraft(main,str(100+n*3),'g'),IngredientDraft(side,str(70+n),'g'),IngredientDraft('Aceite de oliva','1','cucharada'),IngredientDraft('Sal','','al gusto')],preparation=note,preparation_format='html'))
             slots.append(PlanSlot(i,start+timedelta(days=i),meal,rid,name,i==0))
     plans.replace_active(WeeklyPlan(start,456,tuple(slots),period_type=mode))
-    return capture(path,source_label='Ensayo sintético',source_id='b'*64,captured_at=datetime(2027,1,5,12,tzinfo=timezone.utc))
+    return capture(path,source_label='Ensayo sintético',source_id='b'*64,captured_at=datetime(2027,1,5,12,tzinfo=timezone.utc),item_preimages=item_preimages)
 
 
 def make(out):
