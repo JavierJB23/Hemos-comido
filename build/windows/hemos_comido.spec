@@ -29,6 +29,7 @@ a = Analysis(
     datas=[
         (str(cover_asset), "assets"),
         (str(project_root / "assets" / "culinary_catalog.json"), "assets"),
+        (str(project_root / "assets" / "mobile_snapshot_demo.json"), "assets"),
         (str(project_root / "assets" / "icons"), "assets/icons"),
         (str(interior_asset), "assets"),
         (str(app_icon_png), "assets"),
