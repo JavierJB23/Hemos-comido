@@ -1,3 +1,8 @@
+HEMOS COMIDO v0.1 — BLOCK 11 — FIX03 (CANDIDATO, NO STABLE)
+Base FIX02 validada: GitHub #44, commit 3a35e4ed2165398bbcc17b934ce8b91a7a453186, 698/698.
+Pulido visual: HEMOS ACTUALIZADO global; se conserva HCM1 sin cambios.
+
+HISTORIAL ANTERIOR:
 HEMOS COMIDO v0.1 — BLOCK 11 — FIX02 (CANDIDATO A/B, NO STABLE)
 Base Windows #43 688/688 commit b09b4163aafec3397ece414624e6d11096f383cc; web #11/#12 commit d458288aa0be60b15e55c94fd8b6674f7a1428a5. HCM1 óptico estático M, proyección sin fichas. Sin cambios SQLite v7, catálogo v3, motor ni HCQ2. Desbordamientos: no hay ruta de red definitiva, solo diagnóstico ficticio y recuperación JSON. 698 pruebas Windows previstas (688 anteriores + 10 nuevas), 465 no gráficas superadas en la ejecución final, 233 gráficas pendientes. No publicar sin autorización ni iniciar FIX03/BLOCK12.
 
