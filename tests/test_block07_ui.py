@@ -80,7 +80,7 @@ class PeerUiTests(unittest.TestCase):
         self.until(lambda:a.weekly_page.day_cards[1].lock_buttons[D].isChecked() and ca._status==cb._status=='Sincronizado')
         self.assertEqual(a.weekly_page.lock_count.text(),'2 de 60 recetas bloqueadas')
     def test_remote_updates_deferred_while_pantry_form_dirty(self):
-        a,b,ca,cb=self.pair();b.show_pantry();p=b.pantry_page
+        a,b,ca,cb=self.pair();b.show_pantry();b.pantry_page.ingredients_button.click();p=b.pantry_page
         edit=next(iter(p.quantity_inputs.values()));edit.setText('3');self.assertTrue(p.sync_dirty)
         recipe=synthetic(C,99);a.repository.apply_import([recipe],[])
         self.until(lambda:cb.pending is not None)
@@ -193,7 +193,7 @@ class PeerUiTests(unittest.TestCase):
         from app.shopping_models import PantryEntry,RequirementKind
         from decimal import Decimal
         from unittest.mock import patch
-        a,b,ca,cb=self.pair();b.show_pantry();p=b.pantry_page;p.back_button.setFocus();key='ingredient:huevos:count';field=p.quantity_inputs[key]
+        a,b,ca,cb=self.pair();b.show_pantry();b.pantry_page.ingredients_button.click();p=b.pantry_page;p.back_button.setFocus();key='ingredient:huevos:count';field=p.quantity_inputs[key]
         fields=dict(p.quantity_inputs);scroll=p.scroll.verticalScrollBar().value()
         with patch.object(p,'enter',wraps=p.enter) as rebuild:
             a.shopping_service.save_pantry([PantryEntry(key,RequirementKind.QUANTIFIED,Decimal(6),unit='unidades')]);self.until(lambda:field.text()=='6')
@@ -259,7 +259,7 @@ class PeerUiTests(unittest.TestCase):
         from app.shopping_models import PantryEntry,RequirementKind
         from decimal import Decimal
         from unittest.mock import patch
-        a,b,ca,cb=self.pair();b.show_pantry();p=b.pantry_page;b.activateWindow();key='ingredient:huevos:count';field=p.quantity_inputs[key]
+        a,b,ca,cb=self.pair();b.show_pantry();b.pantry_page.ingredients_button.click();p=b.pantry_page;b.activateWindow();key='ingredient:huevos:count';field=p.quantity_inputs[key]
         field.setFocus();self.app.processEvents();QTest.keyClicks(field,'1');cursor=field.cursorPosition();scroll=p.scroll.verticalScrollBar().value()
         a.shopping_service.save_pantry([PantryEntry('ingredient:tomate:mass',RequirementKind.QUANTIFIED,Decimal('500.5'),unit='g')])
         self.until(lambda:cb.pending is not None)

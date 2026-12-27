@@ -1,3 +1,11 @@
+HEMOS COMIDO v0.1 — BLOCK 12 — BUILD01 (CANDIDATO, PENDIENTE DE VALIDACIÓN DE JAVIER)
+Base oficial: BLOCK 11 FIX03 STABLE según especificación del 27/12/2026.
+Edición manual por slot, raciones almacenadas, necesidades netas, HCM1 v2 interno (mismo QR), PWA 12-build01.
+SQLite v8: columna additive ration_stored, default 0, copia de seguridad previa, sin alterar IDs.
+TCP HC7SYNC5: actualizar ambos PC cerrados; conserva vinculación, claves y revisiones históricas. No mezclar con FIX03.
+No publicar automáticamente; pendiente compilación Windows y validación física. No declarar STABLE.
+
+HISTORIAL DEL CHECKPOINT BASE:
 HEMOS COMIDO v0.1 — BLOCK 11 — FIX03 (CANDIDATO, NO STABLE)
 Base FIX02 validada: GitHub #44, commit 3a35e4ed2165398bbcc17b934ce8b91a7a453186, 698/698.
 Pulido visual: HEMOS ACTUALIZADO global; se conserva HCM1 sin cambios.

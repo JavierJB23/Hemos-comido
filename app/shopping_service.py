@@ -64,6 +64,7 @@ class ShoppingRequirementService:
         self.logger = logger
 
     def build(self, slots: Sequence[PlanSlot]) -> tuple[ShoppingRequirement, ...]:
+        slots = tuple(slot for slot in slots if not slot.ration_stored)
         recipe_ids = [slot.recipe_id for slot in slots]
         ingredients_by_recipe = self.ingredient_repository.ingredients_for_recipe_ids(recipe_ids)
 
@@ -294,6 +295,10 @@ class ShoppingApplicationService:
         stored = self.pantry_service.load(requirements)
         return plan, requirements, stored
 
+    def set_ration(self, expected, slot_date, meal_type, stored):
+        self.active_plan_repository.set_ration(expected,slot_date,meal_type,stored)
+        return self.active_plan_repository.load_active()
+
     def save_pantry(self, entries: Sequence[PantryEntry]) -> None:
         plan = self.active_plan_repository.load_active()
         if plan is None:
@@ -313,6 +318,13 @@ class ShoppingApplicationService:
             if old and not old.review_required and len(old.original_stock)==1 and e.available_quantity==old.available_quantity:
                 preserved.append(old.original_stock[0])
             else:preserved.append(e)
+        # A complete-form save must not erase stock temporarily hidden by prepared
+        # meals. Preserve raw entries not represented by any visible requirement.
+        if any(s.ration_stored for s in plan.slots):
+            represented=set(current)
+            for e in current.values():
+                represented.update(x.key for x in e.original_stock)
+            preserved.extend(e for k,e in saved.items() if k not in represented)
         self.pantry_service.save(preserved)
 
     def reset_active_pantry(self) -> None:

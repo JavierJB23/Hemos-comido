@@ -78,6 +78,26 @@ class WeeklyPlanningService:
         self.logger.info("Sustitución individual | fecha=%s | tipo=%s | seed=%s | score=%s",slot_date,meal_type.value,plan.generation_seed,plan.score)
         return saved
 
+    def manual_candidates(self, slot_date, meal_type, *, expected=None):
+        active=self._require_active()
+        self._check_expected(active,expected)
+        target=next((s for s in active.slots if (s.slot_date,s.meal_type)==(slot_date,meal_type)),None)
+        if target is None or target.is_locked:
+            raise GenerationError("Desbloquea la receta antes de editarla" if target else "No existe esa posición del menú")
+        other={s.recipe_id for s in active.slots if s.slot_date==slot_date and s.meal_type!=meal_type}
+        return [r for r in self.recipe_catalog.list_catalog_recipes(meal_type) if r.recipe_id not in other]
+
+    def substitute_manual(self, slot_date, meal_type, recipe_id, *, expected=None):
+        active=self._require_active()
+        self._check_expected(active,expected)
+        recipe=next((r for r in self.manual_candidates(slot_date,meal_type,expected=active) if r.recipe_id==recipe_id),None)
+        if recipe is None:
+            raise GenerationError("Receta no disponible o incompatible con esta posición")
+        slots=tuple(replace(s,recipe_id=recipe.recipe_id,recipe_name=recipe.name,ration_stored=False)
+                    if (s.slot_date,s.meal_type)==(slot_date,meal_type) and s.recipe_id!=recipe_id else s
+                    for s in active.slots)
+        return self._persist_edit(active,replace(active,slots=slots))
+
     def generate_and_persist(self, start_date: date, generation_seed: int | None = None, *, expected=None, period_type="weekly", progress=None) -> WeeklyPlan:
         def report(phase, **details):
             if progress is not None:

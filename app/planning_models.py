@@ -66,6 +66,7 @@ class PlanSlot:
     recipe_id: int
     recipe_name: str
     is_locked: bool = False
+    ration_stored: bool = False
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@ Only preimages actually obtained from the same capture may replace a hash.
 """
 from datetime import timedelta
 import base64, gzip, hashlib, json, zlib, re, unicodedata
-from .mobile_snapshot import validate_snapshot, require, _date, _time, _text, _quantity, _hash, KINDS
+from .mobile_snapshot import validate_snapshot, validate_rations, require, _date, _time, _text, _quantity, _hash, KINDS
 from .shopping_export import _json, _id, validate_export
 from .shopping_qr import _base45, BASE45, MAX_SINGLE_CHARS, qr_matrix, SingleQRCapacityError
 from .planning_models import PERIOD_DAYS
@@ -64,18 +64,21 @@ def project(p,preimages=None,demo=False):
     # No recipe IDs, note content, ingredient lists or credentials. Capture time is also list creation time.
     require(p['captured_at']==p['shopping']['created_at'])
     wire=[1,demo,MODES.index(mode),start,_short_hash(plan['plan_id']),p['captured_at'],p['source']['label'],titles,[titles.index(titles_by_id[s['recipe_id']]) for s in slots],names,units,dimensions,rows,purchase]
+    if "rations" in plan:
+        wire[0]=2; wire.append(plan["rations"])
     result=_expand(wire)
     require(result['pantry']==stock and result['shopping']==p['shopping'] and result['shopping_presentation']==p['shopping_presentation'],'La proyección no coincide con Windows.')
     return wire+[_short_hash(result['snapshot_id'])]
 
 def _expand(w):
-    require(isinstance(w,list) and len(w)==14 and type(w[0]) is int and w[0]==1 and type(w[1]) is bool)
-    _,demo,m,start,planid,stamp,label,titles,slots,names,units,dims,rows,buy=w
+    require(isinstance(w,list) and len(w) in (14,15) and type(w[0]) is int and w[0] in (1,2) and len(w)==13+w[0] and type(w[1]) is bool)
+    _,demo,m,start,planid,stamp,label,titles,slots,names,units,dims,rows,buy=w[:14]
     mode=_idx(m,MODES);days=PERIOD_DAYS[mode];d=_date(start);end=(d+timedelta(days=days-1)).isoformat();pid=_long_hash(planid);_time(stamp);require(_text(label,100,nonempty=True))
     for a,limit,maxn,nullable in [(titles,500,60,False),(names,500,6000,False),(units,100,6001,True),(dims,200,4001,True)]:
         require(isinstance(a,list) and len(a)<=maxn and all(_text(v,limit,nullable,not nullable) for v in a) and len(a)==len(set(a)))
     require(isinstance(slots,list) and len(slots)==days*2);require(set(_int(i,len(titles)) for i in slots)==set(range(len(titles))))
     plan=dict(plan_id=pid,period_type=mode,start_date=start,end_date=end,slots=[dict(date=(d+timedelta(days=i//2)).isoformat(),meal=('COMIDA','CENA')[i%2],title=_idx(v,titles)) for i,v in enumerate(slots)])
+    if w[0]==2: plan['rations']=validate_rations(w[14],days*2)
     require(isinstance(rows,list) and len(rows)<=4000);pantry=[];seen=set()
     for row in rows:
         require(isinstance(row,list) and len(row)==11);identity,n,k,required,available,u,dim,have,flags,missing,detail=row
@@ -110,7 +113,7 @@ def _expand(w):
     return result
 
 def expand(w):
-    require(isinstance(w,list) and len(w)==15)
+    require(isinstance(w,list) and len(w) in (15,16))
     result=_expand(w[:-1]);require(_long_hash(w[-1])==result['snapshot_id'],'La proyección no coincide con su identidad.');return result
 
 def pack(w):

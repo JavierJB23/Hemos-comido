@@ -42,3 +42,6 @@ El contenido HC-MOBILE-SNAPSHOT v1, sus huellas, la identidad de listas y el esq
 
 ### Pruebas y estado
 Seis muestras de SQLite: 7/14/30 días tanto con cuatro recetas como con 14/28/60 recetas distintas. Python y JavaScript han reconstruido exactamente los seis paquetes. Las pruebas de navegador automatizadas simulan las respuestas de red y la cámara mediante imágenes QR reales; no sustituyen iOS instalado. Pendientes las pruebas físicas de ambos QR, duración de lectura, y la regresión gráfica y navegador completa. Mantener publicación desactivada hasta validar. No STABLE ni BLOCK12.
+
+## BLOCK 12 BUILD01
+El archivo completo HC-MOBILE-SNAPSHOT v1 admite el campo opcional plan.rations: mismo mapa hexadecimal descrito en PROTOCOL_MOBILE_COMPACT.md. Si existe, se valida la longitud, alfabeto, bits no usados y la huella lógica que lo incluye. Los paquetes v1 históricos sin campo siguen válidos. Se captura el estado de cada slot, el menú y las necesidades/compra ya calculadas en la misma transacción de lectura. No se transmite inventario oculto que no sea necesario para el menú. El fichero de recuperación nuevo requiere la aplicación móvil nueva.

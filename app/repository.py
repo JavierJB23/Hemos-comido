@@ -11,7 +11,7 @@ from .models import MealType, Recipe, eligible, overlaps
 from .unicode_names import decorative_key, valid_name
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 class RecipeRepository:
@@ -125,8 +125,27 @@ class RecipeRepository:
                 self._migrate_v6(conn, existed)
             if current < 7:
                 self._migrate_v7(conn, existed)
+            if current < 8:
+                self._migrate_v8(conn, existed)
         finally:
             conn.close()
+
+    def _migrate_v8(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = self.path.with_name(self.path.name + ".pre-v8-" + stamp + ".bak")
+            with closing(sqlite3.connect(backup)) as target:
+                conn.backup(target)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ALTER TABLE active_weekly_plan_slots ADD COLUMN ration_stored INTEGER NOT NULL DEFAULT 0 CHECK(ration_stored IN (0,1))")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v8: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)", (8, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
     def _migrate_v4(self, conn, existed):
         if existed:

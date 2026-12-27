@@ -1,6 +1,6 @@
 """Local-first peer synchronization. No SQLite files travel over the network.
 
-The functional schema is v7; revision body format remains v1. Optional metadata is installed only on activation.
+The functional schema is v8; revision body format remains v1. Optional metadata is installed only on activation.
 Each device retains its integer primary keys and immutable logical revisions.
 A revision is a delta from its first parent; two-parent merges are deterministic.
 """
@@ -117,7 +117,7 @@ def validate_state(state):
     require(type(h['generation_seed']) is int and -(2**63)<=h['generation_seed']<2**63); text(h['created_at'])
     slots=p['slots']; require(isinstance(slots,dict) and set(slots)=={f'{i}:{k}' for i in range(days) for k in MEALS[:2]})
     for key,s in slots.items():
-        fields(s,('recipe','locked','date')); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
+        fields(s,('recipe','locked','date','ration_stored') if 'ration_stored' in s else ('recipe','locked','date')); require('ration_stored' not in s or (type(s['ration_stored']) is int and s['ration_stored']==1)); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
         require(s['recipe'] in recipes and eligible(recipes[s['recipe']]['core']['meal_type'],k),'El plan necesita una receta eliminada o de otra categoría')
         require(type(s['locked']) is int and s['locked'] in (0,1))
     for i in range(days):
@@ -329,7 +329,7 @@ class SyncStore:
             return
         self.backup()
         with self.transaction() as c:
-            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==7,'Esquema incompatible')
+            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==8,'Esquema incompatible')
             for sql in (
                 'CREATE TABLE hc_sync_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
                 'CREATE TABLE hc_sync_identity(local_id INTEGER PRIMARY KEY,global_id TEXT NOT NULL UNIQUE,export_id TEXT NOT NULL UNIQUE)',
@@ -388,7 +388,7 @@ class SyncStore:
             marker=p['created_at']+'|'+p['period_type']+'|'+p['start_date']
             if self._get(c,'plan_marker')!=marker:
                 self._set(c,'plan_marker',marker); self._set(c,'plan_instance',uuid.uuid4().hex)
-            slots={f"{s['day_index']}:{s['meal_type']}":dict(recipe=ids[s['recipe_id']],locked=s['is_locked'],date=s['slot_date']) for s in c.execute('SELECT * FROM active_weekly_plan_slots WHERE plan_id=1')}
+            slots={f"{s['day_index']}:{s['meal_type']}":dict(recipe=ids[s['recipe_id']],locked=s['is_locked'],date=s['slot_date'],**({'ration_stored':1} if s['ration_stored'] else {})) for s in c.execute('SELECT * FROM active_weekly_plan_slots WHERE plan_id=1')}
             stock={}
             for s in c.execute('SELECT * FROM active_plan_pantry WHERE plan_id=1'):
                 # Explicit zero and absent stock are functionally identical. This
@@ -596,7 +596,7 @@ class SyncStore:
             h=newp['header']; c.execute('INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at,period_type) VALUES (1,?,?,?,?,?)',(h['start_date'],h['generation_seed'],h['created_at'],utcnow(),h['period_type']))
             self._set(c,'plan_marker',h['created_at']+'|'+h['period_type']+'|'+h['start_date']); self._set(c,'plan_instance',newp['instance'])
             for key,s in newp['slots'].items():
-                i,k=key.split(':'); c.execute('INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked) VALUES (1,?,?,?,?,?)',(int(i),s['date'],k,ids[s['recipe']],s['locked']))
+                i,k=key.split(':'); c.execute('INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored) VALUES (1,?,?,?,?,?,?)',(int(i),s['date'],k,ids[s['recipe']],s['locked'],s.get('ration_stored',0)))
             for key,s in newp['stock'].items():
                 c.execute('INSERT INTO active_plan_pantry(plan_id,item_key,entry_kind,available_quantity,boolean_have,unit) VALUES (1,?,?,?,?,?)',(key,)+tuple(s[k] for k in STOCK_FIELDS))
         # The existing service protects recipe category even when the plan itself was unchanged.

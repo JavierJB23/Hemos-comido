@@ -150,7 +150,7 @@ class MigrationAndSyncTests(unittest.TestCase):
     def snapshot(self,path):
         with closing(sqlite3.connect(path)) as c:
             names=[x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('schema_migrations','sqlite_sequence') ORDER BY name")]
-            return {n:c.execute('SELECT * FROM '+n+' ORDER BY 1').fetchall() for n in names}
+            return {n:c.execute('SELECT '+('id,plan_id,day_index,slot_date,meal_type,recipe_id,is_locked' if n=='active_weekly_plan_slots' else '*')+' FROM '+n+' ORDER BY 1').fetchall() for n in names}
     def load_old(self):
         for path in self.paths:
             with closing(sqlite3.connect(path)) as c:c.executescript((DATA/'block09'/(path.stem+'.sql')).read_text(encoding='utf-8'))
@@ -170,7 +170,7 @@ class MigrationAndSyncTests(unittest.TestCase):
             self.assertEqual(self.snapshot(p),old)
             backups=list(p.parent.glob(p.name+'.pre-v7-*.bak'));self.assertEqual(len(backups),1);self.assertEqual(self.snapshot(backups[0]),old)
             with closing(sqlite3.connect(p)) as c:
-                self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],7);self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertFalse(c.execute('PRAGMA foreign_key_check').fetchall())
+                self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],8);self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertFalse(c.execute('PRAGMA foreign_key_check').fetchall())
         self.connect();oldhead=dict(before[0]['hc_sync_meta'])['head'];self.assertEqual(self.sa.capture(),oldhead);self.sync();self.assertEqual(self.sa.capture(),oldhead);self.assertEqual(len(pa.load_active().slots),60);self.assertTrue(pa.load_active().slots[-1].is_locked)
         self.assertEqual(self.sa.peer(),self.sb.device());self.assertEqual(self.sb.peer(),self.sa.device());oldids=self.sa.export_recipe_ids()
         a=RecipeLibraryService(ra);b=RecipeLibraryService(rb);rid=ra.list_recipes(C)[0]['id'];br=rb.find_recipe_id(C,ra.get_recipe(rid)[0]['name_key']);self.assertIsNotNone(br)

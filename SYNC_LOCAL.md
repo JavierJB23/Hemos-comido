@@ -43,3 +43,6 @@ El saludo TCP es HC7SYNC3. La versión de catálogo es 1, con hash SHA-256 fijad
 
 ## BLOCK 10 FIX01 — actualización normativa
 Catálogo v2; saludo HC7SYNC4 y hash de catálogo en saludo y token autenticado. No cambia vinculación ni formato del historial. Se rechazan catálogos incompatibles; actualizar ambos equipos cerrados y con copia privada de cada base. SQLite v7 se conserva. Ver BLOCK10_FIX01_VALIDACION.txt.
+
+## BLOCK 12 BUILD01 — SQLite v8 y HC7SYNC5
+Estado de ración por slot, booleano persistente por fecha y servicio; el manifiesto/revisión añade ration_stored:1 exclusivamente cuando es SÍ; ausencia significa NO, lo que mantiene hashes históricos sin cambio. No se cambia identidad de recetas, formato de otras entidades, clave ni vinculación. Los estados de un slot se resuelven con la política de conflictos existente para ese slot. Los cálculos de necesidades/lista se realizan en cada equipo a partir del mismo estado, no se transportan como datos separados. El saludo HC7SYNC5 impide intercambiar estado con versiones anteriores, que no entenderían las raciones. Actualizar ambos PC cerrados, haciendo copia privada de ambas bases. No desvincular. No usar simultáneamente versiones distintas.

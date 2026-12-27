@@ -63,7 +63,7 @@ class PeerSyncTests(unittest.TestCase):
     def integrity(self):
         for db in (self.a,self.b):
             with closing(sqlite3.connect(db)) as c:
-                self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[]);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],7)
+                self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[]);self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],8)
     def payload(self,store,service):return export_list(*service.build_active_shopping_list(),recipe_keys=store.export_recipe_ids())
     def stock(self,shop,entries):shop.save_pantry(entries)
     def test_initial_pairing_preserves_recipes_plan_qr_and_backup(self):

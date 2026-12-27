@@ -22,7 +22,7 @@ class CulinaryQtTests(unittest.TestCase):
     def tearDown(self):
         self.w.close();self.w.deleteLater();self.app.processEvents();self.tmp.cleanup()
     def test_grouped_requirements_approx_tooltip_and_purchase(self):
-        self.w.show_pantry();self.app.processEvents();page=self.w.pantry_page
+        self.w.show_pantry();self.w.pantry_page.ingredients_button.click();self.app.processEvents();page=self.w.pantry_page
         self.assertEqual(len(page.requirements),2);self.assertEqual(len(page.quantity_inputs),2)
         q=next(r for r in page.requirements if r.display_name=='Pollo');self.assertEqual(q.required_quantity,D(3220));self.assertTrue(q.approximate)
         labs=[x for x in page.findChildren(QLabel) if '≈' in x.text()];self.assertTrue(any('130' in x.toolTip() for x in labs))
@@ -31,11 +31,11 @@ class CulinaryQtTests(unittest.TestCase):
         self.assertTrue(any('≈' in x.text() for x in p.findChildren(QLabel)));self.assertTrue(p.export_snapshot['items'])
     def test_legacy_stock_review_keeps_values_visible(self):
         service=self.w.shopping_service;repo=service.pantry_service.repository
-        repo.replace_for_plan([PantryEntry('ingredient:carne picada pollo:mass',RequirementKind.QUANTIFIED,D(100),unit='g'),PantryEntry('ingredient:carne picada de pollo:mass',RequirementKind.QUANTIFIED,D(200),unit='g')]);self.w.show_pantry();self.app.processEvents();page=self.w.pantry_page
+        repo.replace_for_plan([PantryEntry('ingredient:carne picada pollo:mass',RequirementKind.QUANTIFIED,D(100),unit='g'),PantryEntry('ingredient:carne picada de pollo:mass',RequirementKind.QUANTIFIED,D(200),unit='g')]);self.w.show_pantry();self.w.pantry_page.ingredients_button.click();self.app.processEvents();page=self.w.pantry_page
         edit=page.quantity_inputs['ingredient:carne picada de pollo:mass'];self.assertEqual(edit.placeholderText(),'Revisar');self.assertIn('100',edit.toolTip());self.assertIn('200',edit.toolTip())
         self.w.show_shopping();self.app.processEvents();self.assertIsNone(self.w.shopping_page.export_snapshot);self.assertIn('Revisa',self.w.shopping_page.transfer_status.text())
     def test_layout_and_no_reconstruction_on_unchanged_data(self):
-        self.w.show_pantry();page=self.w.pantry_page;self.app.processEvents();inputs=dict(page.quantity_inputs)
+        self.w.show_pantry();self.w.pantry_page.ingredients_button.click();page=self.w.pantry_page;self.app.processEvents();inputs=dict(page.quantity_inputs)
         self.assertFalse(page.sync_refresh());self.assertEqual(page.quantity_inputs,inputs)
         for size in [(1024,720),(1440,850)]:
             self.w.resize(*size);self.app.processEvents();self.assertTrue(page.scroll.widgetResizable());self.assertTrue(all(x.width()>0 for x in inputs.values()))
@@ -49,7 +49,7 @@ class CulinaryQtTests(unittest.TestCase):
         b=service.create(RecipeDraft('manual','Grupo B','',MealType.SHARED,[IngredientDraft('Producto desconocido especial','2','piezas'),IngredientDraft('Claras de huevo','7','unidades')]))
         start=date(2027,2,1);slots=tuple(PlanSlot(i,start+timedelta(days=i),meal,rid,'Grupo') for i in range(7) for meal,rid in ((MealType.COMIDA,a),(MealType.CENA,b)))
         self.w.shopping_service.active_plan_repository.replace_active(WeeklyPlan(start,42,slots))
-        self.w.show_pantry();self.app.processEvents();page=self.w.pantry_page
+        self.w.show_pantry();self.w.pantry_page.ingredients_button.click();self.app.processEvents();page=self.w.pantry_page
         self.assertEqual(len([k for k in page.quantity_inputs if 'producto desconocido especial' in k]),2)
         self.assertTrue(page.findChildren(QFrame,'CulinaryIngredientGroup'))
         self.w.show_shopping();self.app.processEvents();p=self.w.shopping_page
