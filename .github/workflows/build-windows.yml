@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK11_FIX03)"
+        description: "Nombre del ZIP sin .zip (ej. HEMOS_COMIDO_BLOCK12_BUILD01)"
         required: true
-        default: "HEMOS_COMIDO_BLOCK11_FIX03"
+        default: "HEMOS_COMIDO_BLOCK12_BUILD01"
         type: string
 
 permissions:
@@ -125,7 +125,7 @@ jobs:
           test_import_integration_ui.ImportIntegrationTests.test_fix02_mobile_review_custom_unit_commits_original
           test_import_integration_ui.ImportIntegrationTests.test_fix02_selection_window_click_pc_and_mobile
 
-      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–11 FIX03)
+      - name: Ejecutar todas las pruebas automáticas (BLOCK 01–12 BUILD01)
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
