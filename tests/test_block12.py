@@ -100,12 +100,15 @@ class Block12Tests(unittest.TestCase):
             self.assertEqual(new.ration_stored,old.ration_stored if old.recipe_id==new.recipe_id else False)
     def test_persistence_migration_v7_and_defaults(self):
         with closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used")
+            conn.execute("DROP TABLE freezer_inventory")
+            conn.execute("DELETE FROM schema_migrations WHERE version=9")
             conn.execute("ALTER TABLE active_weekly_plan_slots DROP COLUMN ration_stored")
             conn.execute("DELETE FROM schema_migrations WHERE version=8");conn.commit()
             before=conn.execute("SELECT * FROM active_weekly_plan_slots").fetchall()
         repo,plans,stock,shop,svc=services(self.path)
         with closing(sqlite3.connect(self.path)) as conn:
-            self.assertEqual([x[:-1] for x in conn.execute("SELECT * FROM active_weekly_plan_slots")],before)
+            self.assertEqual([x[:-2] for x in conn.execute("SELECT * FROM active_weekly_plan_slots")],before)
             self.assertEqual(conn.execute("SELECT DISTINCT ration_stored FROM active_weekly_plan_slots").fetchall(),[(0,)])
         self.assertTrue(list(self.path.parent.glob("*.pre-v8-*.bak")))
         p=plans.load_active();shop.set_ration(p,START,C,True)
@@ -117,16 +120,16 @@ class Block12Tests(unittest.TestCase):
             p=shop.set_ration(p,p.end_date,N,True)
             p=svc.substitute_manual(START+timedelta(days=1),C,ids[2],expected=p)
             keys={};packet=capture(repo.path,source_id=ORIGIN,captured_at=STAMP,item_preimages=keys)
-            wire=project(packet,keys);self.assertEqual(wire[0],2);result=decode(encode(wire))
-            self.assertEqual(result["plan"]["rations"],packet["plan"]["rations"])
+            wire=project(packet,keys);self.assertEqual(wire[0],3);result=decode(encode(wire))
+            self.assertEqual(result["plan"]["rations_used"],packet["plan"]["rations_used"])
             self.assertEqual(result["shopping"],packet["shopping"])
             self.assertEqual(result["pantry"],packet["pantry"])
             self.assertEqual(len(result["plan"]["slots"]),2*days)
             invalid=copy.deepcopy(wire);invalid[14]="x"
             with self.assertRaises(ValueError):expand(invalid)
-            old=copy.deepcopy(packet);del old["plan"]["rations"];old=seal(old)
+            old=copy.deepcopy(packet);del old["plan"]["rations_used"];old=seal(old)
             self.assertEqual(parse_snapshot(_json(old)),old)
-            self.assertNotIn("rations",decode(encode(project(old,keys)))["plan"])
+            self.assertNotIn("rations_used",decode(encode(project(old,keys)))["plan"])
     def test_real_peer_manual_and_rations_both_directions(self):
         other=self.path.with_name("b.db");rb,pb,stb,shb,gb=services(other)
         a,b=SyncStore(self.path),SyncStore(other)

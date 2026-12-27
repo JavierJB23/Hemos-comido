@@ -169,13 +169,15 @@ class ManualRecipeUiTests(unittest.TestCase):
         w=self.window;w.show_home();h=w.home_page
         controls=(h.weekly_button,h.biweekly_button,h.monthly_button,h.library_button,h.exit_button)
         self.assertEqual({b.text() for b in h.findChildren(QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly)},
-                         {'SEMANAL','BISEMANAL','MENSUAL','HEMOS PENSADO','HEMOS ACABADO','HEMOS CONECTADO'})
+                         {'SEMANAL','BISEMANAL','MENSUAL','HEMOS PENSADO','HEMOS ACABADO','HEMOS CONECTADO','❄  HEMOS CONGELADO'})
         for width,height in ((1440,850),(1050,680),(1920,1080),(1280,720)):
             w.resize(width,height);self.app.processEvents()
             for i,control in enumerate(controls):
                 self.assertTrue(h.rect().contains(control.geometry()))
                 for other in controls[i+1:]:self.assertFalse(control.geometry().intersects(other.geometry()))
                 self.assertFalse(control.geometry().intersects(h.sync_button.geometry()))
+            self.assertTrue(h.rect().contains(h.freezer_button.geometry()))
+            self.assertFalse(any(h.freezer_button.geometry().intersects(control.geometry()) for control in controls))
             scale=max(h.width()/1672,h.height()/941)
             x0=(h.width()-1672*scale)/2;y0=(h.height()-941*scale)/2
             for button,(x,y,sw,sh) in zip(controls[-2:],((358,641,395,138),(891,641,393,138))):

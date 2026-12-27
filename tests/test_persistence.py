@@ -56,7 +56,7 @@ class PersistenceTests(unittest.TestCase):
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
             recipes = conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertEqual(version, 8)
+        self.assertEqual(version, 9)
         self.assertEqual(recipes, 21)
         self.assertIn("active_weekly_plan", tables)
         self.assertIn("active_weekly_plan_slots", tables)
@@ -122,6 +122,7 @@ class PersistenceTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as conn:
             conn.execute("PRAGMA foreign_keys=OFF")
             conn.execute("DROP TABLE active_plan_pantry")
+            conn.execute("DROP TABLE freezer_inventory")
             conn.execute("DROP TABLE active_weekly_plan_slots")
             conn.execute("DROP TABLE active_weekly_plan")
             conn.execute("DELETE FROM schema_migrations WHERE version>=2")
@@ -134,7 +135,7 @@ class PersistenceTests(unittest.TestCase):
             after_ing = conn.execute("SELECT COUNT(*) FROM recipe_ingredients").fetchone()[0]
             version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
         self.assertEqual((before, before_ing), (after, after_ing))
-        self.assertEqual(version, 8)
+        self.assertEqual(version, 9)
 
     def test_i_sqlite_file_can_be_deleted_immediately_after_repository_operations(self):
         # Regresión Windows: todos los repositorios deben liberar sus handles SQLite

@@ -1,3 +1,12 @@
+HEMOS COMIDO v0.1 — BLOCK 13 — BUILD01 (CANDIDATO, PENDIENTE DE VALIDACIÓN DE JAVIER)
+Base exacta: BLOCK 12 BUILD01 Windows ce4a5092d5314cc11ebc5928c8acb9e972d9999eb4dbf258f669d71e7503d784.
+SQLite v9: inventario de raciones completas persistente, contabilidad por receta y por servicio con movimientos identificados, migración aditiva y copia previa.
+HEMOS CONGELADO; HEMOS USADO 0/1/2; ingredientes y compra proporcionales; guardado atómico; HCM1 wire v3; PWA 13-build01; HC7SYNC6.
+Actualizar ambos PC con el programa cerrado y respaldo independiente; no mezclar protocolos, ni publicar automáticamente.
+La validación manual Windows/iPhone/red doméstica y la declaración STABLE corresponden a Javier.
+
+HISTORIAL DEL CHECKPOINT BLOCK 12:
+
 HEMOS COMIDO v0.1 — BLOCK 12 — BUILD01 (CANDIDATO, PENDIENTE DE VALIDACIÓN DE JAVIER)
 Base oficial: BLOCK 11 FIX03 STABLE según especificación del 27/12/2026.
 Edición manual por slot, raciones almacenadas, necesidades netas, HCM1 v2 interno (mismo QR), PWA 12-build01.

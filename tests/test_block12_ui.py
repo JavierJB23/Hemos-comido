@@ -3,6 +3,7 @@ import os,unittest
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 from PySide6.QtWidgets import QApplication,QDialog
 from app.ui import ManualPlanDialog
+from app.dialogs import QMessageBox
 from test_block08_ui import ModalWatchdog
 from test_block12 import setup,C,N,START
 import test_ui
@@ -40,13 +41,17 @@ class Block12UiTests(unittest.TestCase):
     def test_rations_initial_step_revisit_and_ingredients(self):
         self.w.show_pantry();p=self.w.pantry_page;self.app.processEvents()
         self.assertEqual(p.step,"rations");self.assertEqual(len(p.ration_inputs),14)
-        combo=p.ration_inputs[(START,C)];self.assertEqual(combo.currentText(),"NO")
-        combo.setCurrentIndex(1);self.assertEqual(p.ration_inputs[(START,N)].currentText(),"NO")
-        self.assertTrue(self.w.planning_service.load_active().slots[0].ration_stored)
+        plan=self.w.planning_service.load_active();self.w.shopping_service.freezer().set_balance(plan.slots[0].recipe_id,2)
+        p.enter()
+        combo=p.ration_inputs[(START,C)];self.assertEqual(combo.currentText(),"0")
+        combo.setCurrentIndex(combo.findData(2));self.assertEqual(p.ration_inputs[(START,N)].currentText(),"0")
+        self.assertEqual(self.w.planning_service.load_active().slots[0].covered_rations,0)
         p.ingredients_button.click();self.assertEqual(p.step,"ingredients")
         self.assertTrue(p.quantity_inputs)
-        p.rations_button.click();self.assertEqual(p.ration_inputs[(START,C)].currentText(),"SÍ")
-        self.w.show_home();self.w.show_pantry();self.assertEqual(p.ration_inputs[(START,C)].currentText(),"SÍ")
+        self.guard.run(p.save_button.click,QMessageBox,"HEMOS ALMACENADO",lambda d:d.button(QMessageBox.StandardButton.Ok).click())
+        self.assertEqual(self.w.planning_service.load_active().slots[0].covered_rations,2)
+        p.rations_button.click();self.assertEqual(p.ration_inputs[(START,C)].currentText(),"2")
+        self.w.show_home();self.w.show_pantry();self.assertEqual(p.ration_inputs[(START,C)].currentText(),"2")
         self.assertTrue(self.w.snapshot_button.isEnabled())
     def test_monthly_ration_rows_and_manual_controls_all_pages(self):
         # Extend the same catalogue by constructing another valid period.

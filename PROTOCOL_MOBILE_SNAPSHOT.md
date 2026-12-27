@@ -45,3 +45,7 @@ Seis muestras de SQLite: 7/14/30 días tanto con cuatro recetas como con 14/28/6
 
 ## BLOCK 12 BUILD01
 El archivo completo HC-MOBILE-SNAPSHOT v1 admite el campo opcional plan.rations: mismo mapa hexadecimal descrito en PROTOCOL_MOBILE_COMPACT.md. Si existe, se valida la longitud, alfabeto, bits no usados y la huella lógica que lo incluye. Los paquetes v1 históricos sin campo siguen válidos. Se captura el estado de cada slot, el menú y las necesidades/compra ya calculadas en la misma transacción de lectura. No se transmite inventario oculto que no sea necesario para el menú. El fichero de recuperación nuevo requiere la aplicación móvil nueva.
+
+
+## BLOCK 13 BUILD01
+La proyección de consulta nueva añade plan.rations_used como array de enteros 0/1/2 en orden exacto de slots, longitud 14/28/60. Los paquetes antiguos con plan.rations booleano o sin campo conservan su modelo y validador histórico: no se inventa disponibilidad cuando falta. El JSON y HCM1 nuevos representan la cobertura guardada de cada servicio, nunca el inventario total. Almacenado y Compra son solo consulta de los datos ya calculados por PC. Los archivos antiguos y el mismo origen, manifiesto, IndexedDB y listas permanecen compatibles. La PWA usa versión 13-build01.

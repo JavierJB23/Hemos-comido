@@ -1,3 +1,8 @@
+# BLOCK 13 BUILD01 — Actualización obligatoria de ambos PC (HC7SYNC6)
+Se conserva vinculación, claves, ID del dispositivo e historial. El estado admite la sección freezer y los slots frozen_used; se intercambian por identidad global de receta, incluso si difieren IDs SQLite. Cada movimiento tiene UUID; repetir o retransmitir una revisión no vuelve a gastar raciones. Los saldos deben ser enteros no negativos y cuadrar con los movimientos; la cobertura de cada slot activo debe cuadrar con el compromiso correspondiente. Un conflicto de movimientos incompatibles o de plan contra inventario exige resolución explícita; se aceptan cambios independientes reconciliables, nunca una suma que produzca saldo negativo. Las revisiones antiguas sin inventario siguen siendo válidas en el historial.
+HC7SYNC5 y anteriores no pueden conectarse al nuevo protocolo: cerrar ambos PC, respaldar los datos separadamente, actualizar ambos portables; no copiar la base o las claves de un PC al otro. No es necesario volver a vincularlos. Verificar red privada y prueba física antes de declarar estable.
+Las reglas de autenticación y seguridad del transporte base siguen vigentes. La documentación anterior se conserva como historial técnico.
+
 # HEMOS COMIDO — BLOCK 08 FIX01: sincronización local entre iguales (base BLOCK 07 FIX01)
 
 ## Arquitectura (CHECKPOINT A revisado)

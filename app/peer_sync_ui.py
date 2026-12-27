@@ -24,7 +24,7 @@ from .models import MealType, LIBRARY_TYPES
 from .rich_text_editor import PassiveDocument
 from .recipe_notes import safe_html
 
-TITLE='Hemos Comido — v0.1 BLOCK 12 BUILD01'
+TITLE='Hemos Comido — v0.1 BLOCK 13 BUILD01'
 
 
 def _summary(state, gids=None, include_plan=True):
@@ -55,6 +55,13 @@ def _summary(state, gids=None, include_plan=True):
             for k,stock in sorted(p['stock'].items()):
                 out.append('<p>'+escape(f"{k}: "+('Sí' if stock['boolean_have'] else f"{stock['available_quantity']} {stock['unit'] or ''}"))+'</p>')
         else: out.append('<p>Sin plan activo</p>')
+    if state.get('freezer'):
+        out.append('<h3>HEMOS CONGELADO</h3>')
+        for gid,data in sorted(state['freezer'].items(),key=lambda x:x[1]['name']):
+            name=recipes.get(gid,{}).get('core',{}).get('name',data['name'])
+            out.append('<p><b>'+escape(name)+'</b>: '+str(data['available'])+' disponibles</p>')
+            for k,entry in sorted(data['commitments'].items()):
+                out.append('<p>'+escape(k.replace('|',' · ')+' · '+str(entry['count'])+' raciones')+'</p>')
     return ''.join(out) or '<p>Sin diferencias de biblioteca.</p>'
 
 
@@ -216,6 +223,7 @@ class SyncController(QObject):
             if status.get('active') or status.get('processing') or status.get('count'):return False
         if lib.notes_controller.store.pending:return False
         current=w.stack.currentWidget()
+        if current is getattr(w,"freezer_page",None) and current._editing:return False
         if current is w.pantry_page:
             if current.sync_dirty:return False
             focus=QApplication.focusWidget()
@@ -258,6 +266,8 @@ class SyncController(QObject):
 
     def _refresh_view(self,changes=None):
         w=self.window;current=w.stack.currentWidget();changes=changes or dict(plan=True,shopping=True,detail_ids=None,note_ids=None)
+        if current is getattr(w,'freezer_page',None):return current.sync_refresh()
+        if current is w.pantry_page and changes.get('freezer'):return current.sync_refresh()
         if current is w.weekly_page and changes['plan']:
             return current.sync_plan(w.planning_service.load_active())
         if current is w.library_page:
@@ -462,7 +472,7 @@ class SyncController(QObject):
         try:local,remote=self.store.conflict_states(conflict.heads)
         except Exception:QMessageBox.warning(self.window,'HEMOS CONECTADO','No se han podido recuperar las dos versiones.');return
         gids={k for k in set(local['recipes'])|set(remote['recipes']) if local['recipes'].get(k)!=remote['recipes'].get(k)}
-        d,l=self._dialog('Revisar cambios');d.resize(950,620);message=QLabel('\n'.join(conflict.conflicts)+'\n\nLos cambios independientes se conservarán. Si hay un conflicto de menú, se elegirá el plan completo con sus bloqueos y existencias. Decide únicamente desde uno de los dos equipos.');message.setTextFormat(Qt.TextFormat.PlainText);message.setWordWrap(True);l.addWidget(message)
+        d,l=self._dialog('Revisar cambios');d.resize(950,620);message=QLabel('\n'.join(conflict.conflicts)+'\n\nLos cambios independientes se conservarán. Si hay un conflicto de menú, se elegirá el plan completo con sus bloqueos, existencias y compromisos asociados. Si hay un conflicto de congelador, se conservará el saldo y los movimientos de la opción elegida. Decide únicamente desde uno de los dos equipos.');message.setTextFormat(Qt.TextFormat.PlainText);message.setWordWrap(True);l.addWidget(message)
         row=QHBoxLayout();l.addLayout(row,1)
         for name,state in [('Este ordenador',local),('Otro ordenador',remote)]:
             col=QVBoxLayout();row.addLayout(col,1);col.addWidget(QLabel(name));view=QTextBrowser();view.setDocument(PassiveDocument(view));view.setOpenLinks(False);view.setOpenExternalLinks(False);view.setHtml(_summary(state,gids,local['plan']!=remote['plan']));col.addWidget(view)

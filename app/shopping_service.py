@@ -4,7 +4,7 @@ import logging
 import re
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Iterable, Sequence
 
@@ -64,7 +64,7 @@ class ShoppingRequirementService:
         self.logger = logger
 
     def build(self, slots: Sequence[PlanSlot]) -> tuple[ShoppingRequirement, ...]:
-        slots = tuple(slot for slot in slots if not slot.ration_stored)
+        slots = tuple(slot for slot in slots if slot.covered_rations<2)
         recipe_ids = [slot.recipe_id for slot in slots]
         ingredients_by_recipe = self.ingredient_repository.ingredients_for_recipe_ids(recipe_ids)
 
@@ -74,6 +74,8 @@ class ShoppingRequirementService:
         for slot in slots:
             for ingredient in ingredients_by_recipe.get(slot.recipe_id, ()):
                 m = parse_measure(ingredient)
+                if slot.covered_rations==1 and m.quantity is not None:
+                    m=replace(m,quantity=m.quantity/2,source_quantity=None if m.source_quantity is None else m.source_quantity/2,detail=(m.detail+" · 1 de 2 raciones").strip(" ·"))
                 family = self.pantry_catalog.classify(m.name) or self.pantry_catalog.classify(ingredient.name)
                 if m.quantity is None:
                     if family is not None:
@@ -295,6 +297,68 @@ class ShoppingApplicationService:
         stored = self.pantry_service.load(requirements)
         return plan, requirements, stored
 
+    def freezer(self):
+        from .freezer import FreezerRepository
+        return FreezerRepository(self.active_plan_repository.path)
+
+    def draft_context(self, draft):
+        requirements=self.requirement_service.build(draft.slots)
+        return draft,requirements,self.pantry_service.load(requirements)
+
+    def save_draft(self, expected, draft, entries, expected_context=None):
+        """One transaction for portion commitments, balance and ingredients."""
+        from . import freezer
+        from .shopping_repository import SQLiteShoppingIngredientRepository
+        from .mobile_snapshot import _stock
+        repo=self.active_plan_repository
+        # Preserve the existing safety backup for converted/hidden stock.
+        _,_,preview=self.draft_context(draft)
+        raw_preview=self.pantry_service.repository.load_for_plan()
+        if any(e.original_stock for e in preview.values()) or any(k not in preview for k in raw_preview):
+            self.pantry_service.repository.backup_stock()
+        c=repo._connect()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            current=repo._load(c)
+            if current!=expected:raise ValueError("El menú activo ha cambiado; vuelve a abrir el almacenado.")
+            freezer.validate_draft(current,draft,freezer.read(c))
+            class Ingredients:
+                def ingredients_for_recipe_ids(self,ids):
+                    return SQLiteShoppingIngredientRepository.read_ingredients(c,ids)
+            requirements=ShoppingRequirementService(Ingredients(),self.requirement_service.pantry_catalog).build(draft.slots)
+            raw=_stock(c);stored=reconcile_stock(requirements,raw)
+            if expected_context is not None and (draft.period_key,requirements,stored)!=expected_context:
+                raise ValueError("Han cambiado las necesidades o existencias. Vuelve a abrir el almacenado.")
+            incoming={e.key:e for e in entries}
+            expected_keys={r.key for r in requirements if r.kind!=RequirementKind.UNQUANTIFIED}
+            if set(incoming)!=expected_keys or len(entries)!=len(incoming):
+                raise ValueError("Formulario de ingredientes incompleto o desactualizado.")
+            preserved=[]
+            for req in requirements:
+                if req.key not in incoming:continue
+                e=incoming[req.key];old=stored.get(e.key)
+                if e.kind!=req.kind or (e.unit or "")!=(req.unit or ""):
+                    raise ValueError("Unidad o ingrediente no válido.")
+                if e.kind==RequirementKind.QUANTIFIED and (e.available_quantity is None or not e.available_quantity.is_finite() or e.available_quantity<0):
+                    raise ValueError("Cantidad de ingrediente no válida.")
+                if old and not old.review_required and len(old.original_stock)==1 and e.available_quantity==old.available_quantity:
+                    preserved.append(old.original_stock[0])
+                else:preserved.append(e)
+            represented=set(stored)|expected_keys
+            for e in stored.values():represented.update(x.key for x in e.original_stock)
+            if any(s.covered_rations for s in draft.slots):
+                preserved.extend(e for k,e in raw.items() if k not in represented)
+            freezer.apply_draft(c,current,draft)
+            c.execute("DELETE FROM active_plan_pantry WHERE plan_id=1")
+            for e in preserved:
+                c.execute("INSERT INTO active_plan_pantry(plan_id,item_key,entry_kind,available_quantity,boolean_have,unit) VALUES (1,?,?,?,?,?)",
+                          (e.key,e.kind.value,None if e.available_quantity is None else format(e.available_quantity.normalize(),"f"),int(e.have),e.unit))
+            # Validate the resulting purchase before committing.
+            self.shopping_list_service.build(requirements,reconcile_stock(requirements,_stock(c)))
+            c.commit()
+        except BaseException:c.rollback();raise
+        finally:c.close()
+
     def set_ration(self, expected, slot_date, meal_type, stored):
         self.active_plan_repository.set_ration(expected,slot_date,meal_type,stored)
         return self.active_plan_repository.load_active()
@@ -320,7 +384,7 @@ class ShoppingApplicationService:
             else:preserved.append(e)
         # A complete-form save must not erase stock temporarily hidden by prepared
         # meals. Preserve raw entries not represented by any visible requirement.
-        if any(s.ration_stored for s in plan.slots):
+        if any(s.covered_rations for s in plan.slots):
             represented=set(current)
             for e in current.values():
                 represented.update(x.key for x in e.original_stock)
@@ -331,7 +395,17 @@ class ShoppingApplicationService:
         plan = self.active_plan_repository.load_active()
         if plan is None:
             raise RuntimeError("No existe un PLAN ACTIVO")
-        self.pantry_service.reset()
+        from . import freezer
+        repo=self.active_plan_repository;c=repo._connect()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            if repo._load(c)!=plan:raise ValueError("El menú activo ha cambiado.")
+            draft=replace(plan,slots=tuple(replace(s,ration_stored=False,frozen_used=0) for s in plan.slots))
+            freezer.apply_draft(c,plan,draft)
+            c.execute("DELETE FROM active_plan_pantry WHERE plan_id=1")
+            c.commit()
+        except BaseException:c.rollback();raise
+        finally:c.close()
         self.logger.info("HEMOS RECULADO aplicado al PLAN ACTIVO")
 
     def build_active_shopping_list(self) -> tuple[WeeklyPlan, ShoppingList]:

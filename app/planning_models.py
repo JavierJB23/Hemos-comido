@@ -66,7 +66,12 @@ class PlanSlot:
     recipe_id: int
     recipe_name: str
     is_locked: bool = False
-    ration_stored: bool = False
+    ration_stored: bool = False  # migrated coverage; not charged to freezer
+    frozen_used: int = 0
+
+    @property
+    def covered_rations(self):
+        return 2 if self.ration_stored else self.frozen_used
 
 
 @dataclass(frozen=True)

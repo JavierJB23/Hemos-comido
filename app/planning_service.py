@@ -93,12 +93,12 @@ class WeeklyPlanningService:
         recipe=next((r for r in self.manual_candidates(slot_date,meal_type,expected=active) if r.recipe_id==recipe_id),None)
         if recipe is None:
             raise GenerationError("Receta no disponible o incompatible con esta posición")
-        slots=tuple(replace(s,recipe_id=recipe.recipe_id,recipe_name=recipe.name,ration_stored=False)
+        slots=tuple(replace(s,recipe_id=recipe.recipe_id,recipe_name=recipe.name,ration_stored=False,frozen_used=0)
                     if (s.slot_date,s.meal_type)==(slot_date,meal_type) and s.recipe_id!=recipe_id else s
                     for s in active.slots)
         return self._persist_edit(active,replace(active,slots=slots))
 
-    def generate_and_persist(self, start_date: date, generation_seed: int | None = None, *, expected=None, period_type="weekly", progress=None) -> WeeklyPlan:
+    def generate_and_persist(self, start_date: date, generation_seed: int | None = None, *, expected=None, period_type="weekly", progress=None, allow_history=False) -> WeeklyPlan:
         def report(phase, **details):
             if progress is not None:
                 progress.report(phase, **details)
@@ -138,7 +138,7 @@ class WeeklyPlanningService:
             self.active_plan_repository.update_active(active,plan)
         else:
             report("persisting_new_period", commit="pending_or_unknown")
-            self.active_plan_repository.replace_active(plan,expected=active)
+            self.active_plan_repository.replace_active(plan,expected=active,allow_history=allow_history)
         report("reloading_committed_plan", commit="completed")
         saved = self._require_active()
         self._recent.clear()

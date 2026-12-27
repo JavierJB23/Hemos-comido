@@ -11,7 +11,7 @@ from .models import MealType, Recipe, eligible, overlaps
 from .unicode_names import decorative_key, valid_name
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 class RecipeRepository:
@@ -127,8 +127,29 @@ class RecipeRepository:
                 self._migrate_v7(conn, existed)
             if current < 8:
                 self._migrate_v8(conn, existed)
+            if current < 9:
+                self._migrate_v9(conn, existed)
         finally:
             conn.close()
+
+    def _migrate_v9(self, conn, existed):
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            with closing(sqlite3.connect(self.path.with_name(self.path.name+".pre-v9-"+stamp+".bak"))) as target:
+                conn.backup(target)
+                if target.execute("PRAGMA integrity_check").fetchone()[0]!="ok":
+                    raise RuntimeError("Copia previa a v9 inválida")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ALTER TABLE active_weekly_plan_slots ADD COLUMN frozen_used INTEGER NOT NULL DEFAULT 0 CHECK(frozen_used BETWEEN 0 AND 2)")
+            # Keep the old bool as migrated, non-freezer coverage only.
+            conn.execute("CREATE TABLE freezer_inventory(recipe_id INTEGER PRIMARY KEY,data TEXT NOT NULL)")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():raise RuntimeError("Migración v9: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)",(9,datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
     def _migrate_v8(self, conn, existed):
         if existed:
@@ -472,4 +493,7 @@ class RecipeRepository:
         with self.transaction() as conn:
             if conn.execute("SELECT 1 FROM active_weekly_plan_slots WHERE recipe_id=?", (rid,)).fetchone():
                 raise ValueError("Esta receta forma parte del menú activo. Para eliminarla, primero debe dejar de formar parte del menú.")
+            from .freezer import read
+            if read(conn).get(rid,{}).get("available",0)>0:
+                raise ValueError("Esta receta tiene raciones congeladas. Corrige o consume explícitamente el saldo en HEMOS CONGELADO antes de eliminarla.")
             conn.execute("DELETE FROM recipes WHERE id=?", (rid,))

@@ -34,7 +34,7 @@ from .peer_sync import SyncStore, canonical, valid_uuid, valid_hash, require, fi
 
 DISCOVERY_PORT=47872
 TCP_PORT=47873
-MAGIC=b'HC7SYNC5'
+MAGIC=b'HC7SYNC6'
 DOMAIN=b'HemosComido peer protocol v1\0'
 MAX_REQUEST=2*1024*1024
 SOCKET_TIMEOUT=3.0
@@ -348,7 +348,7 @@ class PeerEndpoint:
         if pinned and target: require(target==pinned,'Dispositivo distinto al vinculado')
         with socket.create_connection((ip,port),timeout=SOCKET_TIMEOUT) as s:
             hello=read_exact(s,len(MAGIC)+32)
-            if hello.startswith((b'HC7SYNC1',b'HC7SYNC2',b'HC7SYNC3',b'HC7SYNC4')):
+            if hello.startswith((b'HC7SYNC1',b'HC7SYNC2',b'HC7SYNC3',b'HC7SYNC4',b'HC7SYNC5')):
                 raise IncompatiblePeer('Actualiza el otro ordenador para continuar sincronizando (versiones incompatibles)')
             require(hello.startswith(MAGIC),'Servicio incompatible')
             challenge=hello[len(MAGIC):]

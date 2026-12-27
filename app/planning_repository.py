@@ -5,6 +5,7 @@ import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from . import freezer
 from .models import MealType, eligible
 from .planning_models import CatalogIngredient, CatalogRecipe, PlanSlot, WeeklyPlan, period_days
 
@@ -77,7 +78,7 @@ class SQLiteActiveWeeklyPlanRepository:
             return None
         rows = conn.execute(
             """
-            SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, s.is_locked, s.ration_stored, r.name AS recipe_name
+            SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, s.is_locked, s.ration_stored, s.frozen_used, r.name AS recipe_name
             FROM active_weekly_plan_slots s
             JOIN recipes r ON r.id=s.recipe_id
             WHERE s.plan_id=1
@@ -95,6 +96,7 @@ class SQLiteActiveWeeklyPlanRepository:
                 recipe_name=row["recipe_name"],
                 is_locked=bool(row["is_locked"]),
                 ration_stored=bool(row["ration_stored"]),
+                frozen_used=int(row["frozen_used"]),
             )
             for row in rows
         )
@@ -114,7 +116,7 @@ class SQLiteActiveWeeklyPlanRepository:
         return plan
 
 
-    def replace_active(self, plan: WeeklyPlan, *, expected=_UNSET) -> None:
+    def replace_active(self, plan: WeeklyPlan, *, expected=_UNSET, allow_history=False) -> None:
         self._validate_plan(plan)
         now = datetime.now(timezone.utc).isoformat()
         conn = self._connect()
@@ -124,6 +126,7 @@ class SQLiteActiveWeeklyPlanRepository:
             if expected is not _UNSET and current != expected:
                 raise RuntimeError("El menú activo ha cambiado; vuelve a intentarlo.")
             self._validate_categories(conn, plan)
+            plan=freezer.prepare_replacement(conn,current,plan,allow_history)
             conn.execute("DELETE FROM active_weekly_plan WHERE id=1")
             conn.execute(
                 "INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at,period_type) VALUES (1,?,?,?,?,?)",
@@ -167,12 +170,18 @@ class SQLiteActiveWeeklyPlanRepository:
                 return
             self._validate_categories(conn, plan)
             recipes_changed = any(a.recipe_id != b.recipe_id for a,b in changes)
+            freezer.release_replaced(conn,expected,plan)
             for prior, slot in changes:
-                conn.execute("UPDATE active_weekly_plan_slots SET recipe_id=?,is_locked=?,ration_stored=CASE WHEN recipe_id=? THEN ration_stored ELSE 0 END WHERE plan_id=1 AND slot_date=? AND meal_type=?",
-                             (slot.recipe_id,int(slot.is_locked),slot.recipe_id,slot.slot_date.isoformat(),slot.meal_type.value))
+                conn.execute("UPDATE active_weekly_plan_slots SET recipe_id=?,is_locked=?,ration_stored=CASE WHEN recipe_id=? THEN ration_stored ELSE 0 END,frozen_used=CASE WHEN recipe_id=? THEN frozen_used ELSE 0 END WHERE plan_id=1 AND slot_date=? AND meal_type=?",
+                             (slot.recipe_id,int(slot.is_locked),slot.recipe_id,slot.recipe_id,slot.slot_date.isoformat(),slot.meal_type.value))
             conn.execute("UPDATE active_weekly_plan SET generation_seed=?,updated_at=? WHERE id=1",
                          (plan.generation_seed if recipes_changed else expected.generation_seed, datetime.now(timezone.utc).isoformat()))
             if recipes_changed:
+                historical=freezer.read(conn)
+                for prior,slot in changes:
+                    if prior.recipe_id!=slot.recipe_id:
+                        entry=historical.get(slot.recipe_id,{}).get("commitments",{}).get(freezer.key(slot))
+                        if entry:conn.execute("UPDATE active_weekly_plan_slots SET frozen_used=? WHERE plan_id=1 AND slot_date=? AND meal_type=?",(entry["count"],slot.slot_date.isoformat(),slot.meal_type.value))
                 self._reconcile_pantry(conn, expected, plan)
             conn.commit()
             self.logger.info("Edición del plan: COMMIT | slots=%d | recetas modificadas=%s",len(changes),recipes_changed)
@@ -191,7 +200,7 @@ class SQLiteActiveWeeklyPlanRepository:
             conn.execute("BEGIN IMMEDIATE")
             if self._load(conn)!=expected:
                 raise RuntimeError("El menú activo ha cambiado; vuelve a intentarlo.")
-            cur=conn.execute("UPDATE active_weekly_plan_slots SET ration_stored=? WHERE plan_id=1 AND slot_date=? AND meal_type=?",
+            cur=conn.execute("UPDATE active_weekly_plan_slots SET ration_stored=? WHERE frozen_used=0 AND plan_id=1 AND slot_date=? AND meal_type=?",
                 (int(stored),slot_date.isoformat(),meal_type.value))
             if cur.rowcount!=1:
                 raise ValueError("No existe esa posición del menú")
@@ -221,7 +230,7 @@ class SQLiteActiveWeeklyPlanRepository:
                 return SQLiteShoppingIngredientRepository.read_ingredients(conn, ids)
         service = ShoppingRequirementService(TransactionIngredients(), PantryCatalog())
         def keys(slots):
-            return {r.key: (r.kind.value, r.unit or "") for r in service.build([replace(s,ration_stored=False) for s in slots])
+            return {r.key: (r.kind.value, r.unit or "") for r in service.build([replace(s,ration_stored=False,frozen_used=0) for s in slots])
                     if r.kind != RequirementKind.UNQUANTIFIED}
         before, after = keys(previous.slots), keys(plan.slots)
         compatible = {k:v for k,v in after.items() if before.get(k)==v}
@@ -230,7 +239,7 @@ class SQLiteActiveWeeklyPlanRepository:
             if compatible.get(row["item_key"]) != (row["entry_kind"], row["unit"] or ""):
                 if row['item_key'].startswith('pantry:') and row['item_key'].count(':')==1 and row['item_key'] not in before:
                     family=row['item_key'].split(':')[1]
-                    if any((f:=PantryCatalog().classify(r.display_name)) and f.key==family for r in service.build([replace(s,ration_stored=False) for s in plan.slots])):continue
+                    if any((f:=PantryCatalog().classify(r.display_name)) and f.key==family for r in service.build([replace(s,ration_stored=False,frozen_used=0) for s in plan.slots])):continue
                 ident=_stock_identity(row['item_key'])
                 if ident is not None and any(_stock_identity(k)==ident for k in after) and row['item_key'] not in before:
                     # Legacy keys (or prior compatible unit changes) remain for explicit reconciliation.
@@ -243,10 +252,10 @@ class SQLiteActiveWeeklyPlanRepository:
     def _insert_slot(conn: sqlite3.Connection, slot: PlanSlot) -> None:
         conn.execute(
             """
-            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored)
-            VALUES (1,?,?,?,?,?,?)
+            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored,frozen_used)
+            VALUES (1,?,?,?,?,?,?,?)
             """,
-            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id, int(slot.is_locked), int(slot.ration_stored)),
+            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id, int(slot.is_locked), int(slot.ration_stored),slot.frozen_used),
         )
 
     @staticmethod

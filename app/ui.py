@@ -23,6 +23,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     Signal,
+    QSignalBlocker,
     QTimer,
 )
 from PySide6.QtGui import QPalette, QColor, QPainter, QPixmap, QRegularExpressionValidator, QTextCharFormat, QIcon, QTransform
@@ -43,6 +44,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QInputDialog,
+    QCheckBox,
     QPlainTextEdit,
     QMainWindow,
     QPushButton,
@@ -979,6 +982,7 @@ class HomePage(QWidget):
     biweekly_requested = Signal()
     monthly_requested = Signal()
     library_requested = Signal()
+    freezer_requested = Signal()
     exit_requested = Signal()
     connect_requested = Signal()
 
@@ -1005,6 +1009,10 @@ class HomePage(QWidget):
         self.monthly_button = self._button("MENSUAL")
         self.library_button = self._button("HEMOS PENSADO", compact=True)
         self.exit_button = self._button("HEMOS ACABADO", compact=True)
+        self.freezer_button=QPushButton("❄  HEMOS CONGELADO",self)
+        self.freezer_button.setAccessibleName("HEMOS CONGELADO")
+        self.freezer_button.setStyleSheet(SOFT_BUTTON_STYLE)
+        self.freezer_button.clicked.connect(self.freezer_requested.emit)
         self.sync_button = QPushButton("HEMOS CONECTADO", self)
         self.sync_button.setAccessibleName("HEMOS CONECTADO")
         self.sync_button.setStyleSheet(SOFT_BUTTON_STYLE+"QPushButton {font-size:11px;padding:5px 10px;border-radius:12px;}")
@@ -1124,6 +1132,63 @@ class HomePage(QWidget):
             rect.moveCenter(container.center())
             button.setGeometry(rect)
         self.sync_button.setGeometry(max(12,self.width()-190),12,min(174,self.width()-24),32)
+        self.freezer_button.setGeometry(max(12,(self.width()-230)//2),min(self.height()-53,int(y0+802*scale)),230,42)
+
+
+class FreezerPage(BackgroundImagePage):
+    back_requested=Signal()
+    def __init__(self,repo,parent=None):
+        super().__init__("assets/FondoInterior.png",parent);self.repo=repo;self._data=[];self._editing=False
+        root=QVBoxLayout(self);root.setContentsMargins(30,22,30,24);root.setSpacing(14)
+        top=QHBoxLayout();back=QPushButton("← INICIO");back.setStyleSheet(SOFT_BUTTON_STYLE);back.clicked.connect(self.back_requested.emit);top.addWidget(back);top.addStretch()
+        self.presence_header=top;root.addLayout(top)
+        panel=QFrame();panel.setObjectName("FreezerPanel");panel.setStyleSheet("QFrame#FreezerPanel {background:rgba(255,250,241,239);border:1px solid #ded2bd;border-radius:20px;}");panel.setMaximumWidth(1120);panel.setMinimumWidth(820);root.addWidget(panel,1,Qt.AlignmentFlag.AlignHCenter);root=QVBoxLayout(panel);root.setContentsMargins(24,22,24,22);root.setSpacing(12)
+        title=QLabel("❄  HEMOS CONGELADO");title.setStyleSheet(f"font-size: 26px;font-weight:800;color:{OLIVE};background:transparent;");title.setAlignment(Qt.AlignmentFlag.AlignCenter);root.addWidget(title)
+        info=QLabel("Raciones individuales disponibles, sin contar las ya comprometidas para un menú.");info.setWordWrap(True);info.setAlignment(Qt.AlignmentFlag.AlignCenter);root.addWidget(info)
+        filters=QHBoxLayout();self.search=QLineEdit();self.search.setPlaceholderText("Buscar receta…");self.search.setMinimumHeight(36);self.search.setStyleSheet("QLineEdit {background:#fffaf1;border:1px solid #ded2bd;border-radius:10px;padding:6px 12px;}");self.search.textChanged.connect(self.render);filters.addWidget(self.search,1)
+        self.positive=QCheckBox("Solo con existencias");self.positive.toggled.connect(self.render);filters.addWidget(self.positive);root.addLayout(filters)
+        self.table=QTableWidget(0,3);self.table.setHorizontalHeaderLabels(["PLATO","DISPONIBLES","ÚLTIMO GASTO"]);self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection);self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.ResizeToContents);self.table.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
+        self.table.setStyleSheet("QTableWidget {background:#fffaf1;alternate-background-color:#f6eddf;border:1px solid #ded2bd;border-radius:10px;} QHeaderView::section {background:#eee3cf;padding:8px;font-weight:700;}")
+        self.table.setAlternatingRowColors(True);self.table.verticalHeader().setDefaultSectionSize(38);self.table.verticalHeader().hide();self.table.doubleClicked.connect(lambda *_:self.edit());root.addWidget(self.table,1)
+        self.edit_button=QPushButton("EDITAR RACIONES");self.edit_button.setStyleSheet(PRIMARY_BUTTON_STYLE);self.edit_button.clicked.connect(self.edit);root.addWidget(self.edit_button,0,Qt.AlignmentFlag.AlignRight)
+        self.table.itemSelectionChanged.connect(lambda:self.edit_button.setEnabled(self.table.currentRow()>=0));self.edit_button.setEnabled(False)
+    def enter(self):
+        self._data=self.repo.inventory();self.render()
+    def sync_refresh(self):
+        data=self.repo.inventory()
+        if data==self._data:return False
+        self._data=data;self.render();return True
+    def render(self,*_):
+        from .freezer import last_expense
+        from .pantry_catalog import accentless_key
+        current=self.table.item(self.table.currentRow(),0)
+        selected=current.data(Qt.ItemDataRole.UserRole) if current else None
+        query=accentless_key(self.search.text())
+        rows=[(rid,name,d) for rid,name,d in self._data if query in accentless_key(name) and (not self.positive.isChecked() or d['available']>0)]
+        self.table.setRowCount(len(rows))
+        for i,(rid,name,d) in enumerate(rows):
+            last=last_expense(d)
+            note="Sin gastos registrados" if last is None else f"{last[0]} raciones · {date.fromisoformat(last[1]):%d/%m/%Y} – {date.fromisoformat(last[2]):%d/%m/%Y}"
+            for j,text in enumerate((name,str(d['available']),note)):
+                item=QTableWidgetItem(text);item.setData(Qt.ItemDataRole.UserRole,rid);self.table.setItem(i,j,item)
+                if j==1:item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            if rid==selected:self.table.selectRow(i)
+        self.edit_button.setEnabled(self.table.currentRow()>=0)
+    def edit(self):
+        from .freezer import MAX_BALANCE
+        item=self.table.item(self.table.currentRow(),0)
+        if item is None:return
+        rid=item.data(Qt.ItemDataRole.UserRole)
+        record=next((x for x in self._data if x[0]==rid),None)
+        if not record:return
+        old=record[2]['available'];self._editing=True
+        try:
+            dialog=QInputDialog(self);dialog.setWindowTitle("HEMOS CONGELADO");dialog.setLabelText(record[1]+" — raciones disponibles (sin las comprometidas)");dialog.setInputMode(QInputDialog.InputMode.IntInput);dialog.setIntRange(0,MAX_BALANCE);dialog.setIntValue(old);dialog.setOkButtonText("Guardar");dialog.setCancelButtonText("Cancelar")
+            ok=dialog.exec()==QDialog.DialogCode.Accepted;value=dialog.intValue();dialog.deleteLater()
+            if ok:self.repo.set_balance(rid,value,expected=old);self.enter()
+        except Exception as exc:QMessageBox.warning(self,"HEMOS CONGELADO",str(exc));self.enter()
+        finally:self._editing=False
 
 
 class DayCard(QFrame):
@@ -1938,6 +2003,12 @@ class WeeklyPage(BackgroundImagePage):
             old=PERIOD_LABELS[self.active_plan.period_type].lower(); new=PERIOD_LABELS[self.period_type].lower()
             if QMessageBox.question(self,"HEMOS DECIDIDO",f"Se sustituirá tu menú {old} actual por un nuevo menú {new}. ¿Continuamos?")!=QMessageBox.StandardButton.Yes:
                 return
+        from .freezer import FreezerRepository
+        path=getattr(getattr(self.planning_service,'active_plan_repository',None),'path',None)
+        self._allow_history=False
+        if path is not None and FreezerRepository(path).overlaps(start,start+timedelta(days=period_days(self.period_type)-1)):
+            if QMessageBox.question(self,"HEMOS CONGELADO","Este periodo coincide con gastos históricos. ¿Conservar los gastos ya contabilizados sin devoluciones automáticas? Se recuperarán los compromisos de las recetas coincidentes; los platos diferentes partirán de cero.")!=QMessageBox.StandardButton.Yes:return
+            self._allow_history=True
         self.logger.info("HEMOS DECIDIDO | %s | %s", self.period_type,start)
         # Long plans run on a worker; repositories create their own connections.
         if self.period_type != "weekly":
@@ -1947,7 +2018,7 @@ class WeeklyPage(BackgroundImagePage):
         self._update_lock_controls()
         self.calendar_popup.hide()
         try:
-            plan = self.planning_service.generate_and_persist(start,expected=self.active_plan)
+            plan = self.planning_service.generate_and_persist(start,expected=self.active_plan,**({"allow_history":True} if self._allow_history else {}))
             self.current_plan = plan
             self.display_plan(plan)
         except GenerationError as exc:
@@ -1993,7 +2064,7 @@ class WeeklyPage(BackgroundImagePage):
             self._generation_future = self._generation_executor.submit(
                 self.planning_service.generate_and_persist, start,
                 expected=self.active_plan, period_type=self.period_type,
-                progress=self._generation_progress)
+                progress=self._generation_progress,**({"allow_history":True} if getattr(self,"_allow_history",False) else {}))
         except Exception as exc:
             self.logger.exception("No se pudo iniciar la generación")
             self._generation_timer.stop()
@@ -2139,7 +2210,7 @@ class PantryPage(BackgroundImagePage):
         back.setAccessibleName("VOLVER A SEMANAL")
         back.setMinimumHeight(44)
         back.setStyleSheet(SOFT_BUTTON_STYLE)
-        back.clicked.connect(lambda: self.back_requested.emit())
+        back.clicked.connect(self._leave)
         top.addWidget(back)
         top.addStretch()
         self.presence_header=top
@@ -2227,56 +2298,91 @@ class PantryPage(BackgroundImagePage):
         self.ingredients_button.setVisible(rations);self.rations_button.setVisible(not rations)
         self.reset_button.setVisible(not rations);self.save_button.setVisible(not rations)
 
+    def _leave(self):
+        if self.sync_dirty and QMessageBox.question(self,"HEMOS ALMACENADO","Hay cambios sin guardar. ¿Salir y descartarlos?")!=QMessageBox.StandardButton.Yes:return
+        self.sync_dirty=False
+        self.back_requested.emit()
+
     def _return_rations(self):
-        if self.sync_dirty and QMessageBox.question(self,"HEMOS ALMACENADO","Hay cambios sin guardar. ¿Volver sin guardarlos?")!=QMessageBox.StandardButton.Yes:
-            return
-        self.enter()
+        if self.sync_dirty and QMessageBox.question(self,"HEMOS ALMACENADO","¿Volver a raciones? Se descartarán los cambios de ingredientes sin guardar, conservando las selecciones de raciones.")!=QMessageBox.StandardButton.Yes:return
+        self._render_rations()
 
     def enter(self):
         self._set_step("rations");self._clear_rows();self.ration_inputs.clear();self.sync_dirty=False
         try:
             plan,requirements,stored=self.shopping_service.load_active_context()
+            self._balances=self.shopping_service.freezer().balances()
         except Exception as exc:
             self._ration_plan=None;self.ingredients_button.setEnabled(False)
             QMessageBox.warning(self,"HEMOS ALMACENADO",str(exc));return
-        self._ration_plan=plan;self.requirements=requirements
+        self._ration_plan=plan;self._draft_plan=plan;self.requirements=requirements
         self._sync_context=(plan.period_key,requirements,stored)
+        self._render_rations()
+
+    def _render_rations(self):
+        plan=self._draft_plan
+        self._set_step("rations");self._clear_rows();self.ration_inputs.clear();self._frozen_labels={};self._ration_names={}
+        self.sync_dirty=plan!=self._ration_plan
         self.ingredients_button.setEnabled(True);self.back_button.setText("← "+PERIOD_LABELS[plan.period_type])
         self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
-        self.subtitle.setText(f"{plan.start_date:%d/%m/%Y} — {plan.end_date:%d/%m/%Y} · ¿Tenemos el plato completo preparado?")
+        self.subtitle.setText(f"{plan.start_date:%d/%m/%Y} — {plan.end_date:%d/%m/%Y} · Las selecciones se descuentan al guardar.")
+        header=QLabel("CONGELADAS = saldo disponible · HEMOS USADO = raciones para esta aparición (0–2). Las ya comprometidas no se descuentan otra vez.")
+        header.setWordWrap(True);self.rows_layout.addWidget(header)
+        labels=QWidget();head=QHBoxLayout(labels);head.setContentsMargins(14,0,14,0);head.addWidget(QLabel("FECHA · SERVICIO"));head.addStretch(1)
+        for label,width in (("CONGELADAS",105),("HEMOS USADO",135)):
+            l=QLabel(label);l.setMinimumWidth(width);l.setAlignment(Qt.AlignmentFlag.AlignCenter);head.addWidget(l)
+        self.rows_layout.addWidget(labels)
         for slot in sorted(plan.slots,key=lambda x:(x.slot_date,0 if x.meal_type==MealType.COMIDA else 1)):
             row=QFrame();row.setStyleSheet("QFrame {background:rgba(255,253,248,224);border:1px solid rgba(224,214,199,155);border-radius:13px;} QLabel {border:none;background:transparent;}")
             line=QHBoxLayout(row);line.setContentsMargins(14,8,14,8)
             date_label=QLabel(f"{DAY_NAMES_ES[slot.slot_date.weekday()]} {slot.slot_date:%d/%m} · {slot.meal_type.value}")
             date_label.setMinimumWidth(210);line.addWidget(date_label)
             name=QLabel(slot.recipe_name);name.setTextFormat(Qt.TextFormat.PlainText);name.setWordWrap(True);line.addWidget(name,1)
-            combo=ModernComboBox();combo.addItems(["NO","SÍ"]);combo.setCurrentIndex(int(slot.ration_stored));combo.setMinimumWidth(100)
-            combo.setAccessibleName(f"{slot.slot_date:%d/%m/%Y} {slot.meal_type.value}: ración almacenada")
-            key=(slot.slot_date,slot.meal_type);self.ration_inputs[key]=combo
-            combo.currentIndexChanged.connect(lambda index,k=key:self._set_ration(k,index))
-            line.addWidget(combo);self.rows_layout.addWidget(row)
-        self.rows_layout.addStretch(1)
+            k=(slot.slot_date,slot.meal_type);self._ration_names[k]=name
+            frozen=QLabel(str(self._balances.get(slot.recipe_id,0)));frozen.setMinimumWidth(105);frozen.setAlignment(Qt.AlignmentFlag.AlignCenter);line.addWidget(frozen);self._frozen_labels[k]=frozen
+            combo=ModernComboBox();combo.setMinimumWidth(135);combo.setAccessibleName(f"{slot.slot_date:%d/%m/%Y} {slot.meal_type.value}: HEMOS USADO")
+            self.ration_inputs[k]=combo;line.addWidget(combo)
+            combo.currentIndexChanged.connect(lambda index,k=k:self._set_ration(k,index))
+            self.rows_layout.addWidget(row)
+        self.rows_layout.addStretch(1);self._refresh_ration_options()
+
+    def _refresh_ration_options(self):
+        from .freezer import active_totals
+        prior=active_totals(self._ration_plan);used=active_totals(self._draft_plan)
+        for slot in self._draft_plan.slots:
+            k=(slot.slot_date,slot.meal_type);combo=self.ration_inputs[k]
+            max_n=min(2,self._balances.get(slot.recipe_id,0)+prior[slot.recipe_id]-used[slot.recipe_id]+slot.frozen_used)
+            choices=list(range(max_n+1))
+            if slot.ration_stored and 2 not in choices:choices.append(2)
+            blocker=QSignalBlocker(combo);combo.clear()
+            for n in choices:combo.addItem(str(n),n)
+            combo.setCurrentIndex(combo.findData(slot.covered_rations))
+            self._ration_names[k].setText(slot.recipe_name+("\nCobertura previa · sin gasto del congelador" if slot.ration_stored else ""))
+            combo.setToolTip("Cobertura anterior migrada, sin gasto del congelador." if slot.ration_stored else "Raciones individuales a utilizar")
+            self._frozen_labels[k].setToolTip("Saldo disponible; se comparte entre todas las apariciones de la receta")
+            del blocker
 
     def _set_ration(self,key,index):
-        try:
-            self._ration_plan=self.shopping_service.set_ration(self._ration_plan,*key,bool(index))
-            plan,requirements,stored=self.shopping_service.load_active_context()
-            self.requirements=requirements;self._sync_context=(plan.period_key,requirements,stored)
-        except Exception as exc:
-            QMessageBox.warning(self,"HEMOS ALMACENADO",str(exc));self.enter()
+        if index<0:return
+        value=self.ration_inputs[key].itemData(index)
+        old=self._draft_plan
+        self._draft_plan=replace(old,slots=tuple(replace(s,frozen_used=value,ration_stored=False) if (s.slot_date,s.meal_type)==key and value!=s.covered_rations else s for s in old.slots))
+        self.sync_dirty=self._draft_plan!=self._ration_plan
+        self._refresh_ration_options()
 
     def _enter_ingredients(self):
         self._set_step("ingredients");self.ration_inputs.clear()
         self._clear_rows()
         try:
-            plan, requirements, stored = self.shopping_service.load_active_context()
+            plan,requirements,stored=self.shopping_service.draft_context(self._draft_plan)
         except Exception as exc:
-            self.logger.exception("No se pudo abrir HEMOS ALMACENADO: %s", exc)
-            QMessageBox.critical(self, "HEMOS ALMACENADO", f"No se pudo cargar el almacenado del plan.\n\n{exc}")
+            self.logger.exception("No se pudo abrir HEMOS ALMACENADO: %s",exc)
+            QMessageBox.critical(self,"HEMOS ALMACENADO",str(exc))
+            self._render_rations()
             return
         self.requirements = requirements
         self._sync_context=(plan.period_key,requirements,stored)
-        self.sync_dirty = False
+        self.sync_dirty = self._draft_plan!=self._ration_plan
         self.back_button.setText("← "+PERIOD_LABELS[plan.period_type]); self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
         end = plan.end_date
         self.subtitle.setText(
@@ -2387,13 +2493,15 @@ class PantryPage(BackgroundImagePage):
 
     def sync_refresh(self):
         plan,requirements,stored=self.shopping_service.load_active_context()
+        balances=self.shopping_service.freezer().balances()
+        if self.sync_dirty:return False
         if self.step=="rations":
-            if plan==self._ration_plan:return False
-            scroll=self.scroll.verticalScrollBar().value();self.enter();self.scroll.verticalScrollBar().setValue(scroll)
-            return True
+            if plan==self._ration_plan and balances==self._balances:return False
+            scroll=self.scroll.verticalScrollBar().value();self.enter();self.scroll.verticalScrollBar().setValue(scroll);return True
         context=(plan.period_key,requirements,stored)
+        if plan==self._ration_plan and context==self._sync_context and balances==self._balances:return False
         old=self._sync_context
-        if old==context:return False
+        self._ration_plan=plan;self._draft_plan=plan;self._balances=balances
         if old and old[:2]==context[:2] and all((v.review_required,v.original_stock)==(stored[k].review_required,stored[k].original_stock) for k,v in old[2].items() if k in stored):
             # Preserve the widgets and scroll for quantity-only remote edits.
             from PySide6.QtCore import QSignalBlocker
@@ -2436,9 +2544,10 @@ class PantryPage(BackgroundImagePage):
                         )
                     )
             had_review=any(v.review_required for v in self._sync_context[2].values())
-            self.shopping_service.save_pantry(entries)
-            if had_review:self._enter_ingredients()
+            self.shopping_service.save_draft(self._ration_plan,self._draft_plan,entries,self._sync_context)
             plan,requirements,stored=self.shopping_service.load_active_context()
+            self._ration_plan=plan;self._draft_plan=plan;self._balances=self.shopping_service.freezer().balances()
+            if had_review:self._enter_ingredients()
             self._sync_context=(plan.period_key,requirements,stored)
             self.sync_dirty = False
             QMessageBox.information(self, "HEMOS ALMACENADO", "Lo que tenemos en casa se ha guardado para este plan.")
@@ -2451,7 +2560,7 @@ class PantryPage(BackgroundImagePage):
     def reset_all(self):
         confirm = QMessageBox(self)
         confirm.setWindowTitle("HEMOS RECULADO")
-        confirm.setText("¿Borramos todos los ingredientes almacenados para este menú?")
+        confirm.setText("¿Restablecemos las raciones utilizadas y todos los ingredientes almacenados para este menú? Las raciones comprometidas volverán al saldo disponible.")
         confirm.setIcon(QMessageBox.Icon.NoIcon)
         confirm.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         yes_button = confirm.button(QMessageBox.StandardButton.Yes)
@@ -2472,6 +2581,7 @@ class PantryPage(BackgroundImagePage):
         self.save_button.setEnabled(False)
         try:
             self.shopping_service.reset_active_pantry()
+            self._ration_plan=self.shopping_service.active_plan_repository.load_active();self._draft_plan=self._ration_plan;self._balances=self.shopping_service.freezer().balances()
             self._enter_ingredients()
             QMessageBox.information(self, "HEMOS RECULADO", "Hemos dejado limpios los ingredientes almacenados para este menú.")
         except Exception as exc:
@@ -2704,7 +2814,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 12 BUILD01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 13 BUILD01")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():
@@ -2720,12 +2830,14 @@ class MainWindow(QMainWindow):
         self.library_page = RecipeLibraryPage(repository, service, logger)
         self.pantry_page = PantryPage(shopping_service, logger)
         self.shopping_page = ShoppingListPage(shopping_service, logger)
+        self.freezer_page=FreezerPage(shopping_service.freezer())
 
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.weekly_page)
         self.stack.addWidget(self.library_page)
         self.stack.addWidget(self.pantry_page)
         self.stack.addWidget(self.shopping_page)
+        self.stack.addWidget(self.freezer_page)
 
         # One global control, owned by MainWindow, even without SyncController.
         # Reserve the presence area so linking/pausing cannot move a pressed button.
@@ -2763,6 +2875,8 @@ class MainWindow(QMainWindow):
         self.home_page.monthly_requested.connect(lambda:self.show_period("monthly"))
         self.weekly_page.active_requested.connect(self.show_period)
         self.home_page.library_requested.connect(self.show_library)
+        self.home_page.freezer_requested.connect(self.show_freezer)
+        self.freezer_page.back_requested.connect(self.show_home)
         self.home_page.exit_requested.connect(self.close)
         self.weekly_page.back_requested.connect(self.show_home)
         self.weekly_page.pantry_requested.connect(self.show_pantry)
@@ -2808,6 +2922,11 @@ class MainWindow(QMainWindow):
         self.library_page.refresh_library()
         self._normal_window_limits()
         self.stack.setCurrentWidget(self.library_page)
+
+    def show_freezer(self):
+        self.freezer_page.enter()
+        self._normal_window_limits()
+        self.stack.setCurrentWidget(self.freezer_page)
 
     def show_pantry(self):
         self.pantry_page.enter()
@@ -2921,6 +3040,8 @@ class MainWindow(QMainWindow):
             # The modal import owns a lease. Its cancel/close path stops OCR first.
             event.ignore()
             return
+        if self.stack.currentWidget() is self.pantry_page and self.pantry_page.sync_dirty and QMessageBox.question(self,"HEMOS ALMACENADO","¿Cerrar y descartar cambios sin guardar?")!=QMessageBox.StandardButton.Yes:
+            event.ignore();return
         if not self.library_page.flush_notes():
             event.ignore(); return
         self.library_page.close_mobile()

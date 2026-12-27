@@ -1,6 +1,6 @@
 """Local-first peer synchronization. No SQLite files travel over the network.
 
-The functional schema is v8; revision body format remains v1. Optional metadata is installed only on activation.
+The functional schema is v9; revision body format remains v1. Optional metadata is installed only on activation.
 Each device retains its integer primary keys and immutable logical revisions.
 A revision is a delta from its first parent; two-parent merges are deterministic.
 """
@@ -78,7 +78,7 @@ def fields(obj, names):
 
 
 def validate_state(state):
-    fields(state, ('recipes','plan'))
+    fields(state, ('recipes','plan','freezer') if 'freezer' in state else ('recipes','plan'))
     recipes = state['recipes']
     require(isinstance(recipes, dict) and len(recipes) <= 10000)
     names = set(); export_ids=set(); decorated={}
@@ -109,6 +109,29 @@ def validate_state(state):
             fields(n,NOTE_FIELDS); text(n['content'],2_000_000); text(n['updated_at'])
             require(n['content_format'] in ('plain','html'))
             if n['content_format']=='html': require(safe_html(n['content'])==n['content'],'Anotación HTML no segura')
+    freezer=state.get('freezer',{})
+    require(isinstance(freezer,dict) and len(freezer)<=20000)
+    for gid,data in freezer.items():
+        require(valid_uuid(gid));fields(data,('name','available','commitments','moves'))
+        text(data['name']);require(type(data['available']) is int and 0<=data['available']<=2**31-1)
+        require(not data['available'] or gid in recipes,'Una receta eliminada conserva raciones congeladas')
+        commits=data['commitments'];moves=data['moves']
+        require(isinstance(commits,dict) and isinstance(moves,list) and len(moves)<=100000)
+        def position(k):
+            text(k,40);d,meal=k.split('|');require(date.fromisoformat(d).isoformat()==d and meal in MEALS[:2])
+        for k,v in commits.items():
+            position(k);fields(v,('count','start','end','at'))
+            require(type(v['count']) is int and 1<=v['count']<=2)
+            require(date.fromisoformat(v['start'])<=date.fromisoformat(k[:10])<=date.fromisoformat(v['end']))
+            text(v['at'],40)
+        seen=set();total=0;net={}
+        for m in moves:
+            fields(m,('id','delta','kind','position','at'));require(valid_uuid(m['id']) and m['id'] not in seen);seen.add(m['id'])
+            require(type(m['delta']) is int and 0<abs(m['delta'])<=2**31-1);text(m['at'],40);total+=m['delta']
+            if m['kind']=='compromiso':
+                position(m['position']);require(abs(m['delta'])<=2);net[m['position']]=net.get(m['position'],0)-m['delta']
+            else:require(m['kind']=='ajuste' and m['position'] is None)
+        require(total==data['available'] and {k:v for k,v in net.items() if v}=={k:v['count'] for k,v in commits.items()},'Movimientos de congelador incoherentes')
     p=state['plan']
     if p is None: return
     fields(p,('instance','header','slots','stock')); require(valid_uuid(p['instance']))
@@ -117,9 +140,10 @@ def validate_state(state):
     require(type(h['generation_seed']) is int and -(2**63)<=h['generation_seed']<2**63); text(h['created_at'])
     slots=p['slots']; require(isinstance(slots,dict) and set(slots)=={f'{i}:{k}' for i in range(days) for k in MEALS[:2]})
     for key,s in slots.items():
-        fields(s,('recipe','locked','date','ration_stored') if 'ration_stored' in s else ('recipe','locked','date')); require('ration_stored' not in s or (type(s['ration_stored']) is int and s['ration_stored']==1)); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
+        fields(s,('recipe','locked','date')+tuple(x for x in ('ration_stored','frozen_used') if x in s)); require('ration_stored' not in s or (type(s['ration_stored']) is int and s['ration_stored']==1));require('frozen_used' not in s or (type(s['frozen_used']) is int and s['frozen_used'] in (1,2) and 'ration_stored' not in s)); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
         require(s['recipe'] in recipes and eligible(recipes[s['recipe']]['core']['meal_type'],k),'El plan necesita una receta eliminada o de otra categoría')
         require(type(s['locked']) is int and s['locked'] in (0,1))
+        require(s.get('frozen_used',0)==freezer.get(s['recipe'],{}).get('commitments',{}).get(s['date']+'|'+k,{}).get('count',0),'Compromiso y menú no coinciden')
     for i in range(days):
         require(slots[f'{i}:COMIDA']['recipe'] != slots[f'{i}:CENA']['recipe'],'La misma receta aparece dos veces el mismo día')
     stock=p['stock']; require(isinstance(stock,dict) and len(stock)<=20000)
@@ -257,8 +281,59 @@ def merge_states(base, local, remote, prefer=None):
         if prefer is not None:
             side=remote if prefer=='remote' else local;plan=side['plan'];synthesized=False
             for gid in missing_for(plan):recs[gid]=side['recipes'][gid]
+    frozen={}
+    for gid in sorted(set(base.get('freezer',{}))|set(local.get('freezer',{}))|set(remote.get('freezer',{}))):
+        bfree,lf,rf=(state.get('freezer',{}).get(gid) for state in (base,local,remote))
+        v=None
+        if bfree and lf and rf and lf!=bfree and rf!=bfree and lf!=rf:
+            # Merge only independently selected positions with a common move
+            # prefix and sufficient combined balance. Manual balance corrections
+            # are absolute physical observations, so competing edits conflict.
+            bm=bfree['moves'];lm=lf['moves'][len(bm):];rm=rf['moves'][len(bm):]
+            lk={m['position'] for m in lm};rk={m['position'] for m in rm}
+            balance=lf['available']+rf['available']-bfree['available']
+            if lm and rm and lf['moves'][:len(bm)]==bm and rf['moves'][:len(bm)]==bm and all(m['kind']=='compromiso' for m in lm+rm) and not lk&rk and 0<=balance<=2**31-1:
+                commits=deepcopy(bfree['commitments'])
+                for keys,src in ((lk,lf),(rk,rf)):
+                    for k in keys:
+                        if k in src['commitments']:commits[k]=src['commitments'][k]
+                        else:commits.pop(k,None)
+                v=dict(name=bfree['name'],available=balance,commitments=commits,moves=bm+sorted(lm+rm,key=lambda x:x['id']))
+        if v is None:v=pick(bfree,lf,rf,'Congelador: '+(lf or rf or bfree)['name'])
+        if v is not None:frozen[gid]=v
+    # A conflict in plan selection or allocation may invalidate the other side's
+    # commitments. Choose the plan and the affected recipe ledgers together;
+    # independent freezer records still reconcile normally.
+    def coupled_ids():
+        gids=set()
+        for state in (base,local,remote):
+            p=state['plan']
+            if p:gids.update(slot['recipe'] for slot in p['slots'].values())
+        return {gid for gid in gids if local.get('freezer',{}).get(gid)!=remote.get('freezer',{}).get(gid)}
+    def freezer_consistent(p,f):
+        if not p:return True
+        return all(slot.get('frozen_used',0)==f.get(slot['recipe'],{}).get('commitments',{}).get(slot['date']+'|'+k.split(':')[1],{}).get('count',0) for k,slot in p['slots'].items())
+    if not freezer_consistent(plan,frozen) or (coupled_ids() and any(x.startswith(('Plan activo','Dos planes','Dos modificaciones','Posición del menú','Seed o cabecera')) for x in conflicts)):
+        conflicts.append('Menú y compromisos del congelador incompatibles; elegir juntos')
+        if prefer is not None:
+            side=remote if prefer=='remote' else local;plan=side['plan'];synthesized=False
+            for gid in coupled_ids():
+                v=side.get('freezer',{}).get(gid)
+                if v is None:frozen.pop(gid,None)
+                else:frozen[gid]=v
+            for gid in missing_for(plan):recs[gid]=side['recipes'][gid]
+    for gid,data in list(frozen.items()):
+        if data['available'] and gid not in recs:
+            conflicts.append('Receta eliminada con stock congelado: '+data['name'])
+            if prefer is not None:
+                side=remote if prefer=='remote' else local
+                if gid in side['recipes']:recs[gid]=side['recipes'][gid]
+                else:
+                    v=side.get('freezer',{}).get(gid)
+                    if v is None:frozen.pop(gid,None)
+                    else:frozen[gid]=v
     if conflicts and prefer is None: raise SyncConflict(conflicts)
-    result=deepcopy(dict(recipes=recs,plan=plan))
+    result=deepcopy(dict(recipes=recs,plan=plan,**({'freezer':frozen} if frozen else {})))
     try:
         validate_state(result)
         if synthesized and plan is not None:
@@ -280,11 +355,12 @@ def make_delta(before, after):
     changes={k:after['recipes'].get(k) for k in sorted(set(before['recipes'])|set(after['recipes'])) if before['recipes'].get(k)!=after['recipes'].get(k)}
     delta={'recipes':changes}
     if before['plan']!=after['plan']: delta['plan']=after['plan']
+    if before.get('freezer',{})!=after.get('freezer',{}):delta['freezer']=after.get('freezer',{})
     return delta
 
 
 def apply_delta(before, delta):
-    require(isinstance(delta,dict) and set(delta) in ({'recipes'},{'recipes','plan'}))
+    require(isinstance(delta,dict) and 'recipes' in delta and set(delta)<= {'recipes','plan','freezer'})
     require(isinstance(delta['recipes'],dict))
     out=deepcopy(before)
     for k,v in delta['recipes'].items():
@@ -292,6 +368,9 @@ def apply_delta(before, delta):
         if v is None: out['recipes'].pop(k,None)
         else: out['recipes'][k]=deepcopy(v)
     if 'plan' in delta: out['plan']=deepcopy(delta['plan'])
+    if 'freezer' in delta:
+        if delta['freezer']:out['freezer']=deepcopy(delta['freezer'])
+        else:out.pop('freezer',None)
     validate_state(out)
     return out
 
@@ -329,7 +408,7 @@ class SyncStore:
             return
         self.backup()
         with self.transaction() as c:
-            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==8,'Esquema incompatible')
+            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==9,'Esquema incompatible')
             for sql in (
                 'CREATE TABLE hc_sync_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
                 'CREATE TABLE hc_sync_identity(local_id INTEGER PRIMARY KEY,global_id TEXT NOT NULL UNIQUE,export_id TEXT NOT NULL UNIQUE)',
@@ -381,6 +460,13 @@ class SyncStore:
             ingredients=[{k:i[k] for k in ING_FIELDS} for i in c.execute('SELECT * FROM recipe_ingredients WHERE recipe_id=? ORDER BY position',(rid,))]
             note=c.execute('SELECT * FROM recipe_notes WHERE recipe_id=?',(rid,)).fetchone()
             recipes[ids[rid]]=dict(core=core,ingredients=ingredients,export_id=exports[rid],note=None if note is None else {k:note[k] for k in NOTE_FIELDS})
+        from .freezer import read
+        frozen={}
+        for rid,data in read(c).items():
+            if rid not in ids:
+                ids[rid]=uuid.uuid4().hex;exports[rid]=ids[rid]
+                c.execute('INSERT INTO hc_sync_identity VALUES (?,?,?)',(rid,ids[rid],json.dumps(exports[rid])))
+            frozen[ids[rid]]=data
         p=c.execute('SELECT * FROM active_weekly_plan WHERE id=1').fetchone()
         plan=None
         if p:
@@ -388,7 +474,7 @@ class SyncStore:
             marker=p['created_at']+'|'+p['period_type']+'|'+p['start_date']
             if self._get(c,'plan_marker')!=marker:
                 self._set(c,'plan_marker',marker); self._set(c,'plan_instance',uuid.uuid4().hex)
-            slots={f"{s['day_index']}:{s['meal_type']}":dict(recipe=ids[s['recipe_id']],locked=s['is_locked'],date=s['slot_date'],**({'ration_stored':1} if s['ration_stored'] else {})) for s in c.execute('SELECT * FROM active_weekly_plan_slots WHERE plan_id=1')}
+            slots={f"{s['day_index']}:{s['meal_type']}":dict(recipe=ids[s['recipe_id']],locked=s['is_locked'],date=s['slot_date'],**({'ration_stored':1} if s['ration_stored'] else {}),**({'frozen_used':s['frozen_used']} if s['frozen_used'] else {})) for s in c.execute('SELECT * FROM active_weekly_plan_slots WHERE plan_id=1')}
             stock={}
             for s in c.execute('SELECT * FROM active_plan_pantry WHERE plan_id=1'):
                 # Explicit zero and absent stock are functionally identical. This
@@ -399,7 +485,7 @@ class SyncStore:
             plan=dict(instance=self._get(c,'plan_instance'),header={k:p[k] for k in PLAN_FIELDS},slots=slots,stock=stock)
         else:
             self._set(c,'plan_marker',''); self._set(c,'plan_instance','')
-        state=dict(recipes=recipes,plan=plan); validate_state(state); return state
+        state=dict(recipes=recipes,plan=plan,**({'freezer':frozen} if frozen else {})); validate_state(state); return state
 
     def _state(self,c,head):
         if head==ROOT: return deepcopy(EMPTY)
@@ -506,7 +592,8 @@ class SyncStore:
         shop_view=lambda p:None if p is None else (p['header'],{k:{f:v for f,v in slot.items() if f!='locked'} for k,slot in p['slots'].items()},p['stock'])
         return dict(detail_ids={ids[k] for k in detail},note_ids={ids[k] for k in notes},
                     plan=plan_view(before_plan)!=plan_view(after_plan) or bool(detail&used),
-                    shopping=shop_view(before_plan)!=shop_view(after_plan) or bool(detail&used))
+                    shopping=shop_view(before_plan)!=shop_view(after_plan) or bool(detail&used),
+                    **({"freezer":True} if before.get("freezer",{})!=after.get("freezer",{}) else {}))
 
     def reconcile(self,bundle,prefer=None,expected_heads=None,*,timeout=5,confirm_equal=False):
         """Capture any latest local committed changes, ingest and atomically apply.
@@ -535,7 +622,7 @@ class SyncStore:
                         # await a decision, but only if the local plan remains valid.
                         try:
                             library=merge_states(*[dict(recipes=x['recipes'],plan=None) for x in (base,ls,rs)])['recipes']
-                            candidate=dict(recipes=library,plan=ls['plan']);validate_state(candidate)
+                            candidate=dict(recipes=library,plan=ls['plan'],**({'freezer':ls['freezer']} if 'freezer' in ls else {}));validate_state(candidate)
                             if candidate!=ls:
                                 c.execute('SAVEPOINT hc_sync_partial')
                                 try:
@@ -596,9 +683,22 @@ class SyncStore:
             h=newp['header']; c.execute('INSERT INTO active_weekly_plan(id,start_date,generation_seed,created_at,updated_at,period_type) VALUES (1,?,?,?,?,?)',(h['start_date'],h['generation_seed'],h['created_at'],utcnow(),h['period_type']))
             self._set(c,'plan_marker',h['created_at']+'|'+h['period_type']+'|'+h['start_date']); self._set(c,'plan_instance',newp['instance'])
             for key,s in newp['slots'].items():
-                i,k=key.split(':'); c.execute('INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored) VALUES (1,?,?,?,?,?,?)',(int(i),s['date'],k,ids[s['recipe']],s['locked'],s.get('ration_stored',0)))
+                i,k=key.split(':'); c.execute('INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored,frozen_used) VALUES (1,?,?,?,?,?,?,?)',(int(i),s['date'],k,ids[s['recipe']],s['locked'],s.get('ration_stored',0),s.get('frozen_used',0)))
             for key,s in newp['stock'].items():
                 c.execute('INSERT INTO active_plan_pantry(plan_id,item_key,entry_kind,available_quantity,boolean_have,unit) VALUES (1,?,?,?,?,?)',(key,)+tuple(s[k] for k in STOCK_FIELDS))
+        from .freezer import write
+        if before.get('freezer',{})!=after.get('freezer',{}):
+            c.execute('DELETE FROM freezer_inventory')
+            for gid,data in after.get('freezer',{}).items():
+                if gid not in ids:
+                    # Historical-only recipe: retain its distinct persistent identity.
+                    rid=max(c.execute("SELECT COALESCE(MAX(local_id),0) FROM hc_sync_identity").fetchone()[0],
+                            c.execute("SELECT COALESCE(MAX(id),0) FROM recipes").fetchone()[0],
+                            (c.execute("SELECT seq FROM sqlite_sequence WHERE name='recipes'").fetchone() or [0])[0])+1
+                    ids[gid]=rid;c.execute('INSERT INTO hc_sync_identity VALUES (?,?,?)',(rid,gid,json.dumps(gid)))
+                    if c.execute("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='recipes'",(rid,)).rowcount==0:
+                        c.execute("INSERT INTO sqlite_sequence(name,seq) VALUES ('recipes',?)",(rid,))
+                write(c,ids[gid],data)
         # The existing service protects recipe category even when the plan itself was unchanged.
         require(not c.execute("SELECT 1 FROM active_weekly_plan_slots s JOIN recipes r ON r.id=s.recipe_id WHERE s.meal_type<>r.meal_type AND r.meal_type<>'COMIDA Y CENA'").fetchone(),'Categoría de receta incompatible con plan')
 
