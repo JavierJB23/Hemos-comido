@@ -93,7 +93,7 @@ class WeeklyPlanningService:
         recipe=next((r for r in self.manual_candidates(slot_date,meal_type,expected=active) if r.recipe_id==recipe_id),None)
         if recipe is None:
             raise GenerationError("Receta no disponible o incompatible con esta posición")
-        slots=tuple(replace(s,recipe_id=recipe.recipe_id,recipe_name=recipe.name,ration_stored=False,frozen_used=0)
+        slots=tuple(replace(s,recipe_id=recipe.recipe_id,recipe_name=recipe.name,ration_stored=False,frozen_used=0,ration_manual=False)
                     if (s.slot_date,s.meal_type)==(slot_date,meal_type) and s.recipe_id!=recipe_id else s
                     for s in active.slots)
         return self._persist_edit(active,replace(active,slots=slots))

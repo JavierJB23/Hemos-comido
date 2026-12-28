@@ -305,7 +305,7 @@ class ShoppingApplicationService:
         requirements=self.requirement_service.build(draft.slots)
         return draft,requirements,self.pantry_service.load(requirements)
 
-    def save_draft(self, expected, draft, entries, expected_context=None):
+    def save_draft(self, expected, draft, entries, expected_context=None, expected_balances=None):
         """One transaction for portion commitments, balance and ingredients."""
         from . import freezer
         from .shopping_repository import SQLiteShoppingIngredientRepository
@@ -321,7 +321,12 @@ class ShoppingApplicationService:
             c.execute("BEGIN IMMEDIATE")
             current=repo._load(c)
             if current!=expected:raise ValueError("El menú activo ha cambiado; vuelve a abrir el almacenado.")
-            freezer.validate_draft(current,draft,freezer.read(c))
+            rows=freezer.read(c)
+            if expected_balances is not None and any(
+                expected_balances.get(rid,0)!=rows.get(rid,{}).get('available',0)
+                for rid in {s.recipe_id for s in current.slots}):
+                raise ValueError("Han cambiado las raciones congeladas. Vuelve a abrir el almacenado.")
+            freezer.validate_draft(current,draft,rows)
             class Ingredients:
                 def ingredients_for_recipe_ids(self,ids):
                     return SQLiteShoppingIngredientRepository.read_ingredients(c,ids)
@@ -400,7 +405,7 @@ class ShoppingApplicationService:
         try:
             c.execute("BEGIN IMMEDIATE")
             if repo._load(c)!=plan:raise ValueError("El menú activo ha cambiado.")
-            draft=replace(plan,slots=tuple(replace(s,ration_stored=False,frozen_used=0) for s in plan.slots))
+            draft=replace(plan,slots=tuple(replace(s,ration_stored=False,frozen_used=0,ration_manual=False) for s in plan.slots))
             freezer.apply_draft(c,plan,draft)
             c.execute("DELETE FROM active_plan_pantry WHERE plan_id=1")
             c.commit()

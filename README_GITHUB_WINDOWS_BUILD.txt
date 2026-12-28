@@ -1,3 +1,13 @@
+HEMOS COMIDO — BLOCK 13 FIX02
+1. Aplicar REPLACEMENT_FILES Windows sobre la raíz exacta de FIX01, incluida .github. FULL_SOURCE es equivalente. No mezclar con BUILD01.
+2. Actions > Build Windows portable > Run workflow > main, nombre HEMOS_COMIDO_BLOCK13_FIX02. Revisar todas las pruebas; extraer el artifact en carpeta nueva con EXE e _internal juntos.
+3. Sincronizar ambos PC con FIX01 si es posible, cerrar ambos y copiar por separado %LOCALAPPDATA%\HemosComido a respaldo privado. No subir bases ni secretos a GitHub.
+4. Actualizar ambos PC antes de abrir. Abrir primero uno, validar migración v10 → v11 (copia automática pre-v11), después el otro. HC7SYNC8 incompatible con HC7SYNC7. Se conserva vínculo; no copiar bases entre ordenadores.
+5. Validar casos A–H, especialmente guardar sin tocar el desplegable, cero manual, gasto, compra y sincronización. La PWA FIX01 permanece compatible con HCM1 v4: no cambiar repositorio móvil, no borrar IndexedDB.
+6. Si falla cerrar ambos, respaldar los datos nuevos de cada uno y conservar cualquier cambio posterior. Solo tras evaluar qué se perdería restaurar cada respaldo anterior junto a su portable FIX01; no abrir una base v11 con FIX01.
+No publicar automáticamente. No declarar STABLE sin aprobación de Javier.
+HISTORIAL FIX01:
+
 HEMOS COMIDO — BLOCK 13 FIX01
 1. Aplicar REPLACEMENT_FILES Windows sobre la raíz exacta de BUILD01, incluido .github. Conservar base y archivos existentes. FULL_SOURCE es equivalente.
 2. Actions > Build Windows portable > Run workflow > main, nombre HEMOS_COMIDO_BLOCK13_FIX01. No relanzar el commit antiguo. Revisar todas las pruebas antes de instalar. Descarga y descompresión del portable en carpeta nueva.

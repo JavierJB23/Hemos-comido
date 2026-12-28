@@ -100,6 +100,7 @@ class Block12Tests(unittest.TestCase):
             self.assertEqual(new.ration_stored,old.ration_stored if old.recipe_id==new.recipe_id else False)
     def test_persistence_migration_v7_and_defaults(self):
         with closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("ALTER TABLE active_weekly_plan_slots DROP COLUMN ration_manual")
             conn.execute("ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used")
             conn.execute("DROP TABLE freezer_inventory")
             conn.execute("DELETE FROM schema_migrations WHERE version>=9")
@@ -108,7 +109,7 @@ class Block12Tests(unittest.TestCase):
             before=conn.execute("SELECT * FROM active_weekly_plan_slots").fetchall()
         repo,plans,stock,shop,svc=services(self.path)
         with closing(sqlite3.connect(self.path)) as conn:
-            self.assertEqual([x[:-2] for x in conn.execute("SELECT * FROM active_weekly_plan_slots")],before)
+            self.assertEqual(conn.execute("SELECT * FROM active_weekly_plan_slots").fetchall(),[x+(0,0,0) for x in before])
             self.assertEqual(conn.execute("SELECT DISTINCT ration_stored FROM active_weekly_plan_slots").fetchall(),[(0,)])
         self.assertTrue(list(self.path.parent.glob("*.pre-v8-*.bak")))
         p=plans.load_active();shop.set_ration(p,START,C,True)

@@ -68,6 +68,7 @@ class PlanSlot:
     is_locked: bool = False
     ration_stored: bool = False  # migrated coverage; not charged to freezer
     frozen_used: int = 0
+    ration_manual: bool = False  # explicit choice, including zero
 
     @property
     def covered_rations(self):

@@ -2321,14 +2321,16 @@ class PantryPage(BackgroundImagePage):
         except Exception as exc:
             self._ration_plan=None;self.ingredients_button.setEnabled(False)
             QMessageBox.warning(self,"HEMOS ALMACENADO",str(exc));return
-        self._ration_plan=plan;self._draft_plan=plan;self.requirements=requirements
+        from .freezer import propose
+        self._ration_plan=plan;self._draft_plan=propose(plan,self._balances);self.requirements=requirements
         self._sync_context=(plan.period_key,requirements,stored)
         self._render_rations()
 
     def _render_rations(self):
         plan=self._draft_plan
         self._set_step("rations");self._clear_rows();self.ration_inputs.clear();self._frozen_labels={};self._ration_names={}
-        self.sync_dirty=plan!=self._ration_plan
+        from .freezer import manual_changes
+        self.sync_dirty=manual_changes(self._ration_plan,plan)
         self.ingredients_button.setEnabled(True);self.back_button.setText("← "+PERIOD_LABELS[plan.period_type])
         self.back_button.setAccessibleName("VOLVER A "+PERIOD_LABELS[plan.period_type])
         self.subtitle.setText(f"{plan.start_date:%d/%m/%Y} — {plan.end_date:%d/%m/%Y}")
@@ -2351,18 +2353,17 @@ class PantryPage(BackgroundImagePage):
         self.rows_layout.addStretch(1);self._refresh_ration_options()
 
     def _refresh_ration_options(self):
-        from .freezer import active_totals
-        prior=active_totals(self._ration_plan);used=active_totals(self._draft_plan)
+        from .freezer import manual_capacity
         for slot in self._draft_plan.slots:
             k=(slot.slot_date,slot.meal_type);combo=self.ration_inputs[k]
-            max_n=min(10,self._balances.get(slot.recipe_id,0)+prior[slot.recipe_id]-used[slot.recipe_id]+slot.frozen_used)
+            max_n=manual_capacity(self._ration_plan,self._draft_plan,self._balances,slot)
             blocker=QSignalBlocker(combo)
             if combo.count()!=11:
                 combo.clear()
                 for n in range(11):combo.addItem(str(n),n)
             for n in range(11):
                 combo.model().item(n).setEnabled(n<=max_n)
-            combo.setCurrentIndex(combo.findData(slot.covered_rations))
+            combo.setCurrentIndex(combo.findData(slot.frozen_used))
             self._ration_names[k].setText(slot.recipe_name)
             combo.setToolTip("Ya preparado" if slot.ration_stored else "")
             del blocker
@@ -2374,9 +2375,11 @@ class PantryPage(BackgroundImagePage):
         if item is None or not item.isEnabled():
             self._refresh_ration_options();return
         value=combo.itemData(index)
+        from .freezer import propose, manual_changes
         old=self._draft_plan
-        self._draft_plan=replace(old,slots=tuple(replace(s,frozen_used=value,ration_stored=False) if (s.slot_date,s.meal_type)==key and (s.ration_stored or value!=s.frozen_used) else s for s in old.slots))
-        self.sync_dirty=self._draft_plan!=self._ration_plan
+        manual=replace(old,slots=tuple(replace(s,frozen_used=value,ration_stored=False,ration_manual=True) if (s.slot_date,s.meal_type)==key else s for s in old.slots))
+        self._draft_plan=propose(self._ration_plan,self._balances,manual)
+        self.sync_dirty=manual_changes(self._ration_plan,self._draft_plan)
         self._refresh_ration_options()
 
     def _enter_ingredients(self):
@@ -2507,10 +2510,15 @@ class PantryPage(BackgroundImagePage):
         if self.step=="rations":
             if plan==self._ration_plan and balances==self._balances:return False
             scroll=self.scroll.verticalScrollBar().value();self.enter();self.scroll.verticalScrollBar().setValue(scroll);return True
-        context=(plan.period_key,requirements,stored)
-        if plan==self._ration_plan and context==self._sync_context and balances==self._balances:return False
+        if plan==self._ration_plan and (plan.period_key,requirements,stored)==self._sync_context and balances==self._balances:return False
+        from .freezer import propose
         old=self._sync_context
-        self._ration_plan=plan;self._draft_plan=plan;self._balances=balances
+        draft=propose(plan,balances)
+        _,requirements,stored=self.shopping_service.draft_context(draft)
+        context=(plan.period_key,requirements,stored)
+        self._ration_plan=plan;self._draft_plan=draft;self._balances=balances
+        if draft!=plan:
+            scroll=self.scroll.verticalScrollBar().value();self._enter_ingredients();self.scroll.verticalScrollBar().setValue(scroll);return True
         if old and old[:2]==context[:2] and all((v.review_required,v.original_stock)==(stored[k].review_required,stored[k].original_stock) for k,v in old[2].items() if k in stored):
             # Preserve the widgets and scroll for quantity-only remote edits.
             from PySide6.QtCore import QSignalBlocker
@@ -2553,7 +2561,7 @@ class PantryPage(BackgroundImagePage):
                         )
                     )
             had_review=any(v.review_required for v in self._sync_context[2].values())
-            self.shopping_service.save_draft(self._ration_plan,self._draft_plan,entries,self._sync_context)
+            self.shopping_service.save_draft(self._ration_plan,self._draft_plan,entries,self._sync_context,expected_balances=self._balances)
             plan,requirements,stored=self.shopping_service.load_active_context()
             self._ration_plan=plan;self._draft_plan=plan;self._balances=self.shopping_service.freezer().balances()
             if had_review:self._enter_ingredients()
@@ -2823,7 +2831,7 @@ class MainWindow(QMainWindow):
         self.planning_service = planning_service
         self.shopping_service = shopping_service
         self.logger = logger
-        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 13 FIX01")
+        self.setWindowTitle("Hemos Comido — v0.1 BLOCK 13 FIX02")
         self.sync_controller = None
         icon = application_icon()
         if not icon.isNull():

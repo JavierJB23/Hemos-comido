@@ -43,23 +43,33 @@ class Fix01Core(unittest.TestCase):
         self.assertEqual(f.available(rid),9)
     def test_v9_migration_preserves_data_and_actual_check(self):
         db=self.f.path.with_name('v9.db')
-        with patch.object(RecipeRepository,'_migrate_v10',lambda *_:None):
-            repo,plans,stock,shop,svc,ids=setup(db)
-            shop.freezer().set_balance(ids[0],8)
-            old=plans.load_active();draft=replace(old,slots=(replace(old.slots[0],frozen_used=2),)+old.slots[1:])
-            _,req,st=shop.draft_context(draft)
-            from app.shopping_models import PantryEntry,RequirementKind
-            from decimal import Decimal
-            shop.save_draft(old,draft,[PantryEntry(r.key,r.kind,Decimal(0),unit=r.unit) for r in req if r.kind==RequirementKind.QUANTIFIED])
-            old=plans.load_active();shop.set_ration(old,START,N,True)
+        repo,plans,stock,shop,svc,ids=setup(db)
+        shop.freezer().set_balance(ids[0],8)
+        old=plans.load_active();draft=replace(old,slots=(replace(old.slots[0],frozen_used=2),)+old.slots[1:])
+        _,req,st=shop.draft_context(draft)
+        from app.shopping_models import PantryEntry,RequirementKind
+        from decimal import Decimal
+        shop.save_draft(old,draft,[PantryEntry(r.key,r.kind,Decimal(0),unit=r.unit) for r in req if r.kind==RequirementKind.QUANTIFIED])
+        old=plans.load_active();shop.set_ration(old,START,N,True)
+        with closing(sqlite3.connect(db)) as c:
+            c.execute("ALTER TABLE active_weekly_plan_slots DROP COLUMN ration_manual")
+            ddl=c.execute("SELECT sql FROM sqlite_master WHERE name='active_weekly_plan_slots'").fetchone()[0]
+            c.execute(ddl.replace('"active_weekly_plan_slots"','slots_v9').replace("typeof(frozen_used)='integer' AND frozen_used BETWEEN 0 AND 10","frozen_used BETWEEN 0 AND 2"))
+            c.execute("INSERT INTO slots_v9 SELECT * FROM active_weekly_plan_slots")
+            c.execute("DROP TABLE active_weekly_plan_slots")
+            c.execute("ALTER TABLE slots_v9 RENAME TO active_weekly_plan_slots")
+            c.execute("DELETE FROM schema_migrations WHERE version>=10")
+            c.commit()
         with closing(sqlite3.connect(db)) as c:
             self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],9)
             previous={t:c.execute('SELECT * FROM '+t+' ORDER BY 1').fetchall() for t in ('recipes','recipe_ingredients','active_weekly_plan','active_weekly_plan_slots','active_plan_pantry','freezer_inventory')}
             with self.assertRaises(sqlite3.IntegrityError):c.execute('UPDATE active_weekly_plan_slots SET frozen_used=5 WHERE day_index=0')
         repo,plans,stock,shop,svc=services(db)
         with closing(sqlite3.connect(db)) as c:
-            self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],10)
-            for t,rows in previous.items():self.assertEqual(c.execute('SELECT * FROM '+t+' ORDER BY 1').fetchall(),rows)
+            self.assertEqual(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0],11)
+            for t,rows in previous.items():
+                actual=c.execute('SELECT * FROM '+t+' ORDER BY 1').fetchall()
+                self.assertEqual(actual,[r+(0,) for r in rows] if t=='active_weekly_plan_slots' else rows)
             self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
             with self.assertRaises(sqlite3.IntegrityError):c.execute('UPDATE active_weekly_plan_slots SET frozen_used=11')
             with self.assertRaises(sqlite3.IntegrityError):c.execute('UPDATE active_weekly_plan_slots SET frozen_used=1.5')

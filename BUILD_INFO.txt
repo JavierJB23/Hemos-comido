@@ -1,3 +1,12 @@
+HEMOS COMIDO v0.1 — BLOCK 13 — FIX02 (PENDIENTE DE VALIDACIÓN DE JAVIER, NO STABLE)
+Base Windows exacta: ef1ff1b9cf1aae210effca9b481c344f31d3b71cf84717b64932c8ac64fa69e2.
+Base móvil exacta (sin modificaciones): 2825dec3a99711033ee00fdfc86df8ae1f13cab3a84ceb7b6e870ea94e5c855c.
+SQLite v11: añade ration_manual con valor inicial 0, respaldo íntegro previo; conserva todos los compromisos y saldos. FIX01 no distinguía el cero deliberado del cero predeterminado.
+Vista previa automática 0/1/2 según existencias compartidas por fecha y servicio; decisiones manuales 0..10 y compromisos previos son prioritarios. Solo HEMOS GUARDADO confirma y descuenta; HEMOS RECULADO libera sin volver a consumir.
+HC7SYNC8 (actualizar ambos PC cerrados); formato de revisiones v1 y vinculación intactos. HCM1 v4 y PWA 13-fix01 intactos.
+No publicar automáticamente. Validación física y declaración STABLE corresponden a Javier.
+HISTORIAL FIX01:
+
 HEMOS COMIDO v0.1 — BLOCK 13 — FIX01 (PENDIENTE DE VALIDACIÓN DE JAVIER, NO STABLE)
 Base Windows exacta: 3834412133f8c59c5a619b985e6a9c774681aa098c836ab02941461f322bc38c.
 SQLite v10: amplía frozen_used a entero 0..10 con copia previa y reconstrucción exclusivamente de la tabla de slots, conservando IDs, secuencia y datos. Inventario, movimientos, despensa y sincronización permanecen.

@@ -78,7 +78,7 @@ class SQLiteActiveWeeklyPlanRepository:
             return None
         rows = conn.execute(
             """
-            SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, s.is_locked, s.ration_stored, s.frozen_used, r.name AS recipe_name
+            SELECT s.day_index, s.slot_date, s.meal_type, s.recipe_id, s.is_locked, s.ration_stored, s.frozen_used, s.ration_manual, r.name AS recipe_name
             FROM active_weekly_plan_slots s
             JOIN recipes r ON r.id=s.recipe_id
             WHERE s.plan_id=1
@@ -97,6 +97,7 @@ class SQLiteActiveWeeklyPlanRepository:
                 is_locked=bool(row["is_locked"]),
                 ration_stored=bool(row["ration_stored"]),
                 frozen_used=int(row["frozen_used"]),
+                ration_manual=bool(row["ration_manual"]),
             )
             for row in rows
         )
@@ -172,8 +173,8 @@ class SQLiteActiveWeeklyPlanRepository:
             recipes_changed = any(a.recipe_id != b.recipe_id for a,b in changes)
             freezer.release_replaced(conn,expected,plan)
             for prior, slot in changes:
-                conn.execute("UPDATE active_weekly_plan_slots SET recipe_id=?,is_locked=?,ration_stored=CASE WHEN recipe_id=? THEN ration_stored ELSE 0 END,frozen_used=CASE WHEN recipe_id=? THEN frozen_used ELSE 0 END WHERE plan_id=1 AND slot_date=? AND meal_type=?",
-                             (slot.recipe_id,int(slot.is_locked),slot.recipe_id,slot.recipe_id,slot.slot_date.isoformat(),slot.meal_type.value))
+                conn.execute("UPDATE active_weekly_plan_slots SET recipe_id=?,is_locked=?,ration_stored=CASE WHEN recipe_id=? THEN ration_stored ELSE 0 END,frozen_used=CASE WHEN recipe_id=? THEN frozen_used ELSE 0 END,ration_manual=CASE WHEN recipe_id=? THEN ration_manual ELSE 0 END WHERE plan_id=1 AND slot_date=? AND meal_type=?",
+                             (slot.recipe_id,int(slot.is_locked),slot.recipe_id,slot.recipe_id,slot.recipe_id,slot.slot_date.isoformat(),slot.meal_type.value))
             conn.execute("UPDATE active_weekly_plan SET generation_seed=?,updated_at=? WHERE id=1",
                          (plan.generation_seed if recipes_changed else expected.generation_seed, datetime.now(timezone.utc).isoformat()))
             if recipes_changed:
@@ -200,7 +201,7 @@ class SQLiteActiveWeeklyPlanRepository:
             conn.execute("BEGIN IMMEDIATE")
             if self._load(conn)!=expected:
                 raise RuntimeError("El menú activo ha cambiado; vuelve a intentarlo.")
-            cur=conn.execute("UPDATE active_weekly_plan_slots SET ration_stored=? WHERE frozen_used=0 AND plan_id=1 AND slot_date=? AND meal_type=?",
+            cur=conn.execute("UPDATE active_weekly_plan_slots SET ration_stored=?,ration_manual=0 WHERE frozen_used=0 AND plan_id=1 AND slot_date=? AND meal_type=?",
                 (int(stored),slot_date.isoformat(),meal_type.value))
             if cur.rowcount!=1:
                 raise ValueError("No existe esa posición del menú")
@@ -252,10 +253,10 @@ class SQLiteActiveWeeklyPlanRepository:
     def _insert_slot(conn: sqlite3.Connection, slot: PlanSlot) -> None:
         conn.execute(
             """
-            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored,frozen_used)
-            VALUES (1,?,?,?,?,?,?,?)
+            INSERT INTO active_weekly_plan_slots(plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored,frozen_used,ration_manual)
+            VALUES (1,?,?,?,?,?,?,?,?)
             """,
-            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id, int(slot.is_locked), int(slot.ration_stored),slot.frozen_used),
+            (slot.day_index, slot.slot_date.isoformat(), slot.meal_type.value, slot.recipe_id, int(slot.is_locked), int(slot.ration_stored),slot.frozen_used,int(slot.ration_manual)),
         )
 
     @staticmethod

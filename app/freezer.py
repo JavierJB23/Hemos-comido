@@ -52,14 +52,47 @@ def active_totals(plan):
         for s in plan.slots:totals[s.recipe_id]+=s.frozen_used
     return totals
 
+def _fixed(current,draft):
+    """Manual choices override persisted commitments; other commitments stay fixed."""
+    overrides={key(s):s for s in draft.slots if s.ration_manual} if draft else {}
+    return {key(s):overrides.get(key(s),s) for s in current.slots
+            if key(s) in overrides or s.ration_manual or s.frozen_used}
+
+def propose(current,balances,draft=None):
+    """Pure preview; actual stock plus existing active commitments is the budget."""
+    fixed=_fixed(current,draft)
+    budget=defaultdict(int,balances)
+    for rid,n in active_totals(current).items():budget[rid]+=n
+    for s in fixed.values():budget[s.recipe_id]-=s.frozen_used
+    if any(n<0 for n in budget.values()):
+        raise ValueError('No hay suficientes raciones congeladas para todas las apariciones.')
+    result=dict(fixed)
+    for s in sorted(current.slots,key=lambda x:(x.slot_date,0 if x.meal_type.value=="COMIDA" else 1)):
+        k=key(s)
+        if k not in fixed:
+            n=min(2,budget[s.recipe_id])
+            budget[s.recipe_id]-=n
+            result[k]=replace(s,frozen_used=n,ration_stored=s.ration_stored and n==0)
+    return replace(current,slots=tuple(result[key(s)] for s in current.slots))
+
+def manual_capacity(current,draft,balances,slot):
+    fixed=_fixed(current,draft)
+    total=balances.get(slot.recipe_id,0)+active_totals(current)[slot.recipe_id]
+    reserved=sum(s.frozen_used for k,s in fixed.items()
+                 if s.recipe_id==slot.recipe_id and k!=key(slot))
+    return max(0,min(10,total-reserved))
+
+def manual_changes(current,draft):
+    return any(b.ration_manual and a!=b for a,b in zip(current.slots,draft.slots))
+
 def validate_draft(current,draft,rows):
     if current.period_key!=draft.period_key or current.generation_seed!=draft.generation_seed:
         raise ValueError('El menú ha cambiado.')
     if len(current.slots)!=len(draft.slots):raise ValueError('Menú incompleto.')
     for a,b in zip(current.slots,draft.slots):
-        if replace(a,ration_stored=b.ration_stored,frozen_used=b.frozen_used)!=b:
+        if replace(a,ration_stored=b.ration_stored,frozen_used=b.frozen_used,ration_manual=b.ration_manual)!=b:
             raise ValueError('El menú ha cambiado.')
-        if type(b.frozen_used) is not int or not 0<=b.frozen_used<=10 or (b.ration_stored and (not a.ration_stored or b.frozen_used)):
+        if type(b.ration_manual) is not bool or (b.ration_manual and b.ration_stored) or type(b.frozen_used) is not int or not 0<=b.frozen_used<=10 or (b.ration_stored and (not a.ration_stored or b.frozen_used)):
             raise ValueError('Selección de raciones no válida.')
     for s in current.slots:
         recorded=rows.get(s.recipe_id,{}).get("commitments",{}).get(key(s),{}).get("count",0)
@@ -75,9 +108,9 @@ def apply_draft(conn,current,draft):
     pairs=list(zip(current.slots,draft.slots))
     for a,b in sorted(pairs,key=lambda p:p[1].frozen_used-p[0].frozen_used):
         if a.frozen_used!=b.frozen_used:change_commitment(conn,a,b.frozen_used,current)
-        if (a.frozen_used,a.ration_stored)!=(b.frozen_used,b.ration_stored):
-            conn.execute('UPDATE active_weekly_plan_slots SET frozen_used=?,ration_stored=? WHERE plan_id=1 AND slot_date=? AND meal_type=?',
-                         (b.frozen_used,int(b.ration_stored),b.slot_date.isoformat(),b.meal_type.value))
+        if (a.frozen_used,a.ration_stored,a.ration_manual)!=(b.frozen_used,b.ration_stored,b.ration_manual):
+            conn.execute('UPDATE active_weekly_plan_slots SET frozen_used=?,ration_stored=?,ration_manual=? WHERE plan_id=1 AND slot_date=? AND meal_type=?',
+                         (b.frozen_used,int(b.ration_stored),int(b.ration_manual),b.slot_date.isoformat(),b.meal_type.value))
 
 def release_replaced(conn,old,plan):
     """Only release active positions inside the new period that were replaced."""
@@ -102,7 +135,8 @@ def prepare_replacement(conn,old,plan,allow_history=False):
             raise ValueError('Hay gastos históricos en fechas coincidentes. Confirma su conservación antes de generar el menú.')
         previous=rows.get(s.recipe_id,{}).get('commitments',{}).get(k)
         out.append(replace(s,frozen_used=previous['count'] if previous else 0,
-                           ration_stored=bool(a and a.recipe_id==s.recipe_id and a.ration_stored)))
+                           ration_stored=bool(a and a.recipe_id==s.recipe_id and a.ration_stored and not previous),
+                           ration_manual=bool(a and a.recipe_id==s.recipe_id and a.ration_manual)))
     release_replaced(conn,old,plan)
     return replace(plan,slots=tuple(out))
 

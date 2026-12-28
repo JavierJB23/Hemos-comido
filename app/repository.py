@@ -11,7 +11,7 @@ from .models import MealType, Recipe, eligible, overlaps
 from .unicode_names import decorative_key, valid_name
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 class RecipeRepository:
@@ -131,8 +131,29 @@ class RecipeRepository:
                 self._migrate_v9(conn, existed)
             if current < 10:
                 self._migrate_v10(conn, existed)
+            if current < 11:
+                self._migrate_v11(conn, existed)
         finally:
             conn.close()
+
+    def _migrate_v11(self, conn, existed):
+        # FIX01 did not record explicit zero; do not infer it or alter stock.
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            with closing(sqlite3.connect(self.path.with_name(self.path.name+".pre-v11-"+stamp+".bak"))) as target:
+                conn.backup(target)
+                if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise RuntimeError("Copia previa a v11 inválida")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ALTER TABLE active_weekly_plan_slots ADD COLUMN ration_manual INTEGER NOT NULL DEFAULT 0 CHECK(ration_manual IN (0,1))")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v11: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)",(11,datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
     def _migrate_v10(self, conn, existed):
         # SQLite cannot alter an existing CHECK; preserve each original row/ID.

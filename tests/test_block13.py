@@ -113,7 +113,7 @@ class Block13(unittest.TestCase):
     def test_v8_migration_and_legacy_no_charge(self):
         p=self.plans.load_active();self.shop.set_ration(p,START,C,True)
         with closing(sqlite3.connect(self.path)) as c:
-            c.execute('DROP TABLE freezer_inventory');c.execute('ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used');c.execute('DELETE FROM schema_migrations WHERE version>=9');c.commit()
+            c.execute('DROP TABLE freezer_inventory');c.execute('ALTER TABLE active_weekly_plan_slots DROP COLUMN ration_manual');c.execute('ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used');c.execute('DELETE FROM schema_migrations WHERE version>=9');c.commit()
         self.repo,self.plans,self.stock,self.shop,self.svc=services(self.path);self.f=self.shop.freezer()
         self.assertEqual(self.plans.load_active().slots[0].covered_rations,2);self.assertEqual(self.available(),0)
         self.save({});self.assertEqual(self.available(),0);self.assertTrue(list(self.path.parent.glob('*.pre-v9-*.bak')))
