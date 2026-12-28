@@ -44,7 +44,7 @@ class Block12UiTests(unittest.TestCase):
         plan=self.w.planning_service.load_active();self.w.shopping_service.freezer().set_balance(plan.slots[0].recipe_id,2)
         p.enter()
         combo=p.ration_inputs[(START,C)];self.assertEqual(combo.currentText(),"0")
-        combo.setCurrentIndex(combo.findData(2));self.assertEqual(p.ration_inputs[(START,N)].currentText(),"0")
+        combo.setCurrentIndex(combo.findData(2));combo.activated.emit(combo.findData(2));self.assertEqual(p.ration_inputs[(START,N)].currentText(),"0")
         self.assertEqual(self.w.planning_service.load_active().slots[0].covered_rations,0)
         p.ingredients_button.click();self.assertEqual(p.step,"ingredients")
         self.assertTrue(p.quantity_inputs)

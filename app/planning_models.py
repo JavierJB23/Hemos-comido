@@ -71,6 +71,8 @@ class PlanSlot:
 
     @property
     def covered_rations(self):
+        # Legacy prepared meal = 2; actual freezer assignment may be 0–10.
+        # The shopping engine saturates coverage of ingredients at two.
         return 2 if self.ration_stored else self.frozen_used
 
 

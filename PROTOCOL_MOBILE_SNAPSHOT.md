@@ -49,3 +49,6 @@ El archivo completo HC-MOBILE-SNAPSHOT v1 admite el campo opcional plan.rations:
 
 ## BLOCK 13 BUILD01
 La proyección de consulta nueva añade plan.rations_used como array de enteros 0/1/2 en orden exacto de slots, longitud 14/28/60. Los paquetes antiguos con plan.rations booleano o sin campo conservan su modelo y validador histórico: no se inventa disponibilidad cuando falta. El JSON y HCM1 nuevos representan la cobertura guardada de cada servicio, nunca el inventario total. Almacenado y Compra son solo consulta de los datos ya calculados por PC. Los archivos antiguos y el mismo origen, manifiesto, IndexedDB y listas permanecen compatibles. La PWA usa versión 13-build01.
+
+## BLOCK 13 FIX01
+El JSON nuevo conserva el schema y añade un campo alternativo explícito plan.rations_v4: cadena de 14/28/60 caracteres 0–9/a en orden cronológico COMIDA/CENA; a indica 10. Los snapshots previos sin dato, con plan.rations booleano o plan.rations_used de dos bits se validan y consultan sin modificar sus bytes ni significado. Se exige un solo contrato por plan y se conservan huellas. No se transmite el inventario.

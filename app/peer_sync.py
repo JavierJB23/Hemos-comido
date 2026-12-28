@@ -1,6 +1,6 @@
 """Local-first peer synchronization. No SQLite files travel over the network.
 
-The functional schema is v9; revision body format remains v1. Optional metadata is installed only on activation.
+The functional schema is v10; revision body format remains v1. Optional metadata is installed only on activation.
 Each device retains its integer primary keys and immutable logical revisions.
 A revision is a delta from its first parent; two-parent merges are deterministic.
 """
@@ -121,7 +121,7 @@ def validate_state(state):
             text(k,40);d,meal=k.split('|');require(date.fromisoformat(d).isoformat()==d and meal in MEALS[:2])
         for k,v in commits.items():
             position(k);fields(v,('count','start','end','at'))
-            require(type(v['count']) is int and 1<=v['count']<=2)
+            require(type(v['count']) is int and 1<=v['count']<=10)
             require(date.fromisoformat(v['start'])<=date.fromisoformat(k[:10])<=date.fromisoformat(v['end']))
             text(v['at'],40)
         seen=set();total=0;net={}
@@ -129,7 +129,7 @@ def validate_state(state):
             fields(m,('id','delta','kind','position','at'));require(valid_uuid(m['id']) and m['id'] not in seen);seen.add(m['id'])
             require(type(m['delta']) is int and 0<abs(m['delta'])<=2**31-1);text(m['at'],40);total+=m['delta']
             if m['kind']=='compromiso':
-                position(m['position']);require(abs(m['delta'])<=2);net[m['position']]=net.get(m['position'],0)-m['delta']
+                position(m['position']);require(abs(m['delta'])<=10);net[m['position']]=net.get(m['position'],0)-m['delta']
             else:require(m['kind']=='ajuste' and m['position'] is None)
         require(total==data['available'] and {k:v for k,v in net.items() if v}=={k:v['count'] for k,v in commits.items()},'Movimientos de congelador incoherentes')
     p=state['plan']
@@ -140,7 +140,7 @@ def validate_state(state):
     require(type(h['generation_seed']) is int and -(2**63)<=h['generation_seed']<2**63); text(h['created_at'])
     slots=p['slots']; require(isinstance(slots,dict) and set(slots)=={f'{i}:{k}' for i in range(days) for k in MEALS[:2]})
     for key,s in slots.items():
-        fields(s,('recipe','locked','date')+tuple(x for x in ('ration_stored','frozen_used') if x in s)); require('ration_stored' not in s or (type(s['ration_stored']) is int and s['ration_stored']==1));require('frozen_used' not in s or (type(s['frozen_used']) is int and s['frozen_used'] in (1,2) and 'ration_stored' not in s)); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
+        fields(s,('recipe','locked','date')+tuple(x for x in ('ration_stored','frozen_used') if x in s)); require('ration_stored' not in s or (type(s['ration_stored']) is int and s['ration_stored']==1));require('frozen_used' not in s or (type(s['frozen_used']) is int and 1<=s['frozen_used']<=10 and 'ration_stored' not in s)); i,k=key.split(':'); require(s['date']==(start+timedelta(days=int(i))).isoformat())
         require(s['recipe'] in recipes and eligible(recipes[s['recipe']]['core']['meal_type'],k),'El plan necesita una receta eliminada o de otra categoría')
         require(type(s['locked']) is int and s['locked'] in (0,1))
         require(s.get('frozen_used',0)==freezer.get(s['recipe'],{}).get('commitments',{}).get(s['date']+'|'+k,{}).get('count',0),'Compromiso y menú no coinciden')
@@ -408,7 +408,7 @@ class SyncStore:
             return
         self.backup()
         with self.transaction() as c:
-            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==9,'Esquema incompatible')
+            require(c.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]==10,'Esquema incompatible')
             for sql in (
                 'CREATE TABLE hc_sync_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
                 'CREATE TABLE hc_sync_identity(local_id INTEGER PRIMARY KEY,global_id TEXT NOT NULL UNIQUE,export_id TEXT NOT NULL UNIQUE)',

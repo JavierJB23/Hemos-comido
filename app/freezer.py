@@ -59,7 +59,7 @@ def validate_draft(current,draft,rows):
     for a,b in zip(current.slots,draft.slots):
         if replace(a,ration_stored=b.ration_stored,frozen_used=b.frozen_used)!=b:
             raise ValueError('El menú ha cambiado.')
-        if type(b.frozen_used) is not int or b.frozen_used not in (0,1,2) or (b.ration_stored and (not a.ration_stored or b.frozen_used)):
+        if type(b.frozen_used) is not int or not 0<=b.frozen_used<=10 or (b.ration_stored and (not a.ration_stored or b.frozen_used)):
             raise ValueError('Selección de raciones no válida.')
     for s in current.slots:
         recorded=rows.get(s.recipe_id,{}).get("commitments",{}).get(key(s),{}).get("count",0)

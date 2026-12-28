@@ -11,7 +11,7 @@ from .models import MealType, Recipe, eligible, overlaps
 from .unicode_names import decorative_key, valid_name
 from .recipe_notes import RecipeNote, safe_html
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 class RecipeRepository:
@@ -129,8 +129,46 @@ class RecipeRepository:
                 self._migrate_v8(conn, existed)
             if current < 9:
                 self._migrate_v9(conn, existed)
+            if current < 10:
+                self._migrate_v10(conn, existed)
         finally:
             conn.close()
+
+    def _migrate_v10(self, conn, existed):
+        # SQLite cannot alter an existing CHECK; preserve each original row/ID.
+        if existed:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            with closing(sqlite3.connect(self.path.with_name(self.path.name+".pre-v10-"+stamp+".bak"))) as target:
+                conn.backup(target)
+                if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise RuntimeError("Copia previa a v10 inválida")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            seq = conn.execute("SELECT seq FROM sqlite_sequence WHERE name='active_weekly_plan_slots'").fetchone()
+            conn.execute("""CREATE TABLE active_plan_slots_v10 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                plan_id INTEGER NOT NULL REFERENCES active_weekly_plan(id) ON DELETE CASCADE,
+                day_index INTEGER NOT NULL CHECK(day_index BETWEEN 0 AND 29),
+                slot_date TEXT NOT NULL,
+                meal_type TEXT NOT NULL CHECK(meal_type IN ('COMIDA','CENA')),
+                recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE RESTRICT,
+                is_locked INTEGER NOT NULL DEFAULT 0 CHECK(is_locked IN (0,1)),
+                ration_stored INTEGER NOT NULL DEFAULT 0 CHECK(ration_stored IN (0,1)),
+                frozen_used INTEGER NOT NULL DEFAULT 0 CHECK(typeof(frozen_used)='integer' AND frozen_used BETWEEN 0 AND 10),
+                UNIQUE(plan_id, slot_date, meal_type), UNIQUE(plan_id, day_index, meal_type))""")
+            conn.execute("INSERT INTO active_plan_slots_v10 SELECT id,plan_id,day_index,slot_date,meal_type,recipe_id,is_locked,ration_stored,frozen_used FROM active_weekly_plan_slots")
+            conn.execute("DROP TABLE active_weekly_plan_slots")
+            conn.execute("ALTER TABLE active_plan_slots_v10 RENAME TO active_weekly_plan_slots")
+            if seq is not None:
+                conn.execute("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='active_weekly_plan_slots'", (seq[0],))
+                conn.execute("INSERT INTO sqlite_sequence(name,seq) SELECT 'active_weekly_plan_slots',? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='active_weekly_plan_slots')", (seq[0],))
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("Migración v10: referencias inválidas")
+            conn.execute("INSERT INTO schema_migrations VALUES (?,?)",(10,datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
     def _migrate_v9(self, conn, existed):
         if existed:

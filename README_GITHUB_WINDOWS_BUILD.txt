@@ -1,3 +1,13 @@
+HEMOS COMIDO — BLOCK 13 FIX01
+1. Aplicar REPLACEMENT_FILES Windows sobre la raíz exacta de BUILD01, incluido .github. Conservar base y archivos existentes. FULL_SOURCE es equivalente.
+2. Actions > Build Windows portable > Run workflow > main, nombre HEMOS_COMIDO_BLOCK13_FIX01. No relanzar el commit antiguo. Revisar todas las pruebas antes de instalar. Descarga y descompresión del portable en carpeta nueva.
+3. Sincronizar ambos PC con BUILD01 si posible; cerrar ambos y copiar por separado %LOCALAPPDATA%\HemosComido a respaldo privado. No subir bases a GitHub.
+4. Actualizar ambos PC antes de abrir. Abrir primero uno, validar migración v9→v10, después segundo. HC7SYNC7 incompatible con HC7SYNC6; se conserva vínculo. No copiar bases entre ordenadores.
+5. Validar inventario, guardado de berenjenas real, selección deliberada 2 migrada, 0..10 y compra; compromisos en ambos PC. Actualizar PWA antes del HCM1 v4 y comprobar iPhone.
+6. Si falla cerrar ambos, respaldar los datos nuevos (si hay cambios) y restaurar copias previas de cada PC junto con su portable BUILD01; no abrir una base v10 en BUILD01. No borrar datos móviles.
+No publicar automáticamente. No declarar STABLE sin aprobación de Javier.
+HISTORIAL BUILD01:
+
 HEMOS COMIDO — BLOCK 13 BUILD01 — Windows portable
 1. Conservar respaldo del código BLOCK 12 BUILD01. Descomprimir el ZIP REPLACEMENT_FILES Windows y copiar sobre la raíz del repositorio Windows (incluidas las rutas .github, app, scripts y tests); no eliminar archivos. FULL_SOURCE es la copia completa equivalente.
 2. Actions > Build Windows portable > Run workflow > main, nombre HEMOS_COMIDO_BLOCK13_BUILD01. No relanzar el commit antiguo. Revisar todas las pruebas, descargar el artifact esperado y descomprimir en carpeta nueva; mantener EXE junto a _internal.

@@ -114,13 +114,21 @@ def encode_rations_used(slots):
     return "".join(format(sum(v<<(2*j) for j,v in enumerate(values[i:i+2])),"x") for i in range(0,len(values),2))
 
 
+def validate_rations_v4(mask,count):
+    require(isinstance(mask,str) and len(mask)==count and re.fullmatch(r'[0-9a]+',mask))
+    return mask
+
+def encode_rations_v4(slots):
+    values=[s.covered_rations for s in sorted(slots,key=lambda s:(s.slot_date,0 if s.meal_type.value=="COMIDA" else 1))]
+    return validate_rations_v4("".join(format(v,"x") for v in values),len(values))
+
 def validate_snapshot(p):
     _fields(p, 'format schema_version catalog_version source captured_at plan recipes pantry shopping shopping_presentation snapshot_id integrity')
     require(p['format']==FORMAT and type(p['schema_version']) is int and p['schema_version']==VERSION, 'Versión de datos incompatible.')
     require(type(p['catalog_version']) is int and 1 <= p['catalog_version'] <= 999)
     _fields(p['source'], 'id label'); _hash(p['source']['id']); require(_text(p['source']['label'], 100, nonempty=True))
     _time(p['captured_at']); _hash(p['snapshot_id']); _hash(p['integrity'])
-    plan=p['plan']; _fields(plan,'plan_id period_type start_date end_date slots'+(' rations' if 'rations' in plan else ' rations_used' if 'rations_used' in plan else '')); _hash(plan['plan_id'])
+    plan=p['plan']; _fields(plan,'plan_id period_type start_date end_date slots'+(' rations' if 'rations' in plan else ' rations_used' if 'rations_used' in plan else ' rations_v4' if 'rations_v4' in plan else '')); _hash(plan['plan_id'])
     mode=plan['period_type']; require(isinstance(mode,str) and mode in PERIOD_DAYS)
     start,end=_date(plan['start_date']),_date(plan['end_date']); require(end-start==timedelta(days=PERIOD_DAYS[mode]-1))
     recipes=p['recipes']; require(isinstance(recipes, list) and 1<=len(recipes)<=60)
@@ -137,6 +145,7 @@ def validate_snapshot(p):
         by_id[r['id']]=r
     if 'rations' in plan: validate_rations(plan['rations'],2*PERIOD_DAYS[mode])
     if 'rations_used' in plan: validate_rations_used(plan['rations_used'],2*PERIOD_DAYS[mode])
+    if 'rations_v4' in plan: validate_rations_v4(plan['rations_v4'],2*PERIOD_DAYS[mode])
     slots=plan['slots']; require(isinstance(slots,list) and len(slots)==2*PERIOD_DAYS[mode]); seen=set(); perday=set(); used=set()
     for s in slots:
         _fields(s,'date meal recipe_id locked'); d=_date(s['date']); require(start<=d<=end and s['meal'] in ('COMIDA','CENA') and type(s['locked']) is bool)
@@ -255,7 +264,7 @@ def capture(path, *, source_label='Este PC', source_id=None, captured_at=None, l
                 missing=number(missing.get(r.key,Decimal(0))) if r.kind==RequirementKind.QUANTIFIED and not review else None,
                 detail=r.raw_texts[0] if r.kind==RequirementKind.UNQUANTIFIED and r.raw_texts else None))
         p=dict(format=FORMAT,schema_version=VERSION,catalog_version=CATALOG_VERSION,source=dict(id=source_id,label=source_label),captured_at=now.isoformat(),
-               plan=dict(plan_id=legacy['plan_id'],period_type=plan.period_type,start_date=plan.start_date.isoformat(),end_date=plan.end_date.isoformat(),rations_used=encode_rations_used(plan.slots),slots=[dict(date=s.slot_date.isoformat(),meal=s.meal_type.value,recipe_id=global_ids[s.recipe_id],locked=s.is_locked) for s in plan.slots]),
+               plan=dict(plan_id=legacy['plan_id'],period_type=plan.period_type,start_date=plan.start_date.isoformat(),end_date=plan.end_date.isoformat(),rations_v4=encode_rations_v4(plan.slots),slots=[dict(date=s.slot_date.isoformat(),meal=s.meal_type.value,recipe_id=global_ids[s.recipe_id],locked=s.is_locked) for s in plan.slots]),
                recipes=sorted(recipes,key=lambda r:r['id']),pantry=pantry,shopping=legacy,
                shopping_presentation=dict(version=1,items={_id(i.key):dict(approximate=i.approximate) for i in shopping.items}))
     return validate_snapshot(seal(p))

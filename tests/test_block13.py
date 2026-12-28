@@ -113,7 +113,7 @@ class Block13(unittest.TestCase):
     def test_v8_migration_and_legacy_no_charge(self):
         p=self.plans.load_active();self.shop.set_ration(p,START,C,True)
         with closing(sqlite3.connect(self.path)) as c:
-            c.execute('DROP TABLE freezer_inventory');c.execute('ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used');c.execute('DELETE FROM schema_migrations WHERE version=9');c.commit()
+            c.execute('DROP TABLE freezer_inventory');c.execute('ALTER TABLE active_weekly_plan_slots DROP COLUMN frozen_used');c.execute('DELETE FROM schema_migrations WHERE version>=9');c.commit()
         self.repo,self.plans,self.stock,self.shop,self.svc=services(self.path);self.f=self.shop.freezer()
         self.assertEqual(self.plans.load_active().slots[0].covered_rations,2);self.assertEqual(self.available(),0)
         self.save({});self.assertEqual(self.available(),0);self.assertTrue(list(self.path.parent.glob('*.pre-v9-*.bak')))
@@ -154,10 +154,10 @@ class Block13(unittest.TestCase):
             es=[PantryEntry(r.key,r.kind,D(0),unit=r.unit) for r in req if r.kind==RequirementKind.QUANTIFIED]
             shop.save_draft(old,p,es)
             keys={};packet=capture(repo.path,source_id=ORIGIN,captured_at=STAMP,item_preimages=keys)
-            w=project(packet,keys);self.assertEqual(w[0],3);decoded=decode(encode(w))
-            self.assertEqual(decoded['shopping'],packet['shopping']);self.assertEqual(decoded['plan']['rations_used'],packet['plan']['rations_used'])
-            self.assertEqual(len(w[14]),days);self.assertEqual(w[14][:2],'12')
-            bad=copy.deepcopy(w);bad[14]='3'+bad[14][1:]
+            w=project(packet,keys);self.assertEqual(w[0],4);decoded=decode(encode(w))
+            self.assertEqual(decoded['shopping'],packet['shopping']);self.assertEqual(decoded['plan']['rations_v4'],packet['plan']['rations_v4'])
+            self.assertEqual(len(w[14]),2*days);self.assertEqual(w[14][:4],'1020')
+            bad=copy.deepcopy(w);bad[14]='b'+bad[14][1:]
             with self.assertRaises(ValueError):expand(bad)
     def test_real_monthly_overflow_has_complete_json_recovery(self):
         import random,string

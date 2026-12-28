@@ -107,7 +107,7 @@ class WeeklyGeometryTests(QtCase):
     def test_calendar_headers_and_adjacent_dates(self):
         p,_=self.page(); p._show_calendar_popup(); self.settle(); cal=p.calendar_widget; self.assertEqual(cal.horizontalHeaderFormat(),QCalendarWidget.HorizontalHeaderFormat.ShortDayNames); self.assertEqual(cal.firstDayOfWeek(),Qt.DayOfWeek.Monday); cal.setCurrentPage(2026,12); self.assertEqual(cal.dateTextFormat(QDate(2026,11,30)).foreground().color().name(),'#aaa393'); self.assertGreaterEqual(p.calendar_popup.width(),cal.sizeHint().width())
     def test_empty_plan_hides_cards_and_shopping(self):
-        p,_=self.page(active=False); self.assertTrue(all(c.isHidden() for c in p.day_cards)); self.assertTrue(p.future_actions_slot.isHidden()); self.assertIn('Todavía no hay',p.helper_message.text())
+        p,_=self.page(active=False); self.assertTrue(all(c.isHidden() for c in p.day_cards)); self.assertFalse(p.future_actions_slot.isHidden()); self.assertTrue(p.pantry_button.isHidden()); self.assertTrue(p.shopping_button.isHidden()); self.assertFalse(p.freezer_button.isHidden()); self.assertIn('Todavía no hay',p.helper_message.text())
     def test_any_start_day_and_only_decide_invokes_generation(self):
         p,fake=self.page(); self.assertEqual(p.day_cards[0].day_label.text(),'MIÉRCOLES'); self.assertEqual(p.day_cards[-1].day_label.text(),'MARTES'); self.assertEqual(p.day_cards[-1].date_label.text(),'15/12/2026'); p.date_edit.setDate(QDate(2026,12,11)); self.assertEqual(fake.generate_calls,[]); p.decide_button.click(); self.assertEqual(fake.generate_calls,[date(2026,12,11)])
 

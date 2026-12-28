@@ -97,7 +97,7 @@ class Block02UiTests(unittest.TestCase):
     def test_a_main_window_and_all_pages_construct(self):
         tmp, window = self.build_window()
         try:
-            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 13 BUILD01")
+            self.assertEqual(window.windowTitle(), "Hemos Comido — v0.1 BLOCK 13 FIX01")
             self.assertEqual(window.stack.count(), 6)
             self.assertIsNotNone(window.freezer_page)
             self.assertFalse(window.windowIcon().isNull())
@@ -269,7 +269,7 @@ class Block02UiTests(unittest.TestCase):
             self.assertEqual(page.pantry_button.text(), "HEMOS ALMACENADO")
             self.assertEqual(page.shopping_button.text(), "HEMOS COMPRADO")
             page.enter()
-            self.assertTrue(page.future_actions_slot.isHidden())
+            self.assertFalse(page.future_actions_slot.isHidden()); self.assertTrue(page.pantry_button.isHidden()); self.assertTrue(page.shopping_button.isHidden()); self.assertFalse(page.freezer_button.isHidden())
             fake = FakePlanningService(simple_plan())
             from app.ui import WeeklyPage
             active_page = WeeklyPage(fake, silent_logger())
